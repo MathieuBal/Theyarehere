@@ -1,22 +1,21 @@
-# They Are Here — La Brèche
+# They Are Here — Village / Idle 0.4
 
-Idle RPG de guerre d'usure, format portrait. Prototype autonome, sans dépendance externe.
+Idle RPG de guerre d'usure en portrait, autonome, sans dépendance. Pour GitHub Pages : branche main, dossier / (root).
 
-## Jouer
-Ouvrir `index.html` dans un navigateur. Pour GitHub Pages : branche `main`, dossier `/ (root)`. Le jeu ne nécessite ni serveur applicatif ni compilation.
+## Boucle principale
+- Départ : 0 or, 0 gemme, aucun héros, aucun pouvoir et aucune unité sur le terrain. Le campement initial gratuit autorise les premières invocations.
+- En combat, activer les invocations gratuites et automatiques. Aucune dépense d'or pendant la bataille.
+- Chaque niveau contient une horde finie (750 au niveau 1, puis +48 %). Le résultat dépend de la horde restante et des 100 PC de la base, pas du temps.
+- Retour au village après victoire ou défaite : l'or gagné est transféré. Améliorer les bâtiments existants ou économiser.
+- Une victoire débloque la construction du bâtiment du palier suivant, à payer en or. Campement, caserne, atelier alchimique, archerie, bastion.
+- Les expéditions précédentes sont rejouables.
 
-## Boucle Idle 0.2
-- Deux colonnes de créatures convergent vers la porte ; soldats et héros remontent automatiquement le courant.
-- Une horde finie par niveau : 750, 1110, 1643, 2431… (+48 % par niveau, arrondi, plafond technique 100 000).
-- Même carte pour les niveaux de cette version. Pas de temps limite ni de score de vitesse.
-- La porte commence à 100 PC. Les ennemis qui l'atteignent sont neutralisés au prix de PC. Le bilan distingue ces brèches des éliminations de l'armée.
-- Victoire si la horde est épuisée et la porte tient ; échec si elle tombe. Or et améliorations conservés dans les deux cas. Porte réparée à chaque nouveau niveau ou tentative.
-- Améliorations de cadence et dégâts, à coût croissant. Doctrine au choix pour 160 or : Piquiers ou Alchimistes.
-- Auto + facultatif pour acheter les améliorations, avec réserve d'or pour la doctrine. Onde facultative.
-- Sauvegarde locale de la partie et de la progression (localStorage), sans compte ni gains hors ligne ; reprise au rechargement si le stockage est autorisé.
+## Collection indépendante
+Chaque niveau a deux défis à récompense unique : victoire sans brèche (60 gemmes), victoire sans héros ni pouvoir équipé (40 gemmes).
+Tirage d'un héros ou d'un pouvoir contre 40 gemmes, trois résultats équiprobables par catégorie, aucune monnaie réelle. Les doublons sont cumulés : une copie pour le niveau 1, trois copies totales pour le niveau 2, six pour le niveau 3. Un héros et un pouvoir équipables. Trois héros et trois pouvoirs avec des effets distincts.
 
-## Validation et limites
-Simulation du moteur JS avec DOM/Canvas simulés : victoire sur les deux premiers niveaux avec chaque doctrine et achats de test ; défaite au premier niveau sans amélioration ; sauvegarde/reprise testées sur la base de cette version. Le rythme et l'équilibrage restent provisoires ; aucune validation visuelle dans un navigateur ni sur Safari/iPhone pour cette mise à jour. Pas de prestige, boutique, collection, nouvelles cartes ou progression hors ligne pour l'instant.
+## Sauvegarde et tests
+Sauvegarde locale dans le navigateur, nouvelle clé de sauvegarde (l'ancien prototype reste séparé). Pas de gains hors connexion. Simulations JavaScript avec DOM et Canvas simulés : deux séries de tests ont donné deux défaites puis une victoire au niveau 1, avec achat d'améliorations entre les combats. Tests fonctionnels de déblocage, sauvegarde, récompenses uniques, tirage et équipement. Équilibrage provisoire et rendu/tactile sur navigateur mobile non vérifiés pour cette version.
 
 ## Archive
-`archive/contremaree-dernier-phare.html` : ancienne proposition d'extraction, distincte du projet idle.
+archive/contremaree-dernier-phare.html : ancienne proposition d'extraction, conservée séparément.
