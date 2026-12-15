@@ -1,21 +1,22 @@
 # They Are Here — La Brèche
 
-Prototype portrait : deux armées mobiles se rencontrent dans un goulet. Aucune dépendance externe.
+Idle RPG de guerre d'usure, format portrait. Prototype autonome, sans dépendance externe.
 
 ## Jouer
-Télécharger `index.html` et l'ouvrir dans un navigateur. Aucun serveur requis. L'ouverture locale sur mobile dépend du système. Aucun déploiement.
+Ouvrir `index.html` dans un navigateur. Pour GitHub Pages : branche `main`, dossier `/ (root)`. Le jeu ne nécessite ni serveur applicatif ni compilation.
 
-## Boucle
-- Les créatures descendent de deux entrées ; les soldats et le héros remontent automatiquement le courant.
-- Les éliminations rapportent de l'or, les améliorations augmentent cadence et dégâts.
-- À 45 or, choix permanent entre Piquiers (mêlée robuste) et Alchimistes (dégâts de zone).
-- Onde facultative au front, recharge de 10 secondes.
-- Trois vagues de 105, 205 et 340 créatures. Défendre la porte.
+## Boucle Idle 0.2
+- Deux colonnes de créatures convergent vers la porte ; soldats et héros remontent automatiquement le courant.
+- Une horde finie par niveau : 750, 1110, 1643, 2431… (+48 % par niveau, arrondi, plafond technique 100 000).
+- Même carte pour les niveaux de cette version. Pas de temps limite ni de score de vitesse.
+- La porte commence à 100 PC. Les ennemis qui l'atteignent sont neutralisés au prix de PC. Le bilan distingue ces brèches des éliminations de l'armée.
+- Victoire si la horde est épuisée et la porte tient ; échec si elle tombe. Or et améliorations conservés dans les deux cas. Porte réparée à chaque nouveau niveau ou tentative.
+- Améliorations de cadence et dégâts, à coût croissant. Doctrine au choix pour 160 or : Piquiers ou Alchimistes.
+- Auto + facultatif pour acheter les améliorations, avec réserve d'or pour la doctrine. Onde facultative.
+- Sauvegarde locale de la partie et de la progression (localStorage), sans compte ni gains hors ligne ; reprise au rechargement si le stockage est autorisé.
 
-## Limites
-Pas de prestige, boutique, collection, progression persistante ou pilotage manuel. Graphismes procéduraux originaux. Les captures du jeu de référence ne sont pas incluses dans ce dépôt public.
-
-Simulation du moteur JS avec DOM et Canvas simulés : victoire avec chaque doctrine et améliorations automatisées de test ; défaite sans intervention. Le rendu réel, le tactile et les performances de cette nouvelle version restent à vérifier dans un navigateur, notamment Safari sur iPhone.
+## Validation et limites
+Simulation du moteur JS avec DOM/Canvas simulés : victoire sur les deux premiers niveaux avec chaque doctrine et achats de test ; défaite au premier niveau sans amélioration ; sauvegarde/reprise testées sur la base de cette version. Le rythme et l'équilibrage restent provisoires ; aucune validation visuelle dans un navigateur ni sur Safari/iPhone pour cette mise à jour. Pas de prestige, boutique, collection, nouvelles cartes ou progression hors ligne pour l'instant.
 
 ## Archive
-`archive/contremaree-dernier-phare.html` : ancienne proposition d'extraction, conservée séparément.
+`archive/contremaree-dernier-phare.html` : ancienne proposition d'extraction, distincte du projet idle.
