@@ -436,3 +436,22 @@ test('Les nouvelles cartes s’allongent et les anciennes sauvegardes gardent le
   assert.ok(legacy.healthScale<b.healthScale);
   assert.equal(g.terrain(30,10).height,1110);
 });
+
+test('La vitesse des mobs compense progressivement la taille du terrain, sans accélérer les alliés ni le Colosse',()=>{
+  const v=g.village(),base=new g.Battle(v,1,null,10);
+  const larger=new g.Battle(v,6,null,10);
+  for(const k of ['mob','brute','imp','blade','boss']){
+    base.s.seed=123;larger.s.seed=123;
+    base.add(k,0,50);larger.add(k,0,50);
+    const ratio=larger.s.army.at(-1).speed/base.s.army.at(-1).speed;
+    assert.ok(Math.abs(ratio-(['mob','brute','imp'].includes(k)?g.mobSpeedScale(300):1))<1e-10);
+  }
+  assert.equal(g.mobSpeedScale(0),1);
+  assert.equal(g.mobSpeedScale(g.mapExtra(11)),g.mobSpeedScale(g.mapExtra(100)));
+  const saved=JSON.parse(JSON.stringify(larger.s));
+  const resumed=new g.Battle(v,6,saved);
+  assert.equal(resumed.s.mobSpeedScale,larger.s.mobSpeedScale);
+  delete saved.mobSpeedScale;
+  const old=new g.Battle(v,6,saved);
+  assert.equal(old.s.mobSpeedScale,1);
+});

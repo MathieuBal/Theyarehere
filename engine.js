@@ -149,6 +149,8 @@ const Siege = (() => {
   // Même géométrie pour le sol, la navigation et les collisions. Les jonctions
   // sont des unions d'intervalles, sans changement brutal de repère local.
   const mapExtra=n=>Math.min(600,60*Math.max(0,n-1));
+  // Compensation partielle : la distance reste significative, sans ralentir excessivement le front.
+  const mobSpeedScale=extra=>1+.35*extra/GATE;
   function terrain(n,seed=0,extra=mapExtra(n)) {
     const H=510+extra,GATE=474+extra;
     const originalY=y=>y<=100+extra?y*100/(100+extra):y-extra;
@@ -261,6 +263,7 @@ const Siege = (() => {
         fires:[],result:null,auto:v.auto};
       this.s.mapExtra=this.map.extra;
       this.s.campaignVersion??=saved?0:1;
+      this.s.mobSpeedScale=this.s.campaignVersion?(this.s.mobSpeedScale??(saved?1:mobSpeedScale(this.map.extra))):1;
       this.s.energy=Math.min(this.reserve,this.s.energy);
       this.limit=this.s.limit??total(n,v);
       this.s.limit=this.limit;
@@ -292,7 +295,7 @@ const Siege = (() => {
       const hp=foe?(boss?balance.bossHP:heavy?29:swift?6:9)*amp:hero?Math.round(t.hp*.43*this.valor):t.hp;
       const hit=foe?(boss?23:heavy?8:4)*this.damageScale:hero?Math.round(t.hit*.45*this.valor):t.hit;
       const range=foe?(boss?25:heavy?15:11):hero?(this.v.equippedHero==='ash'?58:21):troops[k].range;
-      const speed=(foe?(boss?31:heavy?22:swift?46:28):k==='ward'?46:hero?60:57)*(.91+.19*this.rand());
+      const speed=(foe?(boss?31:heavy?22:swift?46:28):k==='ward'?46:hero?60:57)*(.91+.19*this.rand())*(foe&&!boss?s.mobSpeedScale:1);
       s.army.push({id:s.id++,k,foe,branch,x,y,px:x,py:y,r,lane,vx:0,vy:foe?speed:-speed,speed,
         hp,max:hp,hit,range,cd:this.rand()*.29,flash:0,swing:0,guard:0,special:2,stun:0});
     }
@@ -767,6 +770,6 @@ const Siege = (() => {
       }
     }
   }
-  return {mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

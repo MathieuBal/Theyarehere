@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.9
+# They Are Here · Valbrume 0.9.1
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -104,3 +104,7 @@ Le prestige conserve les conditions de déblocage, les étoiles, les cartes, les
 ## Version 0.9 — Paliers de campagne et terrains extensibles
 
 Les effectifs de base doublent à chaque niveau (100, 200, 400, 800, 1 600...) jusqu'au plafond de 40 000, ou 60 000 avec la trésorerie. La montée du flux conserve son départ à 0,7/s, mais son plafond augmente de 25 % par niveau au lieu de 12 % (jusqu'au niveau 13). La résistance des créatures et du Colosse augmente de 48 % par unité de difficulté, les dégâts de 34 % (contre 32 % et 24 %). Chaque niveau ajoute 60 unités de longueur de terrain jusqu'à 600 supplémentaires ; le chemin amont est allongé, les tailles des agents et les règles de collision restent inchangées. Le rendu affiche l'ensemble du terrain sans déformer les sprites ; les clics et la grille de navigation suivent les nouvelles dimensions. Les expéditions en cours d'une version antérieure conservent leur ancienne carte, leurs effectifs et leurs coefficients ; les nouvelles utilisent les nouvelles règles. Le village est le prochain chantier, après validation en jeu de ces paliers.
+
+## Version 0.9.1 — Vitesse de déplacement et taille de carte
+
+Les créatures ordinaires, brutes et rapides reçoivent un multiplicateur de vitesse de déplacement de 1 + 0,35 × longueur supplémentaire / 474, soit environ +4,4 points de pourcentage par niveau jusqu'à +44,3 % au niveau 11. La compensation partielle préserve une distance de parcours significative. Le niveau 1, le Colosse, les défenseurs, les effectifs et le débit d'apparition ne changent pas. Les limites de déplacement et les collisions restent inchangées. Les batailles enregistrées conservent leur multiplicateur de vitesse (1 pour les anciennes sauvegardes). La refonte du village reste le prochain chantier, après validation de ce correctif.
