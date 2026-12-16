@@ -7,13 +7,13 @@ const Siege = (() => {
   function rng(seed) {
     return ()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
   }
-  const balance={bossHP:1120,bruteShare:.10,duel:45,milestone:12,bladeBonus:.115};
+  const balance={bossHP:825,bruteShare:.10,duel:45,milestone:12,bladeBonus:.115};
   const troops={
-    blade:{name:'Lames',building:'Campement',role:'Mêlée rapide',rate:1.08,hp:21,hit:9,range:14,period:.56,cost:0,price:55,pack:4},
-    pike:{name:'Piquiers',building:'Caserne',role:'Frappe deux cibles',rate:.49,hp:26,hit:15,range:24,period:.76,cost:365,price:175,pack:5},
+    blade:{name:'Lames',building:'Campement',role:'Mêlée rapide',rate:.22,hp:31,hit:9,range:14,period:.56,cost:0,price:30,pack:1},
+    pike:{name:'Piquiers',building:'Caserne',role:'Frappe deux cibles',rate:.16,hp:26,hit:15,range:24,period:.76,cost:365,price:175,pack:2},
     bomb:{name:'Alchimistes',building:'Atelier',role:'Explosion de zone',rate:.17,hp:15,hit:12,range:58,period:1.65,cost:810,price:275,pack:2},
-    bow:{name:'Arbalétriers',building:'Archerie',role:'Tir perforant',rate:.38,hp:17,hit:25,range:83,period:1.05,cost:1540,price:410,pack:4},
-    ward:{name:'Gardiens',building:'Bastion',role:'Protège les alliés',rate:.4,hp:90,hit:18,range:17,period:.83,cost:2700,price:575,pack:3}
+    bow:{name:'Arbalétriers',building:'Archerie',role:'Tir perforant',rate:.2,hp:17,hit:25,range:83,period:1.05,cost:1540,price:410,pack:2},
+    ward:{name:'Gardiens',building:'Bastion',role:'Protège les alliés',rate:.18,hp:90,hit:18,range:17,period:.83,cost:2700,price:575,pack:2}
   };
   const keys=Object.keys(troops);
   const heroes={
@@ -41,7 +41,7 @@ const Siege = (() => {
   const vaultLimits={chance:10,value:8,size:8};
   function vaultCost(v,k){
     if(k==='built')return 30;
-    return Math.round(({chance:45,value:160,size:40})[k]*1.65**v.vault[k]);
+    return Math.round(({chance:45,value:85,size:25})[k]*1.65**v.vault[k]);
   }
   function improve(v,k){
     const t=v.vault;
@@ -283,6 +283,7 @@ const Siege = (() => {
           s.boss='down';s.coins+=65+15*this.n;
         }else{
           s.kills++;
+          if(this.n>1&&s.kills%4===0)s.coins+=Math.min(4,this.n-1);
           // Tirage indépendant des trajectoires et de la composition de la horde.
           s.lootSeed=(Math.imul(s.lootSeed,1664525)+1013904223)>>>0;
           if(s.lootSeed/4294967296<dropRate(this.v)/100){
@@ -360,8 +361,8 @@ const Siege = (() => {
       }
       if(reason==='loss'){
         v.fallen++;
-        // Une première défaite complète permet de construire la trésorerie.
-        if(this.n===1&&!v.vault.built&&v.levels.blade===1)s.coins=Math.max(30,s.coins);
+        // Une défaite avant le duel finance au moins un premier achat.
+        if(s.boss==='waiting')s.coins=Math.max(30,s.coins+20);
       }
       // Les paliers ne sont payés qu'une fois par niveau et par cycle.
       if(win||s.boss==='escaped'){
@@ -382,11 +383,12 @@ const Siege = (() => {
     produce(dt){
       const s=this.s;
       let foe=0,friend=0,hero=false;
-      let imbalance=0;
+      let imbalance=0;this.lead=null;
       const rock=this.map.rock;
       for(const a of s.army)if(a.hp>0){
         if(a.foe){
           foe++;
+          if(!this.lead||a.y>this.lead.y)this.lead=a;
           const d=Math.abs(a.y-rock.y);
           if(d<40&&Math.abs(a.x-rock.x)<65)imbalance+=(a.x<rock.x?1:-1)*(1-d/40);
         }
@@ -487,7 +489,10 @@ const Siege = (() => {
     }
     attack(a,b){
       const k=a.k, s=this.s, boss=k==='boss', hero=k==='hero';
-      a.cd=(a.foe?(boss?1.12:.84):hero ? 0.55:troops[k].period)*(this.perk('fury')&&!a.foe ? 0.8:1);
+      // Les rangs offensifs restent utiles quand un coup suffit sur un ennemi faible.
+      const tempo=k==='blade'?1+Math.min(1,ranks(this.v,k).hit*.08):1;
+      const period=a.foe?(boss?1.12:.84):hero ? .55:troops[k].period/tempo;
+      a.cd=period*(this.perk('fury')&&!a.foe ? .8:1);
       a.swing=.18;
       const bonus=k==='blade'&&b.k==='boss'?bossBonus(this.v):0;
       this.hits.push(b,a.hit*(1+bonus));
@@ -520,8 +525,7 @@ const Siege = (() => {
     move(a,dt,contact) {
       const {branches,rows}=this.map, s=this.s;
       const iy=clamp(Math.round(a.y),0,H);
-      const m=branches[a.branch][iy], dir=a.foe?1:-1;
-      const holding=!a.foe&&a.y<this.line+18+12*a.lane&&a.to<0;
+      const m=branches[a.branch][iy];
       const rock=this.map.rock;
       let vx=0,vy=0;
       if(a.k==='boss'&&contact){
@@ -556,13 +560,22 @@ const Siege = (() => {
           vy=mix(vy,Math.abs(dx/dist)*along,weight);
         }
         if(a.to>=0)vx=mix(vx,(s.army[a.to].x-a.x)*2,.5);
-      }else if(!a.foe&&!contact&&!holding){
-        vy=dir*a.speed*(1-a.block)/Math.sqrt(1+m.slope*m.slope);
-        const lateral=a.to>=0?(s.army[a.to].x-a.x)*3.2:(m.x+a.lane*(m.r-a.r)*.88-a.x)*2.1;
-        vx=vy*(m.slope+clamp((a.x-m.x)/m.r,-1,1)*m.dr)+clamp(lateral,-42,42);
+      }else if(!a.foe&&!contact){
+        // Intercepter la menace la plus proche de la porte, puis revenir
+        // au contact local. La position du front dépend des combattants.
+        const target=a.to>=0?s.army[a.to]:this.lead;
+        const gap=(target?target.y:GATE)-a.y;
+        const chase=target?clamp(1-Math.abs(gap)/75,0,1):0;
+        const channel=m.x+a.lane*(m.r-a.r)*.8;
+        vy=clamp(gap*4,-a.speed,a.speed)*(1-a.block)/Math.hypot(1,m.slope);
+        const x=target?mix(channel,target.x,chase):channel;
+        vx=vy*m.slope*(1-chase)+clamp((x-a.x)*3,-44,44);
+        const dy=a.y-rock.y,dx=a.x-rock.x;
+        if(Math.abs(dy)<rock.r+34&&Math.abs(dx)<rock.r+a.r+4&&dy*vy<0){
+          vx+=(Math.sign(dx)||1)*42;
+        }
       }
       if(a.stun>0)vy=-56;
-      if(!a.foe&&a.y<this.line)vy=36;
       if(a.k==='boss'){
         a.ax*=.12;a.ay*=.06;
         if(a.special<0&&a.y>this.line-24){
@@ -587,7 +600,7 @@ const Siege = (() => {
       const speed2=a.vx*a.vx+a.vy*a.vy;
       if(speed2>94**2){const f=94/Math.sqrt(speed2);a.vx*=f;a.vy*=f}
       a.px=a.x;a.py=a.y;
-      a.y=clamp(a.y+a.vy*dt,a.foe?-39:Math.min(a.py,this.line),GATE+15);
+      a.y=clamp(a.y+a.vy*dt,a.foe?-39:0,GATE+15);
       a.x+=a.vx*dt;
       // Une paroi oblique dévie le mouvement. Au partage des eaux on évite
       // d'envoyer un agent d'un bord à l'autre d'un seul pas.
@@ -651,8 +664,9 @@ const Siege = (() => {
       }
       for(let i=0;i<this.hits.length;i+=2)this.hurt(this.hits[i],this.hits[i+1]);
       let count=0;
-      for(const a of s.army)if(a.hp>0){
-        this.move(a,dt,a.contact);
+      // Ne compacter qu’après les déplacements, car les cibles sont référencées par indice.
+      for(const a of s.army)if(a.hp>0)this.move(a,dt,a.contact);
+      for(const a of s.army){
         if(a.hp>0)s.army[count++]=a;
       }
       s.army.length=count;

@@ -22,7 +22,7 @@ test('Village initial, renforts gratuits, aucun double débit',()=>{
   assert.equal(v.gold+v.gems,0);
   assert.equal(b.s.army.filter(a=>!a.foe).length,0);
   assert.ok(b.pack('blade'));
-  assert.equal(b.s.army.filter(a=>!a.foe).length,4);
+  assert.equal(b.s.army.filter(a=>!a.foe).length,1);
   assert.equal(b.pack('blade'),false);
   assert.equal(b.strike(),false);
   assert.equal(g.draw(v,'heroes'),undefined);
@@ -123,15 +123,16 @@ test('Prestige après blocage, gains uniques et bonus persistants',()=>{
   assert.ok(g.invest(v,'armor'));assert.equal(v.stars,0);
   assert.ok(v.records[1].claimed.basic);
 });
-test('Le front reste en aval du pont, même en mode auto sur un nouveau tracé',()=>{
+test('La horde submerge le village initial malgré les renforts automatiques',()=>{
   for(const seed of [1,2,3,601,602,603]){
     const v=g.village();v.auto=true;
     const b=new g.Battle(v,1,null,seed);
     for(let i=0;i<5000&&!b.s.result;i++){
       b.step();b.events.length=0;
-      for(const a of b.s.army)if(!a.foe)assert.ok(a.y>=b.line);
+      assert.ok(b.s.army.filter(a=>!a.foe).length<=6);
     }
     assert.equal(b.s.result.reason,'loss');
+    assert.equal(b.s.boss,'waiting');assert.ok(b.s.breaches>=25);
     assert.deepEqual(new g.Battle(v,1,b.s).map.rows,b.map.rows);
   }
 });
@@ -140,10 +141,13 @@ test('Le colosse apparaît seul après la horde et décide du sort de la porte',
   const b=new g.Battle(v,1,null,1),s=b.s;
   assert.equal(b.limit,100);
   b.settle('win');assert.equal(s.result,null);
-  while(s.boss==='waiting'&&s.t<90){assert.ok(b.remaining>0);b.step()}
+  // Isoler le duel après une vague terminée sans perte.
+  s.army=[];s.spawned=b.limit;s.kills=b.limit;b.roster=[];
+  while(!s.result&&s.boss==='waiting'&&s.t<90){b.step()}
   assert.equal(b.remaining,0);assert.equal(s.hp,100);
   assert.deepEqual(s.army.filter(a=>a.foe).map(a=>a.k),['boss']);
   const copy=new g.Battle(g.village(),1,JSON.parse(JSON.stringify(s)));
+  copy.roster=[];
   assert.equal(play(b).reason,'loss');assert.equal(s.boss,'escaped');
   assert.ok(s.bossLeft>0);assert.equal(s.hp,0);assert.equal(v.maxLevel,1);
   assert.equal(play(copy).reason,'loss');assert.equal(copy.s.bossLeft,s.bossLeft);
@@ -178,4 +182,38 @@ test('Les primes de duel suivent le record et ne sont jamais payées deux fois',
   assert.equal(loss(400).bonus,12);
   assert.equal(v.records[1].duel,60);
   assert.ok(g.ascend(v));assert.equal(loss(800).bonus,12);
+});
+test('Une Lame franchit librement l’ancienne ligne puis poursuit une percée',()=>{
+  const b=new g.Battle(g.village(),1,null,3);
+  b.s.army=[];b.add('blade',0,b.line+2);b.add('mob',0,b.line-38);
+  const [a,e]=b.s.army;
+  function advance(){
+    b.lead=e;
+    for(let i=0;i<12;i++){b.neighbors();b.move(a,g.DT,false)}
+  }
+  advance();assert.ok(a.y<b.line-4);
+  const y=a.y;e.y=b.line+45;
+  advance();assert.ok(a.y>y);
+});
+test('Des achats successifs permettent une victoire entamée puis une défense parfaite',()=>{
+  const v=g.village();v.auto=true;
+  let first=0;
+  for(let i=1;i<=16;i++){
+    while(g.build(v,'blade',['hit','rate','hp'][(v.levels.blade-1)%3])){}
+    const b=new g.Battle(v,1,null,100+i);
+    if(play(b).reason==='win'){
+      first=i;assert.ok(b.s.hp>0&&b.s.hp<100);break;
+    }
+  }
+  assert.ok(first>1);assert.equal(v.maxLevel,2);
+  assert.equal(v.records[1].claimed.clean,undefined);
+  for(let i=1;i<=24&&v.maxLevel===2;i++){
+    if(!v.levels.pike)g.build(v,'pike');
+    if(v.levels.pike)while(g.build(v,'blade',['hit','rate','hp'][(v.levels.blade-1)%3])){}
+    play(new g.Battle(v,2,null,120+i));
+  }
+  assert.equal(v.maxLevel,3);
+  const replay=new g.Battle(v,1,null,170);
+  assert.equal(play(replay).reason,'win');assert.equal(replay.s.hp,100);
+  assert.equal(v.records[1].claimed.clean,true);
 });

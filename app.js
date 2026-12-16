@@ -151,7 +151,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.8',
+  modal('Options','Valbrume · 0.8.1',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -271,7 +271,7 @@ function purchase(k){
   if(!lv){
     html+='<p>'+before.hit+' dégâts · '+before.hp+' PV · '+rate(before.rate)+'/s</p><button class="action" id="buy" '+(v.gold<t.cost?'disabled':'')+'>Construire '+currency(t.cost)+'</button>';
   }else{
-    html+=(k==='blade'?'<p>Le Colosse du niveau 1 frappe à 23. À 25 PV, une Lame intacte survit au premier coup direct. Bonus de dégâts contre le boss · +'+Math.round(Siege.bossBonus(v)*100)+' %.</p>':'<p>Chaque achat améliore une seule caractéristique des '+t.name+'.</p>');
+    html+=(k==='blade'?'<p>Chaque rang de dégâts augmente aussi la vitesse de frappe de 8 % (maximum +100 %). Bonus actuel contre le Colosse · +'+Math.round(Siege.bossBonus(v)*100)+' %.</p>':'<p>Chaque achat améliore une seule caractéristique des '+t.name+'.</p>');
     for(const [id,name] of [['hit','Dégâts'],['hp','Points de vie'],['rate','Invocations / s']]){
       const cost=quote(v,k,id),fmtStat=id==='rate'?rate:String;
       html+='<button id="train-'+id+'" class="training" '+(cost>v.gold?'disabled':'')+'><span>'+name+' · Rang '+r[id]+
@@ -414,7 +414,7 @@ function result(){
   paused=true;const {n,s}=battle,win=s.result.reason==='win',k=keys[n];
   const d=s.duel;
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
-  const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):!v.vault.built&&v.gold>=30?'Construis la Trésorerie pour 30 or au village.':Siege.stats('blade',v).hp<24&&n===1?'Renforce les PV des Lames pour survivre à une frappe du Colosse.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
+  const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n),
     '<p>'+s.kills+' éliminations · '+s.breaches+' brèches<br>'+s.hp+' / 100 PC · '+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?'Colosse vaincu':battle.remaining+' ennemis restants')+'<br>'+Math.round(s.t)+' s · Carte '+s.mapSeed+'</p>'+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   $('backVillage').onclick=()=>{closeBox();show('village')};

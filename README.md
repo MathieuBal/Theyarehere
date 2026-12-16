@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.8
+# They Are Here · Valbrume 0.8.1
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -9,10 +9,10 @@ Jeu de défense en français, jouable à la souris ou au toucher. Le site est st
 Défends la porte de Valbrume. La première horde compte 100 créatures et la porte dispose de 100 PC. Épuise la horde puis terrasse le Colosse avant qu’il atteigne la porte. La partie ne dépend d'aucun compte à rebours. Les ennemis passés sont comptés séparément des éliminations.
 
 - Les Lames arrivent gratuitement dès le départ. Chaque bâtiment construit ajoute un type de troupe.
-- Les troupes tiennent la sortie du pont. Appuie sur une unité pour appeler son groupe de renforts. Les trois charges se reconstituent à raison d'une charge toutes les huit secondes.
+- Les troupes interceptent les ennemis et reviennent vers la porte en cas de percée. Appuie sur une unité pour appeler son groupe de renforts. Les trois charges se reconstituent à raison d'une charge toutes les huit secondes.
 - Le premier départ se fait sans pouvoir. Une fois la foudre obtenue et équipée, touche la carte pour la viser ou utilise son bouton pour viser le front. Elle touche au plus six cibles, inflige six dégâts au premier rang et se recharge en 18 secondes.
 - Deux conseils de guerre proposent des avantages temporaires pendant l'expédition. Le mode **Auto** utilise les renforts de Lames, le pouvoir équipé et le premier avantage de chaque conseil. Le bouton **×2** accélère la simulation.
-- Un ennemi ordinaire qui franchit la porte coûte 2 PC, une brute 5. Le Colosse arrive seul après le dernier ennemi. Il avance en frappant, accélère ses ondes de choc à mi-vie et détruit la porte au premier passage. Au niveau 1, il a 1 120 PV et rapporte 80 or.
+- Un ennemi ordinaire qui franchit la porte coûte 2 PC, une brute 5. Le Colosse arrive seul après le dernier ennemi. Il avance en frappant, accélère ses ondes de choc à mi-vie et détruit la porte au premier passage. Au niveau 1, il a 825 PV et rapporte 80 or.
 
 ## Village et collection
 
@@ -57,9 +57,11 @@ node tests/browser.cjs
 
 Les tests couvrent les premiers niveaux, les déblocages, les récompenses, les achats, les sauvegardes et cinq tailles d'écran. L'équilibrage des hauts niveaux et la fluidité sur appareil physique restent à valider.
 
-## Version 0.8
+## Version 0.8.1
 
-Les Lames commencent à 1,08 invocation par seconde. Chaque rang de dégâts augmente également leur bonus contre le Colosse de 11,5 points, jusqu’à 120 %. Le niveau 1 accueille davantage de brutes.
+Les Lames commencent à 0,22 invocation par seconde et une charge appelle une seule Lame. Les premiers rangs coûtent 30 or chacun. Une défaite avant le Colosse donne 20 or en plus du butin, pour un total minimal de 30. Au niveau 2, chaque groupe de quatre éliminations rapporte un or supplémentaire. Ce bonus augmente de un par niveau et plafonne à quatre.
+
+Chaque rang offensif augmente la vitesse de frappe des Lames de 8 points de pourcentage, jusqu’à +100 %. Chaque rang de dégâts augmente également leur bonus contre le Colosse de 11,5 points, jusqu’à 120 %. Le niveau 1 accueille davantage de brutes.
 
 Le bilan suit la meilleure part des PV du Colosse retirée à chaque niveau. Franchir 20, 40, 60 ou 80 % rapporte 12 or par nouveau palier une fois par niveau et par cycle de prestige. En cas de passage du Colosse, la défense rapporte 45 à 65 or selon les dégâts infligés. Une retraite conserve le butin courant sans ces primes.
 
