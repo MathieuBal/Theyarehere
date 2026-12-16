@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.8.5.1
+# They Are Here · Valbrume 0.8.6
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -28,7 +28,7 @@ La première victoire au niveau 7 donne 60 gemmes supplémentaires. À partir du
 
 Depuis le village, ouvre la roue dentée pour régler le son, le mode automatique ou accéder aux deux formes de redémarrage. Chaque redémarrage demande une confirmation.
 
-- Le prestige rapporte une étoile par niveau de campagne franchi, ou une étoile après trois défaites au premier niveau. Il conserve les gemmes, collections, défis déjà récompensés et bonus permanents. Dépense tes étoiles pour renforcer le butin ou la résistance. Les niveaux, les bâtiments et l'or repartent à zéro avec le campement initial gratuit.
+- Le prestige rapporte une étoile par niveau de campagne franchi, ou une étoile après trois défaites au premier niveau. Il conserve les gemmes, collections, défis déjà récompensés et bonus permanents. Dépense tes étoiles pour renforcer le butin, la résistance, les dégâts ou la cadence. Les niveaux et les bâtiments repartent à zéro avec le campement initial gratuit. L'ancien or est remplacé par 30 or par étoile gagnée à ce prestige, dans la limite de 150.
 - La réinitialisation complète efface aussi les collections, les gemmes et les bonus locaux.
 
 ## Moteur et sauvegarde
@@ -91,3 +91,12 @@ La pression d'arrivée augmente progressivement de 0 à 50 % entre 1 000 et 60 0
 ## Version 0.8.5.1 — Feedback de jeu : montée en pression
 
 Aucune créature n'est présente au lancement. Les ennemis apparaissent au bord supérieur, en alternant les 1 à 3 entrées de la carte. Le débit global commence à 0,7 créature/s puis croît sans oscillation avec le nombre d'apparitions : 75 % de la montée sur les 240 premières créatures au maximum, le reste sur la horde entière. Au niveau 1, le débit maximal théorique est de 20/s. Il croît ensuite avec le niveau et la taille de horde. La capacité de 420 ennemis simultanés reste inchangée et les apparitions reprennent sans dette accumulée lors d'une saturation. Pas de modification des statistiques des troupes, des achats, des récompenses ou du prestige dans ce correctif : isoler le ressenti du nouveau flux. Les expéditions déjà sauvegardées gardent leurs créatures présentes et reprennent avec la nouvelle cadence ; lancer une nouvelle partie pour constater le départ vide. Les tests de foudre dense utilisent désormais une foule construite explicitement, distincte du véritable départ de partie.
+
+## Version 0.8.6 — Prestige rentable
+
+Le prestige conserve les conditions de déblocage, les étoiles, les cartes, les fusions, les gemmes et les défis payés. Il remplace l'ancien or par un capital de départ égal à 30 fois le nombre d'étoiles gagnées, plafonné à 150. Quatre branches de bonus permanents : butin (+1 or garanti toutes les 4 éliminations par rang), résistance (+15 % de PV par rang), puissance (+15 % de dégâts par rang) et cadence (+15 % d'invocations par rang). Les trois bonus militaires multiplient les statistiques locales, sans se composer exponentiellement entre rangs. Le prix en étoiles reste rang actuel + 1. Les anciens rangs de butin et résistance sont conservés et bénéficient des nouveaux coefficients ; les branches absentes d'une ancienne sauvegarde valent zéro. Le menu présente les effets avant/après et le capital du prochain prestige. Aucun changement de format de sauvegarde, de flux de horde ou de coût des bâtiments.
+
+### Suite du plan
+
+- 0.9 : validation de la progression globale et de la rentabilité des stratégies sur plusieurs niveaux.
+- Chantier suivant, après 0.9 : améliorer le village. Périmètre précis à définir avec le joueur, sans mélanger ce chantier à l'équilibrage actuel.

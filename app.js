@@ -151,7 +151,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.8.5.1',
+  modal('Options','Valbrume · 0.8.6',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -166,20 +166,22 @@ function options(){
 function prestige(){
   const gain=Siege.reward(v);
   let html='<p>Une étoile par niveau terminé. Au premier niveau, trois défaites donnent une étoile.'+(v.maxLevel===1?' Défaites · '+Math.min(3,v.fallen)+'/3.':'')+'</p>';
-  for(const [k,name] of [['income','Butin · +1 or toutes les 10 éliminations'],['armor','Résistance · +8 % de PV aux troupes']]){
-    const lv=v.legacy[k];
-    html+='<button class="training" id="star-'+k+'" '+(v.stars<=lv?'disabled':'')+'><span>'+name+'<small>Bonus permanent · Rang '+lv+'</small></span><b>'+(lv+1)+' ★</b></button>';
+  const branches=[['income','Butin',r=>'+'+r+' or / 4 éliminations'],['armor','Résistance',r=>'+'+15*r+' % PV'],['force','Puissance',r=>'+'+15*r+' % dégâts'],['tempo','Cadence',r=>'+'+15*r+' % invocations']];
+  html+='<p>Capital de redémarrage : '+Siege.restartGold(v)+' or (30 par étoile gagnée, max. 150). Les bonus permanents se cumulent avec les améliorations du village.</p>';
+  for(const [k,name,describe] of branches){
+    const lv=v.legacy?.[k]||0;
+    html+='<button class="training" id="star-'+k+'" '+(v.stars<=lv?'disabled':'')+'><span>'+name+' · Rang '+lv+'<small>'+describe(lv)+' → '+describe(lv+1)+'</small></span><b>'+(lv+1)+' ★</b></button>';
   }
   modal('Prestige '+v.prestige,v.stars+' étoiles disponibles',html+
     '<button class="action" id="ascend" '+(!gain?'disabled':'')+'>Recommencer · +'+gain+' ★</button>'+
     '<button id="close">Retour</button>');
-  for(const k of ['income','armor'])$('star-'+k).onclick=()=>{if(Siege.invest(v,k)){save();prestige()}};
+  for(const [k] of branches)$('star-'+k).onclick=()=>{if(Siege.invest(v,k)){save();prestige()}};
   $('ascend').onclick=()=>confirmReset(true);
   $('close').onclick=closeBox;
 }
 function confirmReset(keep){
   modal(keep?'Repartir au niveau 1 ?':'Tout effacer ?',keep?'Prestige':'Réinitialisation complète',
-    '<p>'+(keep?'Tu perds l’or, les bâtiments et leurs améliorations. Tu gardes tes gemmes, tes cartes et tes bonus permanents. Tes cartes et leurs fusions se réactivent au niveau 8. Les défis déjà payés le restent.':'Cette action efface la progression de ce navigateur, y compris les gemmes, les héros, les pouvoirs et le prestige. Elle est irréversible.')+
+    '<p>'+(keep?'Tu remplaces ton or actuel par '+Siege.restartGold(v)+' or de départ. Tu perds les bâtiments et leurs améliorations. Tu gardes tes gemmes, tes cartes et tes bonus permanents. Tes cartes et leurs fusions se réactivent au niveau 8. Les défis déjà payés le restent.':'Cette action efface la progression de ce navigateur, y compris les gemmes, les héros, les pouvoirs et le prestige. Elle est irréversible.')+
     '</p><button id="cancel">Annuler</button><button class="danger" id="confirm">'+(keep?'Confirmer le prestige':'Effacer toute ma progression')+'</button>');
   $('cancel').onclick=keep?prestige:options;
   $('confirm').onclick=()=>{

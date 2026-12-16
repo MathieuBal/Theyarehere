@@ -67,23 +67,27 @@ const Siege = (() => {
     return {lv,need:lv+1,part:count-lv*(lv+1)/2};
   }
   function village() {
-    return {vault:treasury(),training:{},prestige:0,stars:0,legacy:{income:0,armor:0},fallen:0,gold:0,gems:0,levels:{blade:1},maxLevel:1,records:{},collection:{heroes:{},powers:{}},
+    return {vault:treasury(),training:{},prestige:0,stars:0,legacy:{income:0,armor:0,force:0,tempo:0},fallen:0,gold:0,gems:0,levels:{blade:1},maxLevel:1,records:{},collection:{heroes:{},powers:{}},
       equippedHero:null,equippedPower:null,auto:false,sound:true};
   }
   function reward(v){
     return Math.max(v.maxLevel-1,v.fallen>=3?1:0);
   }
+  const restartGold=v=>Math.min(150,30*reward(v));
   function ascend(v){
     const gain=reward(v);
     if(!gain)return false;
+    const seedGold=restartGold(v);
     v.stars+=gain;v.prestige++;v.fallen=0;
-    v.gold=0;v.vault=treasury();v.training={};v.levels={blade:1};v.maxLevel=1;
+    v.gold=seedGold;v.vault=treasury();v.training={};v.levels={blade:1};v.maxLevel=1;
     for(const n of Object.keys(v.records))v.records[n]={claimed:v.records[n].claimed||{}};
     return true;
   }
   function invest(v,k){
-    if(!['income','armor'].includes(k)||v.stars<v.legacy[k]+1)return false;
-    v.stars-=++v.legacy[k];return true;
+    if(!['income','armor','force','tempo'].includes(k))return false;
+    const rank=v.legacy?.[k]||0;
+    if(v.stars<rank+1)return false;
+    v.legacy??={};v.legacy[k]=rank+1;v.stars-=rank+1;return true;
   }
   function ranks(v,k){
     // Les niveaux antérieurs à la spécialisation sont conservés.
@@ -140,7 +144,7 @@ const Siege = (() => {
   function stats(k,v,preview){
     const t=troops[k],r={...ranks(v,k)};
     if(preview)r[preview]++;
-    return {rate:t.rate*(1+r.rate*.22),hp:Math.round(t.hp*(1+.23*r.hp)*(1+.08*v.legacy.armor)),hit:Math.round(t.hit*(1+.25*r.hit))};
+    return {rate:t.rate*(1+r.rate*.22)*(1+.15*(v.legacy?.tempo||0)),hp:Math.round(t.hp*(1+.23*r.hp)*(1+.15*(v.legacy?.armor||0))),hit:Math.round(t.hit*(1+.25*r.hit)*(1+.15*(v.legacy?.force||0)))};
   }
   // Même géométrie pour le sol, la navigation et les collisions. Les jonctions
   // sont des unions d'intervalles, sans changement brutal de repère local.
@@ -320,7 +324,7 @@ const Siege = (() => {
             s.coins+=1+this.v.vault.value;
             this.emit('coin',a.x,a.y,3,'#ffcb48');
           }
-          s.coins+=Math.floor(s.kills*this.v.legacy.income/10)-Math.floor((s.kills-1)*this.v.legacy.income/10);
+          s.coins+=Math.floor(s.kills*(this.v.legacy?.income||0)/4)-Math.floor((s.kills-1)*(this.v.legacy?.income||0)/4);
         }
       }
       this.emit('fall',a.x,a.y,a.r,a.foe?'#fa6e79':'#83dfff');
@@ -756,6 +760,6 @@ const Siege = (() => {
       }
     }
   }
-  return {spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
+  return {spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

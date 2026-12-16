@@ -123,7 +123,7 @@ test('Prestige après blocage, gains uniques et bonus persistants',()=>{
   const v=g.village();v.fallen=3;v.gems=95;v.gold=300;v.levels.blade=3;
   v.records[1]={claimed:{basic:true}};
   assert.ok(g.ascend(v));assert.equal(g.ascend(v),false);
-  assert.equal(v.gold,0);assert.equal(v.gems,95);assert.equal(v.levels.blade,1);
+  assert.equal(v.gold,30);assert.equal(v.gems,95);assert.equal(v.levels.blade,1);
   assert.ok(g.invest(v,'armor'));assert.equal(v.stars,0);
   assert.ok(v.records[1].claimed.basic);
 });
@@ -388,4 +388,37 @@ test('Une foudre tirée vers un champ vide ne consomme pas la recharge',()=>{
   const v=g.village();v.maxLevel=8;v.equippedPower='storm';v.collection.powers.storm=1;
   const b=new g.Battle(v,8,null,7);b.s.skill=0;
   assert.equal(b.strike(),false);assert.equal(b.s.skill,0);
+});
+
+test('Le prestige verse un capital borné, sans conserver ni dupliquer l’ancien or',()=>{
+  const v=g.village();v.maxLevel=8;v.gold=10000;v.gems=88;v.stars=2;
+  v.levels.blade=9;v.vault.built=true;v.legacy={income:2,armor:1};
+  assert.equal(g.reward(v),7);assert.equal(g.restartGold(v),150);
+  assert.ok(g.ascend(v));assert.equal(v.gold,150);assert.equal(v.stars,9);
+  assert.equal(v.gems,88);assert.equal(v.maxLevel,1);assert.equal(v.levels.blade,1);
+  assert.equal(v.vault.built,false);assert.equal(v.legacy.income,2);
+  assert.equal(g.ascend(v),false);assert.equal(v.gold,150);assert.equal(v.stars,9);
+});
+test('Les quatre spécialisations sont permanentes et compatibles avec les anciennes sauvegardes',()=>{
+  const v=g.village();v.legacy={income:0,armor:0};v.stars=8;
+  const before=g.stats('blade',v);
+  for(const k of ['income','armor','force','tempo'])assert.ok(g.invest(v,k));
+  assert.equal(v.stars,4);
+  const after=g.stats('blade',v);
+  assert.equal(after.rate,before.rate*1.15);
+  assert.equal(after.hit,Math.round(before.hit*1.15));
+  assert.equal(after.hp,Math.round(before.hp*1.15));
+  assert.ok(g.invest(v,'force'));assert.equal(v.stars,2);
+  assert.equal(g.invest(v,'force'),false);assert.equal(g.invest(v,'unknown'),false);
+  v.gold=100;assert.ok(g.build(v,'blade','hit'));
+  assert.equal(g.stats('blade',v).hit,Math.round(10*1.25*1.30));
+  v.fallen=3;assert.ok(g.ascend(v));assert.equal(v.legacy.force,2);
+  assert.equal(g.stats('blade',v).hit,13);
+});
+test('Le butin permanent donne exactement le bonus garanti prévu',()=>{
+  const v=g.village();v.legacy.income=2;
+  const b=new g.Battle(v,1,null,7);
+  for(let i=0;i<20;i++){b.invade(50);b.s.lootSeed=100000;b.hurt(b.s.army[i],1e9)}
+  assert.equal(b.s.coins,5+10);
+  b.settle('retreat');assert.equal(v.gold,15);
 });
