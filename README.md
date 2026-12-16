@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.9.5
+# They Are Here · Valbrume 0.9.5.1
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -139,3 +139,7 @@ Le village expose les statistiques des unités, le revenu théorique de référe
 ## Version 0.9.5 — Identité graphique des unités
 
 Le rendu de combat possède désormais des silhouettes dédiées : Lames légères à épée courte et cape turquoise, Piquiers à lance longue et crête bleue, Alchimistes encapuchonnés avec robe et fiole orange, Arbalétriers verts avec arbalète transversale, Gardiens massifs à grand écu violet, héros dorés à cape. Les monstres rapides, ordinaires, brutes et Colosses disposent aussi de silhouettes distinctes. Les sprites sont mis en cache selon le type, l'état de blessure, la foulée et l'attaque ; aucun tracé détaillé par unité à chaque image. Un petit repère coloré accompagne les alliés au dézoom. Le rendu des alliés est légèrement agrandi sans modifier leurs rayons de collision. Aucune modification du moteur de combat, de l'économie, des défis ou des sauvegardes. Le test visuel réel sur mobile reste nécessaire. La refonte visuelle et structurelle du village puis la validation transversale restent au backlog.
+
+## Version 0.9.5.1 — Retour aux unités marble
+
+La direction humanoïde 0.9.5 a été refusée. Le joueur demande des unités rondes, de type bille/pion, vues du dessus, différenciées surtout par leurs couvre-chefs. Les sprites ont un corps circulaire commun avec contour, volume et palette sobre dark fantasy. Les Lames portent un casque rond et une petite épée, les Piquiers un casque à crête et une lance, les Alchimistes un chapeau conique et une fiole, les Arbalétriers une capuche et une arbalète, les Gardiens un casque lourd et un écu ; les héros ont une couronne. Les ennemis gardent également des corps ronds et se distinguent par leurs cornes, oreilles et couleurs. Les petits repères externes de la version précédente sont supprimés pour garder un rendu épuré. Les collisions, tailles physiques, statistiques et sauvegardes sont inchangées. Les sprites restent mis en cache et possèdent une pose d'attaque. La validation artistique par le joueur reste nécessaire avant de reprendre le chantier du village.
