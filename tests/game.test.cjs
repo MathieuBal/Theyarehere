@@ -1,7 +1,10 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const g=require('../engine.js');
+const current=require('../engine.js');
+// Les tests historiques gardent le mode de victoire et le barème de gemmes d'origine.
+class HistoricalBattle extends current.Battle{constructor(...args){super(...args);this.s.hordeMode=false;}}
+const g={...current,Battle:HistoricalBattle};
 
 function play(b,limit=9000){
   const s=b.s;
@@ -484,4 +487,55 @@ test('Une horde de niveau 7 remplit sa capacité accrue sans dépasser les table
     assert.equal(living+s.kills+s.breaches,s.spawned);
   }
   assert.ok(peak>=600);
+});
+
+test('La horde seule décide de la victoire et les brèches n’annulent pas une porte debout',()=>{
+  const v=current.village(),b=new current.Battle(v,1),s=b.s;
+  b.settle('win');assert.equal(s.result,null);
+  s.spawned=b.limit;s.kills=90;s.breaches=10;s.hp=70;b.roster=[];
+  b.step();assert.equal(s.result.reason,'win');assert.equal(v.maxLevel,2);
+  assert.equal(s.army.filter(a=>a.k==='boss').length,0);
+  assert.equal(s.result.gems,60);
+  const gold=v.gold,gems=v.gems;b.settle('win');assert.equal(v.gold,gold);assert.equal(v.gems,gems);
+  const lost=new current.Battle(current.village(),1);lost.s.hp=0;lost.s.kills=lost.limit;lost.s.spawned=lost.limit;lost.step();
+  assert.equal(lost.s.result.reason,'loss');
+});
+test('Les Colosses arrivent au milieu de la horde et comptent comme ennemis ordinaires',()=>{
+  const v=current.village();v.maxLevel=7;
+  const b=new current.Battle(v,7,null,3),s=b.s;
+  assert.equal(current.eliteCount(6,3200),0);
+  assert.equal(current.eliteCount(7,6400),1);
+  assert.equal(current.eliteCount(14,40000),4);
+  s.spawned=Math.floor(b.limit*.35);s.kills=s.spawned;
+  b.invade();const elite=s.army.at(-1);assert.equal(elite.k,'boss');
+  b.hurt(elite,1e12);assert.equal(s.kills,s.spawned);assert.equal(s.boss,'waiting');assert.equal(s.result,null);
+  b.add('boss',0,b.gate);const a=s.army.at(-1);a.ax=0;a.ay=0;a.density=0;a.block=0;a.to=-1;
+  b.move(a,0,false);assert.equal(s.hp,80);assert.equal(s.breaches,1);
+});
+test('Butin rare sauvegardé, défis uniques, seuils et retraite',()=>{
+  const v=current.village(),b=new current.Battle(v,1,null,99),s=b.s;
+  assert.equal(current.gemChance(100),.0015);
+  assert.equal(current.gemChance(60000)*60000,12);
+  for(let i=0;i<50;i++){b.invade(50);b.hurt(s.army.at(-1),1e9)}
+  s.gemLoot=2;
+  const saved=JSON.parse(JSON.stringify(s)),copy=new current.Battle(v,1,saved);
+  assert.equal(copy.s.gemLoot,2);assert.equal(copy.s.gemSeed,s.gemSeed);
+  copy.settle('loss');assert.equal(v.gems,22);assert.ok(v.records[1].claimed.kill50);
+  const replay=new current.Battle(v,1);replay.s.kills=50;replay.s.spawned=50;replay.settle('loss');assert.equal(v.gems,22);
+  const retreat=new current.Battle(v,1);retreat.s.kills=80;retreat.s.spawned=80;retreat.s.gemLoot=1;retreat.settle('retreat');
+  assert.equal(v.gems,23);assert.equal(v.records[1].claimed.kill75,undefined);
+  assert.ok(current.ascend({...v,fallen:3}));
+  const old=JSON.parse(JSON.stringify(s));delete old.hordeMode;
+  assert.equal(new current.Battle(current.village(),1,old).s.hordeMode,false);
+});
+test('La campagne nouvelle version conserve une progression initiale atteignable',()=>{
+  for(const seed of [101,201,301,401,501,601]){
+    const v=current.village();v.auto=true;let victory=0;
+    for(let i=1;i<=5;i++){
+      while(current.build(v,'blade',['hit','rate','hp'][(v.levels.blade-1)%3])){}
+      const b=new current.Battle(v,1,null,seed+i-1);
+      const r=play(b);if(r.reason==='win'){victory=i;break}
+    }
+    assert.ok(victory>=2&&victory<=4,'graine '+seed+' : '+victory);
+  }
 });

@@ -31,6 +31,9 @@ function valid(data){
   if(s.limit&&(!num(s.spawned)||s.spawned>s.limit||s.kills+s.breaches>s.spawned||
      !['waiting','active','down','escaped'].includes(s.boss)))return false;
   if(s.boss==='active'&&!s.army?.some?.(a=>a.k==='boss'))return false;
+  if(s.hordeMode!==undefined&&typeof s.hordeMode!=='boolean')return false;
+  if(s.gemLoot!==undefined&&(!num(s.gemLoot)||s.gemLoot>s.kills))return false;
+  if(s.gemSeed!==undefined&&(!num(s.gemSeed)||s.gemSeed>4294967295))return false;
   if(s.mapSeed!==undefined&&!num(s.mapSeed))return false;
   if(s.mapExtra!==undefined&&(!num(s.mapExtra)||s.mapExtra>600||s.mapExtra%60))return false;
   if(s.mobSpeedScale!==undefined&&(!Number.isFinite(s.mobSpeedScale)||s.mobSpeedScale<1||s.mobSpeedScale>Siege.mobSpeedScale(600)))return false;
@@ -154,7 +157,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.9.2',
+  modal('Options','Valbrume · 0.9.2.1',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -247,7 +250,7 @@ function closeBox(){
 }
 function vaultMenu(){
   const t=v.vault;
-  let html='<div class="line trainingHead">'+art('gold')+'<span>'+fmt(v.gold)+' or disponible<small>Horde · '+fmt(Siege.total(v.maxLevel,v))+' + boss</small></span></div>';
+  let html='<div class="line trainingHead">'+art('gold')+'<span>'+fmt(v.gold)+' or disponible<small>Horde · '+fmt(Siege.total(v.maxLevel,v))+' créatures</small></span></div>';
   if(!t.built){
     html+='<p>Chaque créature vaincue a 50 % de chances de donner 1 or. Dès le niveau 1, chaque groupe de 4 éliminations rapporte aussi 1 à 4 or garantis selon le niveau. Construis la trésorerie pour améliorer le butin aléatoire et attirer davantage de créatures.</p>'+
       '<button class="action" data-vault="built" '+(v.gold<30?'disabled':'')+'>Construire '+currency(30)+'</button>';
@@ -257,7 +260,7 @@ function vaultMenu(){
       html+='<button class="training" data-vault="'+key+'" '+(max||price>v.gold?'disabled':'')+'><span>'+name+' · Rang '+rank+
         '<small>'+amount+unit+(max?'':' → '+(amount+step)+unit)+'</small></span>'+(max?'Max.':currency(price))+'</button>';
     }
-    html+='<p>Niveau '+v.maxLevel+' · '+fmt(Siege.total(v.maxLevel,v))+' créatures puis le colosse. Plus de cibles, plus de butin potentiel. Vitesse ×4 dès 1 000 créatures, ×8 dès 10 000 (selon les performances de l’appareil).</p>';
+    html+='<p>Niveau '+v.maxLevel+' · '+fmt(Siege.total(v.maxLevel,v))+' créatures. Plus de cibles, plus de butin potentiel. Vitesse ×4 dès 1 000 créatures, ×8 dès 10 000 (selon les performances de l’appareil).</p>';
     if(t.size)html+='<div class="line between"><button id="less" aria-label="Réduire la horde" '+(!t.extra?'disabled':'')+'>−</button><b>Taille · '+(100+t.extra*25)+' %</b><button id="more" aria-label="Agrandir la horde" '+(t.extra>=t.size?'disabled':'')+'>+</button></div>';
   }
   modal('Trésorerie','Ressources',html+'<button id="cancel">Retour au village</button>');
@@ -276,7 +279,7 @@ function purchase(k){
   if(!lv){
     html+='<p>'+before.hit+' dégâts · '+before.hp+' PV · '+rate(before.rate)+'/s</p><button class="action" id="buy" '+(v.gold<t.cost?'disabled':'')+'>Construire '+currency(t.cost)+'</button>';
   }else{
-    html+=(k==='blade'?'<p>Vitesse de frappe · +8 % par rang de dégâts, puis +24 % dès le rang 5 (maximum +125 %). Bonus actuel contre le Colosse · +'+Math.round(Siege.bossBonus(v)*100)+' %.</p>':'<p>Chaque achat améliore une seule caractéristique des '+t.name+'.</p>');
+    html+=(k==='blade'?'<p>Vitesse de frappe · +8 % par rang de dégâts, puis +24 % dès le rang 5 (maximum +125 %).</p>':'<p>Chaque achat améliore une seule caractéristique des '+t.name+'.</p>');
     for(const [id,name] of [['hit','Dégâts'],['hp','Points de vie'],['rate','Invocations / s']]){
       const cost=quote(v,k,id),fmtStat=id==='rate'?rate:String;
       html+='<button id="train-'+id+'" class="training" '+(cost>v.gold?'disabled':'')+'><span>'+name+' · Rang '+r[id]+
@@ -297,9 +300,9 @@ function missions(){
   let html=heading('Campagne',v.maxLevel+(v.maxLevel===1?' niveau ouvert':' niveaux ouverts'));
   for(let n=v.maxLevel;n>0;n--){
     const r=v.records[n],claimed=r?.claimed||{};
-    html+='<div class="mission"><div class="line between"><div><div class="eyebrow">Niveau '+n+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n,v))+' + boss'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
-    if(r?.lastRun)html+='<small>Dernier essai · '+r.lastRun.count+' ennemis · '+r.lastRun.gold+' or · '+r.lastRun.seconds+' s<br>Meilleur duel · '+(r.duel||0)+' % du Colosse</small>';
-    for(const [key,name,reward] of [['clean','Victoire sans brèche',15],['basic','Victoire sans héros ni pouvoir',20]]){
+    html+='<div class="mission"><div class="line between"><div><div class="eyebrow">Niveau '+n+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n,v))+' créatures'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
+    if(r?.lastRun)html+='<small>Dernier essai · '+r.lastRun.count+' ennemis · '+r.lastRun.gold+' or · '+r.lastRun.seconds+' s<br>Dernier résultat · '+(r.lastRun.reason==='win'?'Victoire':r.lastRun.reason==='loss'?'Défaite':'Retraite')+'</small>';
+    for(const [key,name,reward] of Siege.challenges){
       html+='<div class="line between row">'+name+(claimed[key]?'<span class="line claimed">'+icon('check')+'Acquis</span>':'<span class="line reward">'+icon('gem')+reward+'</span>')+'</div>';
     }
     html+='</div>';
@@ -319,7 +322,7 @@ function collection(kind){
       html+='<button class="action draw" data-fuse="'+k+'">Fusionner · '+item.name+' · '+need+' doublons → niv. '+(level+1)+'</button>';
     }
   }
-  html+='<button id="draw" class="action draw" '+(locked||v.gems<Siege.drawCost?'disabled':'')+'>Invoquer '+(isHero?'un héros':'un pouvoir')+' '+currency(Siege.drawCost,'gem')+'</button><p class="copy">Une chance sur '+(isHero?'trois':'quatre')+' par carte. Les défis donnent des gemmes. Dès le niveau 8, chaque tranche de 150 éliminations en rapporte une en fin de bataille, hors retraite.</p>';
+  html+='<button id="draw" class="action draw" '+(locked||v.gems<Siege.drawCost?'disabled':'')+'>Invoquer '+(isHero?'un héros':'un pouvoir')+' '+currency(Siege.drawCost,'gem')+'</button><p class="copy">Une chance sur '+(isHero?'trois':'quatre')+' par carte. Les défis uniques et le butin rare des créatures donnent des gemmes. Les invocations sont disponibles au niveau 8.</p>';
   $('content').innerHTML=html;
   for(let k in pool)if($('equip-'+k))$('equip-'+k).onclick=()=>{v[slot]=v[slot]===k?null:k;show(kind,true)};
   for(const button of $('content').querySelectorAll('[data-fuse]'))button.onclick=()=>{
@@ -355,11 +358,11 @@ function start(n,saved){
 }
 function hud(){
   const s=battle.s;
-  const boss=s.boss==='active'?s.army.find(a=>a.k==='boss'):null;
+  const boss=!s.hordeMode&&s.boss==='active'?s.army.find(a=>a.k==='boss'):null;
   $('stats').classList.toggle('duel',!!boss);
   set($('alive'),boss?'Colosse · '+Math.ceil(boss.hp)+' PV':'Horde · '+fmt(battle.remaining));
   const record=v.records[battle.n]?.duel||0;
-  set($('score'),boss?'Record · '+record+' %':s.kills+' élim. · '+s.breaches+' brèche'+(s.breaches>1?'s':''));
+  set($('score'),boss?'Record · '+record+' %':s.kills+' élim. · '+s.breaches+' brèche'+(s.breaches>1?'s':'')+(s.hordeMode&&s.gemLoot?' · '+s.gemLoot+' gemme(s)':''));
   set($('amount'),fmt(s.coins));bar('horde',boss?boss.hp/boss.max:battle.remaining/battle.limit);
   set($('pc'),'Porte  ·  '+s.hp+' / 100 PC');bar('health',s.hp/100);
   $('health').parentNode.classList.toggle('danger',s.hp<=35);
@@ -380,7 +383,7 @@ function hud(){
     return;
   }
   if(battle.remaining<=10&&battle.remaining>0){
-    set($('hint'),'Le Colosse approche. Prépare tes renforts !');
+    set($('hint'),s.hordeMode?'Derniers ennemis : tiens la porte !':'Le Colosse approche. Prépare tes renforts !');
     return;
   }
   set($('hint'),s.auto?'Renforts et tactiques automatiques.':s.energy<1?'Prochaine charge dans '+Math.ceil((1-s.energy)*(battle.perk('bolt')?4:8))+' s · L’armée avance seule.':battle.pl&&v.equippedPower==='storm'?'Touche la horde pour viser la foudre.':'Touche une unité pour appeler son groupe.');
@@ -415,7 +418,7 @@ function resume(){closeBox();paused=false;acc=0;prev=performance.now();hud()}
 function pause(){
   if(!battle||paused||battle.s.result||battle.s.choice!==null)return;
   paused=true;save();
-  modal('En pause',place(battle.n),'<p>Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC. Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Le mode auto gère les Lames, les pouvoirs équipés et les choix tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
+  modal('En pause',place(battle.n),'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Le mode auto gère les Lames, les pouvoirs équipés et les choix tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
   $('resume').onclick=resume;
   $('audio').onclick=()=>{v.sound=!v.sound;set($('audio'),v.sound?'Couper le son':'Activer le son');save()};
   $('quit').onclick=()=>{battle.settle('retreat');closeBox();show('village')};
@@ -435,7 +438,7 @@ function result(){
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
   const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n),
-    '<p>'+s.kills+' éliminations · '+s.breaches+' brèches<br>'+s.hp+' / 100 PC · '+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?'Colosse vaincu':battle.remaining+' ennemis restants')+'<br>'+Math.round(s.t)+' s · Carte '+s.mapSeed+'</p>'+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
+    '<p>'+s.kills+' éliminations · '+s.breaches+' brèches<br>'+s.hp+' / 100 PC · '+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):battle.remaining+' ennemis restants')+'<br>'+Math.round(s.t)+' s · Carte '+s.mapSeed+'</p>'+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   $('backVillage').onclick=()=>{closeBox();show('village')};
   $('next').onclick=()=>start(win?n+1:n);
   tone(win?830:133,.6,'triangle',.08);
@@ -469,7 +472,7 @@ function frame(t){
   }
   if(battle.events.length){
     for(const e of battle.events){
-      if(e.type==='boss'){toast('Colosse · S’il passe, la porte tombe !');tone(102,.5,'triangle',.12)}
+      if(e.type==='boss'){toast(battle.s.hordeMode?'Colosse dans la horde · Brèche : 20 PC':'Colosse · S’il passe, la porte tombe !');tone(102,.5,'triangle',.12)}
       else if(e.type==='breach')tone(95,.12,'triangle');
       else if(e.type==='cut'&&e.x%8<1)tone(350,.044,'triangle',.018);
     }

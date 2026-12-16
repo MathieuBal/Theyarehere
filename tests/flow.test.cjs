@@ -81,7 +81,7 @@ test('Une créature isolée contourne le rocher sans pression des voisines',()=>
 // Vérifier séparément le passage de la totalité des agents sur des cartes étendues.
 for(const n of [4,8,12]){
   test('Carte étendue : traversée complète · niveau '+n,()=>{
-    const b=new Battle(village(),n,null,n*571),s=b.s;
+    const b=new Battle(village(),n,null,n*571),s=b.s;s.hordeMode=false;
     b.roster=[];s.hp=99999;b.limit=1000;s.limit=1000;
     let penetration=0,travel=0;
     for(let i=0;i<300/DT&&s.boss==='waiting'&&!s.result;i++){

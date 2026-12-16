@@ -444,7 +444,7 @@ const World=(()=>{
         ctx.lineWidth=f.type==='line'?1.5:2;ctx.beginPath();
         if(f.type==='coin'){
           ctx.fillStyle='#be702c';ctx.fillRect(f.x-2,f.y-14*q,4,5);
-          ctx.fillStyle='#ffde65';ctx.fillRect(f.x-1,f.y-14*q,3,4);
+          ctx.fillStyle=f.color==='#b99aff'?'#b99aff':'#ffde65';ctx.fillRect(f.x-1,f.y-14*q,3,4);
         }else if(f.type==='bolt'){
           ctx.arc(f.x,f.y,3+q*10,0,7);
         }else if(f.type==='arc'){
