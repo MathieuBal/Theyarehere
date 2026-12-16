@@ -1,0 +1,77 @@
+// Exécution facultative avec Playwright installé. Les tests de simulation restent sans dépendance.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu']});
+  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+  const p=await ctx.newPage();
+  const errors=[];
+  p.setDefaultTimeout(4500);
+  p.on('pageerror',err=>errors.push(err.message));
+  const shot=async label=>{if(process.env.CAPTURES)await p.screenshot({path:path.join(process.env.CAPTURES,label+'.png'),scale:'css'})};
+  try{
+    await p.goto(game);
+    for(const [width,height] of [[320,568],[375,667],[390,844],[844,390],[1280,800]]){
+      await p.setViewportSize({width,height});
+      await p.waitForTimeout(140);
+      await shot('village-'+width);
+      for(const tab of ['missions','heroes','powers','village']){
+        await p.tap('[data-tab='+tab+']');
+        assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
+        assert.equal(await p.evaluate(()=>$('content').scrollWidth<=$('content').clientWidth),true);
+      }
+      await p.tap('#launch');
+      await p.waitForTimeout(90);
+      await shot('combat-'+width);
+      const rect=await p.locator('#battle').boundingBox();
+      assert.ok(rect.height>=240&&rect.width>=285);
+      const focus=await p.evaluate(()=>battle.focus());
+      await p.touchscreen.tap(rect.x+focus.x*rect.width/400,rect.y+focus.y*rect.height/510);
+      assert.ok(await p.evaluate(()=>battle.s.kills>0&&battle.s.energy<1));
+      await p.tap('#pause');await p.tap('#quit');
+      console.log(width+'×'+height,'OK');
+    }
+    await p.setViewportSize({width:390,height:844});
+    await p.evaluate(()=>{
+      localStorage.clear();
+      const old=Siege.village();old.gold=720;old.gems=80;old.maxLevel=2;
+      old.mode='battle';old.runGold=32;
+      localStorage.setItem('theyarehere-village-v1',JSON.stringify(old));
+    });
+    // pagehide sauvegarde le village courant. Isoler la migration dans un nouvel onglet.
+    const q=await p.context().newPage();
+    await q.goto(game);
+    q.on('pageerror',err=>errors.push(err.message));
+    assert.deepEqual(await q.evaluate(()=>[v.gold,v.gems,v.maxLevel]),[752,80,2]);
+    await q.reload();
+    assert.equal(await q.evaluate(()=>v.gold),752);
+    await q.tap('#build-pike');await q.tap('#buy');
+    await q.tap('[data-tab=heroes]');await q.tap('#draw');
+    await q.tap('[data-tab=powers]');await q.tap('#draw');
+    await q.tap('[data-tab=missions]');await q.tap('#mission-1');
+    assert.ok(await q.evaluate(()=>battle.roster.length===2&&!!v.equippedHero&&!!v.equippedPower));
+    await q.tap('#speed');await q.tap('#pause');await q.reload();
+    assert.ok(await q.evaluate(()=>paused&&speed===2&&battle.s.n===1));
+    await q.tap('#resume');
+    await q.evaluate(()=>{
+      while(!battle.s.result&&battle.s.choice===null&&battle.s.t<120)battle.step();
+    });
+    await q.waitForSelector('[data-pick="1"]');
+    await q.reload();await q.tap('[data-pick="1"]');
+    assert.ok(await q.evaluate(()=>battle.s.perks[0]==='armor'&&!paused));
+    await q.tap('#auto');
+    await q.evaluate(()=>{
+      while(!battle.s.result&&battle.s.t<240)battle.step();
+    });
+    await q.waitForSelector('#backVillage');
+    const gold=await q.evaluate(()=>v.gold);
+    await q.reload();
+    assert.equal(await q.evaluate(()=>v.gold),gold);
+    await q.tap('#backVillage');
+    assert.deepEqual(errors,[]);
+    console.log('Migration, achats, équipement, pause, reprise, choix et règlement OK');
+  }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});

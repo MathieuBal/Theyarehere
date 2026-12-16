@@ -1,0 +1,46 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {Battle,DT,village}=require('../engine.js');
+
+// Charge soutenue, sans combattants ni dégâts à la porte. La limite de 400
+// concerne le nombre de créatures présentes à la fois, pas le total du test.
+for(let n=1;n<=12;n++){
+  test('Flux continu au goulot · carte '+n,()=>{
+    const b=new Battle(village(),n),s=b.s;
+    b.roster=[];s.army.length=0;s.spawned=0;s.hp=99999;b.limit=1000;
+    const gate=b.map.throat,seen=new Set(),counts=new Uint16Array(20);
+    let last=0,gap=0,lanes=0,steps=0,through=0,out=0,nt=0,no=0,maxTravel=0;
+    for(let i=0;i<120/DT&&!s.result;i++){
+      while(s.army.length<400&&s.spawned<48*(i+1)*DT&&s.spawned<b.limit)b.invade(-8);
+      b.step();b.events.length=0;
+      if(s.choice!==null)b.pick(0);
+      const full=i>=16/DT&&i<36/DT,occupied=new Set();
+      for(const a of s.army){
+        maxTravel=Math.max(maxTravel,(a.x-a.px)**2+(a.y-a.py)**2);
+        // Une seule traversée par créature, même si le front reflue.
+        if(a.y>=gate&&a.py<gate&&!seen.has(a.id)){
+          seen.add(a.id);
+          if(full)counts[Math.floor(i*DT)-16]++;
+          if(seen.size>50&&seen.size<950)gap=Math.max(gap,i-last);
+          last=i;
+        }
+        if(full&&Math.abs(a.y-gate)<5){
+          occupied.add(Math.floor(a.x/10));through+=a.vy;nt++;
+        }
+        if(full&&Math.abs(a.y-gate-66)<5){out+=a.vy;no++}
+      }
+      if(full){lanes+=occupied.size;steps++}
+    }
+    const flux=counts.reduce((sum,c)=>sum+c,0)/counts.length;
+    console.log('Carte',n,'· débit',flux.toFixed(1),'/s · largeur occupée',(lanes/steps).toFixed(1),
+      'secteurs de 10 px · vitesses au pont / après',(through/nt).toFixed(1),(out/no).toFixed(1),'px/s');
+    assert.equal(s.breaches,1000);
+    assert.equal(seen.size,1000);
+    assert.ok(gap*DT<.6,'Interruption du flux pendant la charge');
+    assert.ok(lanes/steps>4,'File trop étroite');
+    assert.ok(Math.min(...counts)>=7,'Insuffisance du débit sur une seconde');
+    assert.ok(out/no>through/nt,'Pas de reprise de vitesse en sortie');
+    assert.ok(Math.sqrt(maxTravel)<2.401,'Saut de position');
+  });
+}
