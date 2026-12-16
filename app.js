@@ -151,7 +151,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.8.3',
+  modal('Options','Valbrume · 0.8.4',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -244,7 +244,7 @@ function vaultMenu(){
   const t=v.vault;
   let html='<div class="line trainingHead">'+art('gold')+'<span>'+fmt(v.gold)+' or disponible<small>Horde · '+fmt(Siege.total(v.maxLevel,v))+' + boss</small></span></div>';
   if(!t.built){
-    html+='<p>Chaque créature vaincue a 50 % de chances de donner 1 or. Construis la trésorerie pour améliorer ce butin et attirer davantage de créatures.</p>'+
+    html+='<p>Chaque créature vaincue a 50 % de chances de donner 1 or. Dès le niveau 1, chaque groupe de 4 éliminations rapporte aussi 1 à 4 or garantis selon le niveau. Construis la trésorerie pour améliorer le butin aléatoire et attirer davantage de créatures.</p>'+
       '<button class="action" data-vault="built" '+(v.gold<30?'disabled':'')+'>Construire '+currency(30)+'</button>';
   }else{
     for(const [key,name,unit,base,step] of [['chance','Chance de butin',' %',50,5],['value','Or par gain',' or',1,1],['size','Horde maximale',' %',100,25]]){

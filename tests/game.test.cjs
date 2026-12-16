@@ -169,7 +169,7 @@ test('Trésorerie, plafonds, taille choisie et or réellement versé',()=>{
   assert.equal(b.limit,125);assert.equal(v.vault.size,8);
   const gold=v.gold;
   for(const a of b.s.army)b.hurt(a,1e6);
-  assert.equal(b.s.coins,b.s.kills*9);b.settle('retreat');
+  assert.equal(b.s.coins,b.s.kills*9+Math.floor(b.s.kills/4));b.settle('retreat');
   assert.equal(v.gold,gold+b.s.coins);
 });
 test('Les primes de duel suivent le record et ne sont jamais payées deux fois',()=>{
@@ -305,4 +305,20 @@ test('Un impact choisit les cibles les plus proches, avec un départage détermi
   for(const dx of [15,3,8,1,6,2]){b.add('mob',0,400);const a=b.s.army.at(-1);a.x=200+dx;a.y=400}
   b.burst(200,400,30,1,'',0,3);
   assert.deepEqual(b.s.army.filter(a=>a.hp<a.max).map(a=>a.x-200),[3,1,2]);
+});
+
+test('Le campement et les rangs rendent les premiers achats perceptibles',()=>{
+  const v=g.village();v.gold=1000;
+  assert.deepEqual(g.stats('blade',v),{rate:.25,hp:34,hit:10});
+  for(const k of ['hit','rate','hp'])assert.ok(g.build(v,'blade',k));
+  assert.deepEqual(g.stats('blade',v),{rate:.305,hp:42,hit:13});
+  assert.equal(g.quote(v,'blade','hit'),36);
+});
+test('Le butin garanti récompense chaque tranche de quatre éliminations dès le niveau 1',()=>{
+  for(const n of [1,2,3,4,8]){
+    const b=new g.Battle(g.village(),n,null,1);
+    for(let i=0;i<8;i++){b.s.lootSeed=100000;b.hurt(b.s.army[i],1e9)}
+    assert.equal(b.s.kills,8);
+    assert.equal(b.s.coins,2*Math.min(4,n));
+  }
 });

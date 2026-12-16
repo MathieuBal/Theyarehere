@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.8.3
+# They Are Here · Valbrume 0.8.4
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -18,7 +18,7 @@ Défends la porte de Valbrume. La première horde compte 100 créatures et la po
 
 Le village démarre avec un campement gratuit, sans monnaie, héros ou pouvoir. Les gains sont transférés après une victoire, une défaite ou une retraite. Sélectionne un bâtiment pour améliorer séparément les dégâts, les points de vie ou la cadence d'invocation de son unité. Les anciens rangs restent acquis. Avant de construire la Trésorerie, une défaite au premier niveau avec le campement initial rapporte au moins 30 or. Les quatre premières victoires de campagne ouvrent successivement la caserne, l'atelier, l'archerie et le bastion.
 
-La **Trésorerie** coûte 30 or. Chaque élimination ordinaire a au départ 50 % de chances de rapporter 1 or. Achète séparément la probabilité (+5 points par rang, jusqu’à 100 %), la valeur (+1 or, jusqu’à 9) et la taille maximale de la horde (+25 points par rang, jusqu’à 300 %). Les boutons − et + permettent de choisir une taille déjà acquise sans repayer. Le niveau augmente aussi les effectifs de base, de 100 à 152 puis 231, jusqu’à 40 000 (60 000 avec les agrandissements). Une horde plus grande donne plus d’occasions de gagner de l’or avant le boss.
+La **Trésorerie** coûte 30 or. Chaque élimination ordinaire a au départ 50 % de chances de rapporter 1 or. Chaque groupe de quatre éliminations rapporte également un or garanti au niveau 1, deux au niveau 2, trois au niveau 3 et quatre dès le niveau 4, indépendamment de la trésorerie. Achète séparément la probabilité (+5 points par rang, jusqu’à 100 %), la valeur (+1 or, jusqu’à 9) et la taille maximale de la horde (+25 points par rang, jusqu’à 300 %). Les boutons − et + permettent de choisir une taille déjà acquise sans repayer. Le niveau augmente aussi les effectifs de base, de 100 à 152 puis 231, jusqu’à 40 000 (60 000 avec les agrandissements). Une horde plus grande donne plus d’occasions de gagner de l’or avant le boss.
 
 Chaque niveau peut être rejoué. Deux défis donnent des gemmes une seule fois par carte. Une victoire sans brèche en donne 15. Une victoire sans héros ni pouvoir équipé en donne 20. Au niveau 8, une invocation coûte 200 gemmes, avec trois héros ou quatre pouvoirs équiprobables dans leur catégorie. Chaque catégorie a un emplacement. La première carte y est équipée automatiquement. Les doublons identiques se fusionnent manuellement. Il en faut deux pour passer du rang 1 au rang 2, puis trois pour atteindre le rang 3. Le rang maximal est 13. Le prestige conserve les fusions et les cartes, qui redeviennent utilisables au niveau 8.
 
@@ -79,3 +79,7 @@ node tests/campaign.cjs 100
 ## Version 0.8.3
 
 L’Onde, le Brasier et les compétences des héros ont désormais un plafond de cibles par impact, pulsation ou soin. Au rang 1 : 5, au rang 2 : 6, au rang 3 : 7, puis 9, 11, 14, 17, 20, 24, 28, 32, 36 et 40 au rang 13. Les cibles les plus proches du point d’impact sont traitées d’abord. Le Brasier peut toucher des cibles différentes à chaque pulsation ; ses dégâts par cible sont inchangés. La Foudre conserve son arc physique, son plafond et ses dégâts. Le Rempart, les troupes ordinaires, le Colosse et l’économie ne changent pas. Les plafonds figurent sur les cartes de collection.
+
+## Version 0.8.4
+
+Les Lames démarrent à 0,25 invocation/s, 34 PV et 10 dégâts (contre 0,22, 31 et 9). Chaque rang de toutes les troupes ajoute 22 % de cadence, 23 % de PV ou 25 % de dégâts de base (contre 16, 18 et 20 %). Le prix du rang suivant des Lames croît de 22 % au lieu de 27 %. Les autres bâtiments gardent leur courbe de prix. Le bonus garanti par tranche de quatre éliminations commence dès le niveau 1 ; le butin aléatoire et les primes de défaite/duel restent inchangés. Le format de sauvegarde est inchangé.

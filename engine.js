@@ -9,7 +9,7 @@ const Siege = (() => {
   }
   const balance={bossHP:825,bruteShare:.10,duel:45,milestone:12,bladeBonus:.115};
   const troops={
-    blade:{name:'Lames',building:'Campement',role:'Mêlée rapide',rate:.22,hp:31,hit:9,range:14,period:.56,cost:0,price:30,pack:1},
+    blade:{name:'Lames',building:'Campement',role:'Mêlée rapide',rate:.25,hp:34,hit:10,range:14,period:.56,cost:0,price:30,pack:1},
     pike:{name:'Piquiers',building:'Caserne',role:'Frappe deux cibles',rate:.16,hp:26,hit:15,range:24,period:.76,cost:365,price:175,pack:2},
     bomb:{name:'Alchimistes',building:'Atelier',role:'Explosion de zone',rate:.17,hp:15,hit:12,range:58,period:1.65,cost:810,price:275,pack:2},
     bow:{name:'Arbalétriers',building:'Archerie',role:'Tir perforant',rate:.2,hp:17,hit:25,range:83,period:1.05,cost:1540,price:410,pack:2},
@@ -85,7 +85,7 @@ const Siege = (() => {
     if(!v.levels[k])return troops[k].cost;
     const r=ranks(v,k);
     const rank=stat?r[stat]:Math.min(r.hit,r.hp,r.rate);
-    return Math.floor(troops[k].price*1.27**rank);
+    return Math.floor(troops[k].price*(k==='blade'?1.22:1.27)**rank);
   }
   function build(v,k,stat){
     if(!keys.includes(k)||(!v.levels[k]&&v.maxLevel<=keys.indexOf(k)))return false;
@@ -131,7 +131,7 @@ const Siege = (() => {
   function stats(k,v,preview){
     const t=troops[k],r={...ranks(v,k)};
     if(preview)r[preview]++;
-    return {rate:t.rate*(1+r.rate*.16),hp:Math.round(t.hp*(1+.18*r.hp)*(1+.08*v.legacy.armor)),hit:Math.round(t.hit*(1+.20*r.hit))};
+    return {rate:t.rate*(1+r.rate*.22),hp:Math.round(t.hp*(1+.23*r.hp)*(1+.08*v.legacy.armor)),hit:Math.round(t.hit*(1+.25*r.hit))};
   }
   // Même géométrie pour le sol, la navigation et les collisions. Les jonctions
   // sont des unions d'intervalles, sans changement brutal de repère local.
@@ -305,7 +305,7 @@ const Siege = (() => {
           s.boss='down';s.coins+=65+15*this.n;
         }else{
           s.kills++;
-          if(this.n>1&&s.kills%4===0)s.coins+=Math.min(4,this.n-1);
+          if(s.kills%4===0)s.coins+=Math.min(4,this.n);
           // Tirage indépendant des trajectoires et de la composition de la horde.
           s.lootSeed=(Math.imul(s.lootSeed,1664525)+1013904223)>>>0;
           if(s.lootSeed/4294967296<dropRate(this.v)/100){
