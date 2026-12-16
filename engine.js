@@ -22,10 +22,10 @@ const Siege = (() => {
     ash:{name:'Cendre',desc:'Toutes les 7 s, embrase un groupe à distance.',hp:95,hit:40,cd:7}
   };
   const powers={
-    storm:{name:'Foudre',desc:'Vise sur la carte. Touche au plus 6 ennemis proches, sans les étourdir.',cd:18},
+    storm:{name:'Foudre',desc:'L’éclair remonte la horde de proche en proche. Un trou dans le flux coupe la chaîne.',cd:18},
     wave:{name:'Onde',desc:'Repousse et blesse les ennemis au front.',cd:14},
     fire:{name:'Brasier',desc:'Brûle les ennemis dans un large cercle pendant 4 s.',cd:20},
-    repair:{name:'Rempart',desc:'Restaure 18 PC au niveau 1, puis 4 de plus par niveau.',cd:23}
+    repair:{name:'Rempart',desc:'Restaure 6 PC au départ, puis 4 de plus par rang.',cd:23}
   };
   const choices=[
     [{id:'rush',name:'Relève',icon:'blade',desc:'+20 % de troupes invoquées par seconde.'},
@@ -36,7 +36,7 @@ const Siege = (() => {
   const places=['Les Deux Pins','La Serpentine','Trois Rivières','Le Col des brumes','La Combe rouge','Le Val englouti'];
   const place=n=>places[(n-1)%places.length];
   const treasury=()=>({built:false,chance:0,value:0,size:0,extra:0});
-  const total=(n,v)=>Math.round(Math.min(2600,100*1.52**(n-1))*(1+(v?.vault.extra||0)*.25));
+  const total=(n,v)=>Math.min(60000,Math.round(Math.min(40000,100*1.52**(n-1))*(1+(v?.vault.extra||0)*.25)));
   const dropRate=v=>50+5*v.vault.chance;
   const vaultLimits={chance:10,value:8,size:8};
   function vaultCost(v,k){
@@ -100,10 +100,28 @@ const Siege = (() => {
     v.levels[k]=(v.levels[k]||0)+1;
     return true;
   }
+  const gate=8,drawCost=200;
+  // Le stock inclut la carte de départ et tous les doublons obtenus.
+  // Les rangs acquis avant la fusion manuelle sont conservés.
+  const arcLimit=level=>[0,5,6,7,9,11,14,17,20,24,28,32,36,40][Math.min(13,level)];
+  function card(v,kind,key){
+    const count=v.collection[kind][key]||0;
+    const level=v.fused?.[key]??tier(count).lv;
+    const spare=count-level*(level+1)/2;
+    return {level,spare,need:level+1,active:v.maxLevel>=gate?level:0};
+  }
+  function fuse(v,kind,key){
+    if(v.maxLevel<gate||!['heroes','powers'].includes(kind)||!Object.hasOwn(v.collection[kind],key))return false;
+    const {level,spare,need}=card(v,kind,key);
+    if(!level||level>=13||spare<need)return false;
+    v.fused??={};v.fused[key]=level+1;
+    return true;
+  }
   function draw(v,kind,random=Math.random) {
-    if(v.gems<100||!['heroes','powers'].includes(kind))return;
+    if(v.maxLevel<gate||v.gems<drawCost||!['heroes','powers'].includes(kind))return;
     const pool=Object.keys(kind==='heroes'?heroes:powers), k=pool[Math.floor(random()*pool.length)];
-    v.gems-=100;
+    v.gems-=drawCost;
+    v.fused??={};v.fused[k]=card(v,kind,k).level||1;
     const bag=v.collection[kind]; bag[k]=(bag[k]||0)+1;
     const slot=kind==='heroes'?'equippedHero':'equippedPower';
     if(!v[slot])v[slot]=k;
@@ -213,13 +231,17 @@ const Siege = (() => {
       this.spec={};this.roster=keys.filter(k=>v.levels[k]);
       for(const k of this.roster)this.spec[k]=stats(k,v);
 
-      this.hl=tier(v.collection.heroes[v.equippedHero]).lv;
-      this.pl=tier(v.collection.powers[v.equippedPower]).lv;
+      this.reserve=v.maxLevel>=5?3:v.maxLevel>=3?2:1;
+      this.hl=card(v,'heroes',v.equippedHero).active;
+      this.pl=card(v,'powers',v.equippedPower).active;
+      this.magic=2.4*1.25**(this.pl-1)*1.22**Math.max(0,this.pl-3);
+      this.valor=1.18**(this.hl-1)*1.25**Math.max(0,this.hl-3);
       this.head=new Int32Array(SIZE);this.links=new Int32Array(800);
       this.hits=[];this.events=[];
       this.s=saved||{n,mapSeed,t:0,seed:n*75371,id:0,hp:100,kills:0,breaches:0,coins:0,
-        spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:1,skill:0,hero:0,
+        spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
         fires:[],result:null,auto:v.auto};
+      this.s.energy=Math.min(this.reserve,this.s.energy);
       this.limit=this.s.limit??total(n,v);
       this.s.limit=this.limit;
       this.s.boss??='waiting';
@@ -227,10 +249,10 @@ const Siege = (() => {
       this.s.lootSeed??=(mapSeed^((n+1)*12137))>>>0;
       // Au-delà du premier tour de cartes, amortir la hausse des statistiques.
       const difficulty=n<=6?n-1:5+2*Math.log1p((n-6)/3);
-      this.healthScale=1.32**difficulty;
+      this.healthScale=1.32**difficulty*(1+.09*clamp(n-7,0,10));
       this.damageScale=1.24**difficulty;
       if(!saved){
-        for(const k of this.roster)this.s.timers[k]=0;
+        this.roster.forEach((k,i)=>{this.s.timers[k]=i*.85});
         // La colonne est déjà visible à l'arrivée, les défenseurs arrivent depuis la porte.
         for(let i=0;i<Math.min(188,94*this.map.count,Math.floor(this.limit*.75));i++)this.invade(6+this.rand()*150);
       }
@@ -248,8 +270,8 @@ const Siege = (() => {
       const amp=this.healthScale, r=boss?14:heavy?6.6:swift?3.5:foe?4.5:hero?8.7:k==='ward'?6.5:5.2;
       const lane=(this.rand()-.5)*1.66;
       const x=row.x+lane*(row.r-r);
-      const hp=foe?(boss?balance.bossHP:heavy?29:swift?6:9)*amp:hero?t.hp+this.hl*28:t.hp;
-      const hit=foe?(boss?23:heavy?8:4)*this.damageScale:hero?t.hit+this.hl*6:t.hit;
+      const hp=foe?(boss?balance.bossHP:heavy?29:swift?6:9)*amp:hero?Math.round(t.hp*.43*this.valor):t.hp;
+      const hit=foe?(boss?23:heavy?8:4)*this.damageScale:hero?Math.round(t.hit*.45*this.valor):t.hit;
       const range=foe?(boss?25:heavy?15:11):hero?(this.v.equippedHero==='ash'?58:21):troops[k].range;
       const speed=(foe?(boss?31:heavy?22:swift?46:28):k==='ward'?46:hero?60:57)*(.91+.19*this.rand());
       s.army.push({id:s.id++,k,foe,branch,x,y,px:x,py:y,r,lane,vx:0,vy:foe?speed:-speed,speed,
@@ -262,7 +284,7 @@ const Siege = (() => {
     }
     summonBoss(){
       const s=this.s;
-      s.boss='active';s.bossMax=balance.bossHP*this.healthScale;
+      s.chain=null;s.boss='active';s.bossMax=balance.bossHP*this.healthScale;
       this.add('boss',Math.floor(this.rand()*this.map.count),32);
       this.emit('boss',200,70,0,'');
     }
@@ -317,29 +339,64 @@ const Siege = (() => {
       if(s.result||s.choice!==null||this.v.equippedPower!=='storm'||!this.pl||s.skill>0)return false;
       if(x==null){const f=this.focus();if(!f)return false; x=f.x;y=f.y}
       const dist=a=>(a.x-x)**2+(a.y-y)**2;
-      const victims=s.army.filter(a=>a.foe&&a.hp>0&&dist(a)<32**2).sort((a,b)=>dist(a)-dist(b)).slice(0,6);
-      if(!victims.length)return false;
-      s.skill=powers.storm.cd;
-      this.emit('bolt',x,y,32,'#b3ffff');
-      for(const a of victims){
-        this.emit('line',x,y,1,'#b3ffff',a.x,a.y);
-        this.hurt(a,5+this.pl);
+      let first=null,best=32**2;
+      for(const a of s.army)if(a.foe&&a.hp>0&&a.y>=0&&dist(a)<best){first=a;best=dist(a)}
+      if(!first)return false;
+      s.skill=this.cooldown('storm');
+      s.chain={x:first.x,y:first.y,ids:[],wait:0};
+      this.emit('bolt',first.x,first.y,12,'#b3ffff');
+      this.jump(first);
+      return true;
+    }
+    conducts(from,to){
+      const {rock,rows}=this.map;
+      const steps=Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/3);
+      for(let i=1;i<steps;i++){
+        const x=mix(from.x,to.x,i/steps),y=mix(from.y,to.y,i/steps);
+        if((x-rock.x)**2+(y-rock.y)**2<rock.r**2||
+           !rows[Math.round(y)].some(r=>x>=r.l&&x<=r.h))return false;
       }
       return true;
     }
+    jump(target){
+      const s=this.s,c=s.chain;
+      if(!target){
+        const radius=20+this.pl*1.6;
+        let best=-Infinity;
+        for(const a of s.army){
+          if(!a.foe||a.hp<=0||a.y<0||c.ids.includes(a.id))continue;
+          const up=c.y-a.y,d=Math.hypot(c.x-a.x,up);
+          if(d>radius||up< -6)continue;
+          // Suivre le courant à rebours, avec des relais latéraux dans les coudes.
+          const score=up-.36*d;
+          if(score>best&&this.conducts(c,a)){target=a;best=score}
+        }
+      }
+      if(!target){s.chain=null;return}
+      this.emit('arc',c.x,c.y,1,'#93ecff',target.x,target.y);
+      c.x=target.x;c.y=target.y;c.ids.push(target.id);
+      c.wait+=Math.max(.025,.075-.004*this.pl);
+      const damage=12*1.23**(this.pl-1)*Math.max(.55,1-.022*(c.ids.length-1));
+      this.hurt(target,Math.round(damage));
+      if(c.ids.length>=arcLimit(this.pl))s.chain=null;
+    }
+    cooldown(key){
+      return powers[key].cd/(1+Math.max(0,this.pl-4)*.18);
+    }
+    heal(){return Math.min(60,6+4*(this.pl-1))}
     power(){
       const s=this.s,k=this.v.equippedPower;
       if(s.result||s.choice!==null||!k||!this.pl||s.skill>0)return false;
       if(k==='storm')return this.strike();
       if(k==='repair'){
         if(s.hp>=100)return false;
-        s.hp=Math.min(100,s.hp+14+4*this.pl);this.emit('ring',200,GATE,80,'#66ffad');
+        s.hp=Math.min(100,s.hp+this.heal());this.emit('ring',200,GATE,80,'#66ffad');
       }else{
         const f=this.focus();if(!f)return false;
-        if(k==='wave')this.burst(f.x,f.y,47,6+3*this.pl,'#81ceff',.68);
+        if(k==='wave')this.burst(f.x,f.y,26+3*(this.pl-1),4*this.magic,'#81ceff',.25+.04*(this.pl-1));
         else s.fires.push({x:f.x,y:f.y,time:4,tick:0});
       }
-      s.skill=powers[k].cd;return true;
+      s.skill=this.cooldown(k);return true;
     }
     pick(i) {
       const s=this.s;
@@ -353,9 +410,12 @@ const Siege = (() => {
       const rec=v.records[this.n]??={tries:0,best:-1,claimed:{}};
       rec.claimed??={};rec.tries++;rec.last=s.hp;rec.kills=s.kills;
       let gems=0;
+      // Une seule prime de passage, conservée avec les défis au prestige.
+      if(win&&this.n===gate-1&&!rec.claimed.entry){rec.claimed.entry=true;gems+=60}
+      if(this.n>=gate&&reason!=='retreat')gems+=Math.floor(s.kills/150);
       if(win){
         if(!s.breaches&&!rec.claimed.clean){gems+=15;rec.claimed.clean=true}
-        if(!v.equippedHero&&!v.equippedPower&&!rec.claimed.basic){gems+=20;rec.claimed.basic=true}
+        if(!this.hl&&!this.pl&&!rec.claimed.basic){gems+=20;rec.claimed.basic=true}
         rec.won=true;rec.best=Math.max(rec.best,s.hp);
         v.maxLevel=Math.max(v.maxLevel,this.n+1);
       }
@@ -410,16 +470,17 @@ const Siege = (() => {
           s.timers[k]+=1/this.rate(k);
         }
       }
-      if(this.hl&&!hero&&(s.hero-=dt)<=0){this.add('hero',0,GATE);s.hero=15}
+      if(this.hl&&!hero&&(s.hero-=dt)<=0){this.add('hero',0,GATE);s.hero=30}
       s.skill=Math.max(0,s.skill-dt);
-      s.energy=Math.min(3,s.energy+dt*(this.perk('bolt')?2:1)/8);
+      if(s.chain&&(s.chain.wait-=dt)<=0)this.jump();
+      s.energy=Math.min(this.reserve,s.energy+dt*(this.perk('bolt')?2:1)/8);
       for(let i=s.fires.length-1;i>=0;i--){
         const f=s.fires[i];f.time-=dt;f.tick-=dt;
-        if(f.tick<=0){this.burst(f.x,f.y,42,2+this.pl,'#ff9348');f.tick+=.5}
+        if(f.tick<=0){this.burst(f.x,f.y,22+3*(this.pl-1),1.2*this.magic,'#ff9348');f.tick+=.5}
         if(f.time<=0)s.fires.splice(i,1);
       }
       if(s.auto){
-        if(s.skill<=0&&this.pl&&(this.v.equippedPower!=='repair'||s.hp<=82))this.power();
+        if(s.skill<=0&&this.pl&&(this.v.equippedPower!=='repair'||s.hp<=100-this.heal()))this.power();
         if(s.energy>=1&&friend<18){
           const f=this.focus();
           if(f&&f.y>this.line+40)this.pack('blade');
@@ -490,7 +551,8 @@ const Siege = (() => {
     attack(a,b){
       const k=a.k, s=this.s, boss=k==='boss', hero=k==='hero';
       // Les rangs offensifs restent utiles quand un coup suffit sur un ennemi faible.
-      const tempo=k==='blade'?1+Math.min(1,ranks(this.v,k).hit*.08):1;
+      const rank=k==='blade'?ranks(this.v,k).hit:0;
+      const tempo=1+Math.min(1.25,rank*.08+Math.max(0,rank-4)*.16);
       const period=a.foe?(boss?1.12:.84):hero ? .55:troops[k].period/tempo;
       a.cd=period*(this.perk('fury')&&!a.foe ? .8:1);
       a.swing=.18;
@@ -515,10 +577,10 @@ const Siege = (() => {
         if(!hero||id==='iron'){
           const r=hero?64:26;
           for(const ally of s.army)if(!ally.foe&&ally.hp>0&&(ally.x-a.x)**2+(ally.y-a.y)**2<r*r){
-            ally.guard=hero?2.5:1;if(hero)ally.hp=Math.min(ally.max,ally.hp+15*this.hl);
+            ally.guard=hero?Math.min(2.5,.65+.16*(this.hl-1)):1;if(hero)ally.hp=Math.min(ally.max,ally.hp+5*this.valor);
           }
           if(hero)this.emit('ring',a.x,a.y,r,'#62ffd2');
-        }else this.burst(b.x,b.y,id==='ash'?55:40,a.hit*1.65,id==='ash'?'#ff9755':'#fff79d',.2);
+        }else this.burst(b.x,b.y,(id==='ash'?28:23)+3*(this.hl-1),a.hit*1.25,id==='ash'?'#ff9755':'#fff79d',.2);
         if(hero)a.special=heroes[id].cd;
       }
     }
@@ -679,6 +741,6 @@ const Siege = (() => {
       }
     }
   }
-  return {bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
+  return {arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

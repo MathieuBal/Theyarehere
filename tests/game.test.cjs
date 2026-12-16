@@ -21,8 +21,13 @@ test('Village initial, renforts gratuits, aucun double débit',()=>{
   const v=g.village(),b=new g.Battle(v,1);
   assert.equal(v.gold+v.gems,0);
   assert.equal(b.s.army.filter(a=>!a.foe).length,0);
-  assert.ok(b.pack('blade'));
-  assert.equal(b.s.army.filter(a=>!a.foe).length,1);
+  assert.equal(b.pack('blade'),false);
+  assert.equal(b.reserve,1);
+  for(let i=0;i<320;i++)b.step();
+  if(b.s.choice!==null)b.pick(0);
+  const initial=b.s.army.filter(a=>!a.foe).length;
+  assert.ok(initial<=2);assert.ok(b.pack('blade'));
+  assert.equal(b.s.army.filter(a=>!a.foe).length,initial+1);
   assert.equal(b.pack('blade'),false);
   assert.equal(b.strike(),false);
   assert.equal(g.draw(v,'heroes'),undefined);
@@ -31,14 +36,14 @@ test('Village initial, renforts gratuits, aucun double débit',()=>{
   assert.equal(g.build(v,'pike'),false);
 });
 test('Ciblage, recharge, soins et fin sans double paiement',()=>{
-  const v=g.village();v.collection.powers.repair=1;v.equippedPower='repair';
+  const v=g.village();v.maxLevel=8;v.collection.powers.repair=1;v.equippedPower='repair';
   const b=new g.Battle(v,1),s=b.s;
   assert.equal(b.strike(200,460),false);
-  assert.equal(s.energy,1);assert.equal(b.strike(),false);
+  assert.equal(s.energy,0);assert.equal(b.strike(),false);
   assert.equal(b.power(),false);
-  s.hp=50;assert.ok(b.power());assert.equal(s.hp,68);assert.equal(b.power(),false);
+  s.hp=50;assert.equal(b.power(),false);s.skill=0;assert.ok(b.power());assert.equal(s.hp,56);assert.equal(b.power(),false);
   b.settle('retreat');b.settle('win');
-  assert.equal(v.gold,s.coins);assert.equal(v.maxLevel,1);
+  assert.equal(v.gold,s.coins);assert.equal(v.maxLevel,8);
 });
 test('Défaite utile et brèches non comptées comme éliminations',()=>{
   const v=g.village(),b=new g.Battle(v,1);
@@ -54,7 +59,7 @@ test('Victoire, défis uniques, achat et collection',()=>{
   assert.equal(v.maxLevel,2);assert.equal(v.gems,35);
   assert.equal(play(new g.Battle(v,1)).gems,0);
   assert.equal(v.gems,35);
-  v.gold+=365;assert.ok(g.build(v,'pike'));v.gems=220;
+  v.gold+=365;assert.ok(g.build(v,'pike'));v.gems=420;v.maxLevel=8;
   assert.equal(g.draw(v,'heroes',()=>0),'watch');
   assert.equal(g.draw(v,'powers',()=>.5),'fire');
   assert.equal(v.equippedHero,'watch');assert.equal(v.equippedPower,'fire');
@@ -86,10 +91,8 @@ test('Chaque carte a un tracé déterministe et des passages praticables',()=>{
 });
 test('Les six premières batailles aboutissent avec une armée améliorée',()=>{
   for(let n=1;n<=6;n++){
-    const v=g.village();v.auto=true;
-    v.levels={blade:11,pike:7,bomb:5,bow:4,ward:3};
-    v.equippedHero=['iron','ash','watch'][n%3];v.collection.heroes[v.equippedHero]=3;
-    v.equippedPower=['wave','fire','repair'][n%3];v.collection.powers[v.equippedPower]=1;
+    const v=g.village();v.auto=true;v.maxLevel=n;
+    v.levels={blade:13,pike:7,bomb:5,bow:4,ward:3};
     const b=new g.Battle(v,n);
     assert.equal(play(b).reason,'win','niveau '+n);
   }
@@ -107,12 +110,12 @@ test('Spécialisation indépendante par troupe et par caractéristique',()=>{
   }
 });
 test('Foudre équipée seulement, cible limitée, dégâts et recharge',()=>{
-  const v=g.village();v.equippedPower='storm';v.collection.powers.storm=1;
+  const v=g.village();v.maxLevel=8;v.equippedPower='storm';v.collection.powers.storm=1;
   const b=new g.Battle(v,1);
-  assert.ok(b.strike());assert.equal(b.s.skill,18);
+  assert.equal(b.strike(),false);b.s.skill=0;assert.ok(b.strike());assert.equal(b.s.skill,18);
   const hits=b.s.army.filter(a=>a.hp<a.max);
-  assert.ok(hits.length>0&&hits.length<=6);
-  for(const a of hits)assert.equal(a.max-a.hp,6);
+  assert.ok(hits.length>0&&hits.length<=5);
+  for(const a of hits)assert.equal(Math.round(a.max-a.hp),12);
   assert.equal(b.strike(),false);
 });
 test('Prestige après blocage, gains uniques et bonus persistants',()=>{
@@ -216,4 +219,55 @@ test('Des achats successifs permettent une victoire entamée puis une défense p
   const replay=new g.Battle(v,1,null,170);
   assert.equal(play(replay).reason,'win');assert.equal(replay.s.hp,100);
   assert.equal(v.records[1].claimed.clean,true);
+});
+test('Choix tardif, doublons identiques et fusion volontaire, y compris après prestige',()=>{
+  const v=g.village();v.gems=200;v.maxLevel=7;
+  assert.equal(g.draw(v,'heroes'),undefined);assert.equal(g.draw(v,'powers'),undefined);
+  assert.equal(v.gems,200);v.maxLevel=8;
+  const loot=()=>g.draw(v,'powers',()=>0);
+  assert.equal(loot(),'storm');assert.equal(g.draw(v,'heroes'),undefined);
+  v.gems=1400;loot();g.draw(v,'powers',()=>.5);
+  assert.equal(g.fuse(v,'powers','storm'),false);
+  loot();assert.equal(g.card(v,'powers','storm').level,1);
+  assert.ok(g.fuse(v,'powers','storm'));assert.equal(g.card(v,'powers','storm').spare,0);
+  assert.equal(g.fuse(v,'powers','storm'),false);
+  loot();loot();loot();assert.ok(g.fuse(v,'powers','storm'));
+  const b=new g.Battle(v,8);b.s.skill=0;
+  b.s.army.length=0;
+  for(let i=0;i<20;i++){b.add('mob',0,50);b.s.army.at(-1).x=100}
+  assert.ok(b.strike(100,50));while(b.s.chain)b.jump();
+  assert.equal(b.s.army.filter(a=>a.hp<a.max).length,7);
+  assert.ok(b.s.army.every(a=>a.hp>0));
+  assert.ok(g.ascend(v));assert.equal(g.card(v,'powers','storm').level,3);
+  assert.equal(new g.Battle(v,1).pl,0);
+});
+test('Arc électrique en mouvement, relais uniques et coupure en terrain vide',()=>{
+  for(const rank of [1,3,13]){
+    const v=g.village();v.maxLevel=14;v.equippedPower='storm';
+    v.collection.powers.storm=rank*(rank+1)/2;
+    const b=new g.Battle(v,14,null,6),s=b.s;b.roster=[];
+    const points=[];
+    for(let i=0;i<1200&&!s.result;i++){
+      b.step();
+      points.push(...b.events.filter(e=>e.type==='arc'));
+      b.events.length=0;
+      if(!points.length&&!s.skill&&s.army.some(a=>a.y>=395))b.strike();
+      if(points.length&&!s.chain)break;
+    }
+    assert.equal(b.limit,23119);
+    if(rank<4)assert.equal(points.length,rank===1?5:7);
+    else{
+      assert.ok(points[0].y-points.at(-1).ty>300);
+      assert.ok(s.kills>0&&s.kills<20);
+    }
+    for(let i=1;i<points.length;i++){
+      const e=points[i];
+      assert.equal(e.y,points[i-1].ty);
+      assert.ok(Math.hypot(e.x-e.tx,e.y-e.ty)<=20+rank*1.6);
+    }
+    s.army=[];s.skill=0;
+    b.add('mob',0,400);b.add('mob',0,300);
+    assert.ok(b.strike(s.army[0].x,400));b.jump();
+    assert.equal(s.chain,null);assert.equal(s.army[1].hp,s.army[1].max);
+  }
 });

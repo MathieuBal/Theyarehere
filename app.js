@@ -151,7 +151,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.8.1',
+  modal('Options','Valbrume · 0.8.2',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -179,7 +179,7 @@ function prestige(){
 }
 function confirmReset(keep){
   modal(keep?'Repartir au niveau 1 ?':'Tout effacer ?',keep?'Prestige':'Réinitialisation complète',
-    '<p>'+(keep?'Tu perds l’or, les bâtiments et leurs améliorations. Tu gardes tes gemmes, tes collections et tes bonus permanents. Les défis déjà payés le restent.':'Cette action efface la progression de ce navigateur, y compris les gemmes, les héros, les pouvoirs et le prestige. Elle est irréversible.')+
+    '<p>'+(keep?'Tu perds l’or, les bâtiments et leurs améliorations. Tu gardes tes gemmes, tes cartes et tes bonus permanents. Tes cartes et leurs fusions se réactivent au niveau 8. Les défis déjà payés le restent.':'Cette action efface la progression de ce navigateur, y compris les gemmes, les héros, les pouvoirs et le prestige. Elle est irréversible.')+
     '</p><button id="cancel">Annuler</button><button class="danger" id="confirm">'+(keep?'Confirmer le prestige':'Effacer toute ma progression')+'</button>');
   $('cancel').onclick=keep?prestige:options;
   $('confirm').onclick=()=>{
@@ -271,7 +271,7 @@ function purchase(k){
   if(!lv){
     html+='<p>'+before.hit+' dégâts · '+before.hp+' PV · '+rate(before.rate)+'/s</p><button class="action" id="buy" '+(v.gold<t.cost?'disabled':'')+'>Construire '+currency(t.cost)+'</button>';
   }else{
-    html+=(k==='blade'?'<p>Chaque rang de dégâts augmente aussi la vitesse de frappe de 8 % (maximum +100 %). Bonus actuel contre le Colosse · +'+Math.round(Siege.bossBonus(v)*100)+' %.</p>':'<p>Chaque achat améliore une seule caractéristique des '+t.name+'.</p>');
+    html+=(k==='blade'?'<p>Vitesse de frappe · +8 % par rang de dégâts, puis +24 % dès le rang 5 (maximum +125 %). Bonus actuel contre le Colosse · +'+Math.round(Siege.bossBonus(v)*100)+' %.</p>':'<p>Chaque achat améliore une seule caractéristique des '+t.name+'.</p>');
     for(const [id,name] of [['hit','Dégâts'],['hp','Points de vie'],['rate','Invocations / s']]){
       const cost=quote(v,k,id),fmtStat=id==='rate'?rate:String;
       html+='<button id="train-'+id+'" class="training" '+(cost>v.gold?'disabled':'')+'><span>'+name+' · Rang '+r[id]+
@@ -305,17 +305,25 @@ function missions(){
 function collection(kind){
   const isHero=kind==='heroes',pool=isHero?heroes:powers,slot=isHero?'equippedHero':'equippedPower';
   let html=heading(isHero?'Compagnons':'Sorts',Object.keys(v.collection[kind]).length+' / '+Object.keys(pool));
+  const locked=v.maxLevel<Siege.gate;
+  html+='<p class="copy">'+(locked?'Niveau 8 requis · Campagne '+v.maxLevel+' / 8. Héros et pouvoirs puisent dans les mêmes gemmes. Tes cartes restent en réserve.':'Chaque tirage donne une carte aléatoire. Seuls les doublons de la même carte permettent une fusion.')+'</p>';
   for(const [k,item] of Object.entries(pool)){
-    const c=v.collection[kind][k]||0,t=tier(c),active=v[slot]===k;
-    html+='<div class="card collect '+(active?'equipped':!c?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+'</small>'+(c?'<span class="lvl">Niv. '+t.lv+' · '+t.part+'/'+t.need+' copies</span>':'')+'</div>'+(c?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
+    const {level,spare,need}=Siege.card(v,kind,k),active=!locked&&v[slot]===k;
+    html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+(k==='storm'?' Jusqu’à '+Siege.arcLimit(level||1)+' cibles.':'')+'</small>'+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
+    if(level&&level<13&&!locked&&spare>=need){
+      html+='<button class="action draw" data-fuse="'+k+'">Fusionner · '+item.name+' · '+need+' doublons → niv. '+(level+1)+'</button>';
+    }
   }
-  html+='<button id="draw" class="action draw" '+(v.gems<100?'disabled':'')+'>Invoquer '+(isHero?'un héros':'un pouvoir')+' '+currency(100,'gem')+'</button><p class="copy">Gagnez des gemmes en relevant les défis des expéditions. Chaque tirage offre une chance sur '+(isHero?'trois':'quatre')+' par carte. Les copies augmentent son niveau.</p>';
+  html+='<button id="draw" class="action draw" '+(locked||v.gems<Siege.drawCost?'disabled':'')+'>Invoquer '+(isHero?'un héros':'un pouvoir')+' '+currency(Siege.drawCost,'gem')+'</button><p class="copy">Une chance sur '+(isHero?'trois':'quatre')+' par carte. Les défis donnent des gemmes. Dès le niveau 8, chaque tranche de 150 éliminations en rapporte une en fin de bataille, hors retraite.</p>';
   $('content').innerHTML=html;
   for(let k in pool)if($('equip-'+k))$('equip-'+k).onclick=()=>{v[slot]=v[slot]===k?null:k;show(kind,true)};
+  for(const button of $('content').querySelectorAll('[data-fuse]'))button.onclick=()=>{
+    if(Siege.fuse(v,kind,button.dataset.fuse)){show(kind,true);tone(720,.2)}
+  };
   $('draw').onclick=()=>{
     const k=Siege.draw(v,kind);if(!k)return;
     const count=v.collection[kind][k];show(kind,true);
-    toast(pool[k].name+' · '+(count===1?'Découverte':'Copie '+count)+(v[slot]===k?' · Équipé':''));tone(870,.4);
+    toast(pool[k].name+' · '+(count===1?'Découverte':'Doublon · '+Siege.card(v,kind,k).spare+' en réserve')+(v[slot]===k?' · Équipé':''));tone(870,.4);
   };
 }
 function start(n,saved){
@@ -332,9 +340,9 @@ function start(n,saved){
     const u=troops[k];
     return '<button class="squad" data-unit="'+k+'" aria-label="Appeler '+u.pack+' '+u.name+' pour une charge">'+icon(k)+'<b>'+u.name+'<small>Niv. '+v.levels[k]+' · '+u.role+'</small></b><span class="pack">+'+u.pack+'</span><span class="progress"><i id="progress-'+k+'"></i></span></button>';
   }).join('');
-  $('reserve').innerHTML='Charges <div class="charges">'+[0,1,2].map(i=>'<span><i id="bar-'+i+'"></i></span>').join('')+'</div>';
-  $('enchant').hidden=!v.equippedPower;
-  if(v.equippedPower)$('enchant').innerHTML=icon(v.equippedPower)+'<span id="spellName"></span>';
+  $('reserve').innerHTML='Charges <div class="charges">'+[0,1,2].slice(0,battle.reserve).map(i=>'<span><i id="bar-'+i+'"></i></span>').join('')+'</div>';
+  $('enchant').hidden=!battle.pl;
+  if(battle.pl)$('enchant').innerHTML=icon(v.equippedPower)+'<span id="spellName"></span>';
   paused=false;acc=0;prev=performance.now();saveAt=prev+8000;
   hud();view.paint(1);save();
   if(battle.s.result)result();else if(battle.s.choice!==null)offer();
@@ -353,9 +361,9 @@ function hud(){
   const auto=$('auto');auto.classList.toggle('selected',s.auto);auto.setAttribute('aria-pressed',String(s.auto));
   set(auto,s.auto?'Auto activé':'Auto');
   for(let k of battle.roster)bar('progress-'+k,1-s.timers[k]*battle.rate(k));
-  for(let i=0;i<3;i++)$('bar-'+i).style.height=clamp(s.energy-i,0,1)*100+'%';
+  for(let i=0;i<battle.reserve;i++)$('bar-'+i).style.height=clamp(s.energy-i,0,1)*100+'%';
   for(const el of $('troops').children)el.disabled=s.energy<1;
-  if(v.equippedPower){
+  if(battle.pl){
     $('enchant').disabled=s.skill>0||(v.equippedPower==='repair'&&s.hp>=100);
     set($('spellName'),powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':''));
   }
@@ -369,7 +377,7 @@ function hud(){
     set($('hint'),'Le Colosse approche. Prépare tes renforts !');
     return;
   }
-  set($('hint'),s.auto?'Renforts et tactiques automatiques.':s.energy<1?'Prochaine charge dans '+Math.ceil((1-s.energy)*(battle.perk('bolt')?4:8))+' s · L’armée avance seule.':v.equippedPower==='storm'?'Touche la horde pour viser la foudre.':'Touche une unité pour appeler son groupe.');
+  set($('hint'),s.auto?'Renforts et tactiques automatiques.':s.energy<1?'Prochaine charge dans '+Math.ceil((1-s.energy)*(battle.perk('bolt')?4:8))+' s · L’armée avance seule.':battle.pl&&v.equippedPower==='storm'?'Touche la horde pour viser la foudre.':'Touche une unité pour appeler son groupe.');
 }
 $('troops').onclick=e=>{
   const k=e.target.closest('button')?.dataset.unit;
@@ -384,7 +392,7 @@ $('auto').onclick=()=>{
 $('enchant').onclick=()=>{if(!paused&&battle.power()){tone(310,.5);hud()}};
 function zap(x,y){
   if(paused||!battle)return;
-  if(v.equippedPower!=='storm')return;
+  if(!battle.pl||v.equippedPower!=='storm')return;
   if(battle.strike(x,y)){tone(128,.32,'triangle',.09);hud()}
   else toast(battle.s.skill>0?'Foudre en recharge':'Vise un groupe de la horde.');
 }
@@ -396,7 +404,7 @@ function resume(){closeBox();paused=false;acc=0;prev=performance.now();hud()}
 function pause(){
   if(!battle||paused||battle.s.result||battle.s.choice!==null)return;
   paused=true;save();
-  modal('En pause',place(battle.n),'<p>Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC. Les troupes arrivent gratuitement.</p><p>Touche une troupe pour dépenser une charge de renforts. Le mode auto gère les Lames, les pouvoirs équipés et les choix tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
+  modal('En pause',place(battle.n),'<p>Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC. Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Le mode auto gère les Lames, les pouvoirs équipés et les choix tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
   $('resume').onclick=resume;
   $('audio').onclick=()=>{v.sound=!v.sound;set($('audio'),v.sound?'Couper le son':'Activer le son');save()};
   $('quit').onclick=()=>{battle.settle('retreat');closeBox();show('village')};
