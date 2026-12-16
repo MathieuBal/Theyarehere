@@ -7,7 +7,9 @@ const {Battle,DT,village}=require('../engine.js');
 // concerne le nombre de créatures présentes à la fois, pas le total du test.
 for(let n=1;n<=12;n++){
   test('Flux continu au goulot · carte '+n,()=>{
-    const b=new Battle(village(),n,null,n*571),s=b.s;
+    const v=village(),initial=new Battle(v,n,null,n*571);
+    delete initial.s.mapExtra;delete initial.s.campaignVersion;
+    const b=new Battle(v,n,initial.s),s=b.s;
     b.roster=[];s.army.length=0;s.spawned=0;s.hp=99999;b.limit=1000;
     // Projection sur la tangente locale. Un coude réduit la composante verticale
     // même si la vitesse de progression le long du chemin augmente.
@@ -74,3 +76,23 @@ test('Une créature isolée contourne le rocher sans pression des voisines',()=>
     assert.equal(s.breaches,1,'graine '+seed);
   }
 });
+
+// Les fenêtres de débit historiques ne sont pas pertinentes sur des trajets plus longs.
+// Vérifier séparément le passage de la totalité des agents sur des cartes étendues.
+for(const n of [4,8,12]){
+  test('Carte étendue : traversée complète · niveau '+n,()=>{
+    const b=new Battle(village(),n,null,n*571),s=b.s;
+    b.roster=[];s.hp=99999;b.limit=1000;s.limit=1000;
+    let penetration=0,travel=0;
+    for(let i=0;i<300/DT&&s.boss==='waiting'&&!s.result;i++){
+      b.step();b.events.length=0;if(s.choice!==null)b.pick(0);
+      for(const a of s.army){
+        travel=Math.max(travel,Math.hypot(a.x-a.px,a.y-a.py));
+        if(a.k!=='boss')penetration=Math.max(penetration,b.map.rock.r+a.r-Math.hypot(a.x-b.map.rock.x,a.y-b.map.rock.y));
+      }
+    }
+    assert.equal(s.breaches,1000);
+    assert.ok(penetration<.2,'Traversée du rocher');
+    assert.ok(travel<2.401,'Saut de position');
+  });
+}

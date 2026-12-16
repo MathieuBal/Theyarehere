@@ -192,6 +192,7 @@ const World=(()=>{
   }
 
   function landscape(b){
+    const H=b.height,GATE=b.gate;
     const bg=sheet(W,H),{box,grad,disk,poly,pine,glow,rand:R,c}=brush(bg,b.n*72);
     const {rows,branches,throat}=b.map, lights=[];
     const theme=(b.n-1)%3;
@@ -201,7 +202,7 @@ const World=(()=>{
     grad(0,H,['#121e38','#20314e','#182b49','#121d33']);
     // Rochers, ruisseaux, bosquets et vestiges.
     for(let i=0;i<1900;i++){
-      const x=R()*400,y=R()*510;
+      const x=R()*400,y=R()*H;
       if(inside(x,y,13))continue;
       box(x,y,2+R()*11,1,R()>.4?'#4a7f944a':'#0a142d77');
     }
@@ -212,10 +213,10 @@ const World=(()=>{
       box(x-r*.44,y-r*.66,r*.77,1,'#597187');
     }
     for(let i=0;i<430;i++){
-      const x=R()*400,y=R()*510;
+      const x=R()*400,y=R()*H;
       if(!inside(x,y,17))rock(x,y,4+R()*16);
     }
-    for(let y=0;y<550;y+=6)for(let i=0;i<6;i++){
+    for(let y=0;y<H+40;y+=6)for(let i=0;i<6;i++){
       const x=R()*400,h=22+R()*52;
       if(inside(x,y,13)||inside(x,y-h*.5,13)||inside(x,y-h,8))continue;
       const blue=theme===2||R()<.21;
@@ -311,18 +312,18 @@ const World=(()=>{
       const row=rows[y][0];
       for(const x of [row.l-6,row.h+6]){box(x-6,y-5,12,14,'#312637');box(x-5,y-6,10,4,'#c49171');torch(x,y)}
     }
-    for(let x of [rows[400][0].l-6,rows[400][0].h+6])torch(x,400);
-    grad(475,35,['#141d34','#0f1929']);
+    for(let x of [rows[GATE-74][0].l-6,rows[GATE-74][0].h+6])torch(x,GATE-74);
+    grad(GATE+1,35,['#141d34','#0f1929']);
     for(let j=0;j<4;j++)for(let x=4-j%2*11;x<400;x+=23){
-      box(x,476+j*9,22,8,j%2?'#383d5b':'#444a69');box(x,476+j*9,22,1,'#717a96');
-      if(!j){box(x,467,13,9,'#343955');box(x,467,13,2,'#78839c')}
+      box(x,GATE+2+j*9,22,8,j%2?'#383d5b':'#444a69');box(x,GATE+2+j*9,22,1,'#717a96');
+      if(!j){box(x,GATE-7,13,9,'#343955');box(x,GATE-7,13,2,'#78839c')}
     }
-    box(145,474,110,36,'#2c273d');
+    box(145,GATE,110,36,'#2c273d');
     for(let i=0;i<14;i++){box(145+i*8,GATE,6,36,'#674450');box(145+i*8,GATE,1,36,'#cb7752')}
-    box(145,482,110,4,'#2f3445');box(145,498,110,4,'#2f3445');
-    for(let x of [48,134,266,352]){tower(x,479,true);torch(x+Math.sign(200-x)*12,468)}
-    glow(200,510,76,'#ffc25fb0','#ff873500');
-    const vignette=c.createRadialGradient(200,247,110,200,247,319);
+    box(145,GATE+8,110,4,'#2f3445');box(145,GATE+24,110,4,'#2f3445');
+    for(let x of [48,134,266,352]){tower(x,GATE+5,true);torch(x+Math.sign(200-x)*12,GATE-6)}
+    glow(200,H,76,'#ffc25fb0','#ff873500');
+    const vignette=c.createRadialGradient(200,H*.485,110,200,H*.485,Math.max(319,H*.63));
     vignette.addColorStop(0,'#090d2100');vignette.addColorStop(1,'#080c244f');box(0,0,W,H,vignette);
     return {bg,lights};
   }
@@ -375,15 +376,28 @@ const World=(()=>{
     sprites.set(id,sprite);return sprite;
   }
   function battlefield(canvas,b){
+    const H=b.height;
     const {bg,lights}=landscape(b),ctx=canvas.getContext('2d',{alpha:false});
     const marks=sheet(W,H),stains=brush(marks),fx=[];
     const halo=sheet(56,56);brush(halo).glow(28,28,28,'#ffaf4699','#ffad4000');
     // Le fond est indépendant de la simulation. Les positions sont interpolées
     // entre les deux derniers pas, même à 60, 90 ou 120 Hz.
     const rows=new Int16Array(H+80),links=new Int16Array(800);
+    function viewport(width,height){
+      const scale=Math.min(width/W,height/H);
+      return {scale,x:(width-W*scale)/2,y:(height-H*scale)/2};
+    }
+    function point(clientX,clientY){
+      const rect=canvas.getBoundingClientRect(),v=viewport(rect.width,rect.height);
+      return {x:(clientX-rect.left-v.x)/v.scale,y:(clientY-rect.top-v.y)/v.scale};
+    }
     function paint(alpha){
       const s=b.s,t=s.t;
-      ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+      const width=Math.max(1,Math.round(canvas.clientWidth*2)),height=Math.max(1,Math.round(canvas.clientHeight*2));
+      if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+      const v=viewport(canvas.width,canvas.height);
+      ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0f1a2e';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.setTransform(v.scale,0,0,v.scale,v.x,v.y);
       ctx.imageSmoothingEnabled=false;ctx.drawImage(bg,0,0);ctx.drawImage(marks,0,0);
       for(const [x,y] of lights){
         const f=Math.sin(x+t*7)+Math.cos(y+13*t),d=23+2*f;
@@ -392,7 +406,7 @@ const World=(()=>{
         ctx.fillStyle='#fff4a8';ctx.fillRect(x-2,y-4-f,4,5+f);ctx.fillRect(x+f,y-9-f,2,3);
       }
       for(let i=0;i<38;i++){
-        const x=(i*93+Math.sin(t+i)*4)%400,y=510-(i*71+t*(4+i%6))%510;
+        const x=(i*93+Math.sin(t+i)*4)%400,y=H-(i*71+t*(4+i%6))%H;
         ctx.fillStyle=i%3?'#ffeaaa9c':'#a7ffff88';ctx.fillRect(x,y,1.4,1.4);
       }
       for(const f of s.fires){
@@ -471,7 +485,7 @@ const World=(()=>{
         if(fx.length<190)fx.push(f);
       }
     }
-    return {paint,consume};
+    return {paint,consume,point};
   }
   return {panorama,battlefield};
 })();

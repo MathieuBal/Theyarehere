@@ -32,6 +32,7 @@ function valid(data){
      !['waiting','active','down','escaped'].includes(s.boss)))return false;
   if(s.boss==='active'&&!s.army?.some?.(a=>a.k==='boss'))return false;
   if(s.mapSeed!==undefined&&!num(s.mapSeed))return false;
+  if(s.mapExtra!==undefined&&(!num(s.mapExtra)||s.mapExtra>600||s.mapExtra%60))return false;
   return num(s.n)&&s.n>0&&s.n<=u.maxLevel&&Array.isArray(s.army)&&s.army.length<800&&
     num(s.coins)&&num(s.kills)&&num(s.breaches)&&Number.isFinite(s.t)&&s.timers&&
     Array.isArray(s.perks)&&Array.isArray(s.fires)&&[null,0,1].includes(s.choice)&&
@@ -151,7 +152,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.8.6',
+  modal('Options','Valbrume · 0.9',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -404,8 +405,9 @@ function zap(x,y){
   else toast(battle.s.skill>0?'Foudre en recharge':'Vise un groupe de la horde.');
 }
 $('battle').onpointerdown=e=>{
-  const rect=e.currentTarget.getBoundingClientRect();
-  zap((e.clientX-rect.left)*Siege.W/rect.width,(e.clientY-rect.top)*Siege.H/rect.height);
+  if(!battle||!view)return;
+  const {x,y}=view.point(e.clientX,e.clientY);
+  if(x>=0&&x<=Siege.W&&y>=0&&y<=battle.height)zap(x,y);
 };
 function resume(){closeBox();paused=false;acc=0;prev=performance.now();hud()}
 function pause(){

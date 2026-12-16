@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.8.6
+# They Are Here · Valbrume 0.9
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -18,7 +18,7 @@ Défends la porte de Valbrume. La première horde compte 100 créatures et la po
 
 Le village démarre avec un campement gratuit, sans monnaie, héros ou pouvoir. Les gains sont transférés après une victoire, une défaite ou une retraite. Sélectionne un bâtiment pour améliorer séparément les dégâts, les points de vie ou la cadence d'invocation de son unité. Les anciens rangs restent acquis. Avant de construire la Trésorerie, une défaite au premier niveau avec le campement initial rapporte au moins 30 or. Les quatre premières victoires de campagne ouvrent successivement la caserne, l'atelier, l'archerie et le bastion.
 
-La **Trésorerie** coûte 30 or. Chaque élimination ordinaire a au départ 50 % de chances de rapporter 1 or. Chaque groupe de quatre éliminations rapporte également un or garanti au niveau 1, deux au niveau 2, trois au niveau 3 et quatre dès le niveau 4, indépendamment de la trésorerie. Achète séparément la probabilité (+5 points par rang, jusqu’à 100 %), la valeur (+1 or, jusqu’à 9) et la taille maximale de la horde (+25 points par rang, jusqu’à 300 %). Les boutons − et + permettent de choisir une taille déjà acquise sans repayer. Le niveau augmente aussi les effectifs de base, de 100 à 152 puis 231, jusqu’à 40 000 (60 000 avec les agrandissements). Une horde plus grande donne plus d’occasions de gagner de l’or avant le boss.
+La **Trésorerie** coûte 30 or. Chaque élimination ordinaire a au départ 50 % de chances de rapporter 1 or. Chaque groupe de quatre éliminations rapporte également un or garanti au niveau 1, deux au niveau 2, trois au niveau 3 et quatre dès le niveau 4, indépendamment de la trésorerie. Achète séparément la probabilité (+5 points par rang, jusqu’à 100 %), la valeur (+1 or, jusqu’à 9) et la taille maximale de la horde (+25 points par rang, jusqu’à 300 %). Les boutons − et + permettent de choisir une taille déjà acquise sans repayer. Le niveau augmente aussi les effectifs de base, de 100 à 200 puis 400, jusqu’à 40 000 (60 000 avec les agrandissements). Une horde plus grande donne plus d’occasions de gagner de l’or avant le boss.
 
 Chaque niveau peut être rejoué. Deux défis donnent des gemmes une seule fois par carte. Une victoire sans brèche en donne 15. Une victoire sans héros ni pouvoir équipé en donne 20. Au niveau 8, une invocation coûte 200 gemmes, avec trois héros ou quatre pouvoirs équiprobables dans leur catégorie. Chaque catégorie a un emplacement. La première carte y est équipée automatiquement. Les doublons identiques se fusionnent manuellement. Il en faut deux pour passer du rang 1 au rang 2, puis trois pour atteindre le rang 3. Le rang maximal est 13. Le prestige conserve les fusions et les cartes, qui redeviennent utilisables au niveau 8.
 
@@ -100,3 +100,7 @@ Le prestige conserve les conditions de déblocage, les étoiles, les cartes, les
 
 - 0.9 : validation de la progression globale et de la rentabilité des stratégies sur plusieurs niveaux.
 - Chantier suivant, après 0.9 : améliorer le village. Périmètre précis à définir avec le joueur, sans mélanger ce chantier à l'équilibrage actuel.
+
+## Version 0.9 — Paliers de campagne et terrains extensibles
+
+Les effectifs de base doublent à chaque niveau (100, 200, 400, 800, 1 600...) jusqu'au plafond de 40 000, ou 60 000 avec la trésorerie. La montée du flux conserve son départ à 0,7/s, mais son plafond augmente de 25 % par niveau au lieu de 12 % (jusqu'au niveau 13). La résistance des créatures et du Colosse augmente de 48 % par unité de difficulté, les dégâts de 34 % (contre 32 % et 24 %). Chaque niveau ajoute 60 unités de longueur de terrain jusqu'à 600 supplémentaires ; le chemin amont est allongé, les tailles des agents et les règles de collision restent inchangées. Le rendu affiche l'ensemble du terrain sans déformer les sprites ; les clics et la grille de navigation suivent les nouvelles dimensions. Les expéditions en cours d'une version antérieure conservent leur ancienne carte, leurs effectifs et leurs coefficients ; les nouvelles utilisent les nouvelles règles. Le village est le prochain chantier, après validation en jeu de ces paliers.

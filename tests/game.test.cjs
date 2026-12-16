@@ -84,7 +84,7 @@ test('Chaque carte a un tracé déterministe et des passages praticables',()=>{
   const variants=new Set();
   for(let n=1;n<=36;n++){
     const map=g.terrain(n);variants.add(map.count);
-    assert.deepEqual(map.rows[g.GATE],g.terrain(n).rows[g.GATE]);
+    assert.deepEqual(map.rows[map.gate],g.terrain(n).rows[map.gate]);
     for(const row of map.rows)for(const r of row)assert.ok(r.l>=0&&r.h<=400&&r.h-r.l>30);
   }
   assert.equal(variants.size,3);
@@ -247,7 +247,8 @@ test('Arc électrique en mouvement, relais uniques et coupure en terrain vide',(
   for(const rank of [1,3,13]){
     const v=g.village();v.maxLevel=14;v.equippedPower='storm';
     v.collection.powers.storm=rank*(rank+1)/2;
-    const b=new g.Battle(v,14,null,6),s=b.s;b.roster=[];
+    const old=new g.Battle(v,14,null,6);delete old.s.mapExtra;delete old.s.campaignVersion;old.s.limit=23119;
+    const b=new g.Battle(v,14,old.s),s=b.s;b.roster=[];
     // Banc de test d'une foule dense, pas une expédition au démarrage.
     for(let i=0;i<188;i++)b.invade(6+b.rand()*150);
     const points=[];
@@ -421,4 +422,17 @@ test('Le butin permanent donne exactement le bonus garanti prévu',()=>{
   for(let i=0;i<20;i++){b.invade(50);b.s.lootSeed=100000;b.hurt(b.s.army[i],1e9)}
   assert.equal(b.s.coins,5+10);
   b.settle('retreat');assert.equal(v.gold,15);
+});
+
+test('Les nouvelles cartes s’allongent et les anciennes sauvegardes gardent leur géométrie',()=>{
+  const v=g.village();v.maxLevel=8;
+  assert.deepEqual([1,2,3,4,5].map(n=>g.total(n,v)),[100,200,400,800,1600]);
+  const b=new g.Battle(v,8,null,10);
+  assert.equal(b.height,930);assert.equal(b.gate,894);
+  assert.equal(b.map.rows.length,931);assert.ok(b.head.length>24*34);
+  assert.deepEqual(new g.Battle(v,8,JSON.parse(JSON.stringify(b.s))).map.rows,b.map.rows);
+  const old=JSON.parse(JSON.stringify(b.s));delete old.mapExtra;delete old.campaignVersion;old.limit=1875;
+  const legacy=new g.Battle(v,8,old);assert.equal(legacy.height,510);assert.equal(legacy.limit,1875);
+  assert.ok(legacy.healthScale<b.healthScale);
+  assert.equal(g.terrain(30,10).height,1110);
 });

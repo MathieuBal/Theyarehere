@@ -36,14 +36,14 @@ const Siege = (() => {
   const places=['Les Deux Pins','La Serpentine','Trois Rivières','Le Col des brumes','La Combe rouge','Le Val englouti'];
   const place=n=>places[(n-1)%places.length];
   const treasury=()=>({built:false,chance:0,value:0,size:0,extra:0});
-  const total=(n,v)=>Math.min(60000,Math.round(Math.min(40000,100*1.52**(n-1))*(1+(v?.vault.extra||0)*.25)));
+  const total=(n,v)=>Math.min(60000,Math.round(Math.min(40000,100*2**(n-1))*(1+(v?.vault.extra||0)*.25)));
   // Les grandes hordes restent finies : accélérer leur arrivée sans augmenter le plafond simultané.
   const hordePressure=limit=>1+.5*clamp(Math.log10(Math.max(1000,limit)/1000)/Math.log10(60),0,1);
   // Débit global monotone, indépendant du nombre d'entrées et des achats du joueur.
-  const spawnRate=(n,limit,spawned)=>{
+  const spawnRate=(n,limit,spawned,legacy=false)=>{
     const progress=clamp(spawned/limit,0,1);
     const opening=clamp(spawned/Math.min(limit,240),0,1);
-    return .7+(20*(1+.12*Math.min(n-1,12))*hordePressure(limit)-.7)*(.75*opening**.75+.25*progress**.75);
+    return .7+(20*(1+(legacy ? .12 : .25)*Math.min(n-1,12))*hordePressure(limit)-.7)*(.75*opening**.75+.25*progress**.75);
   };
   const speeds=limit=>limit>=10000?[1,2,4,8]:limit>=1000?[1,2,4]:[1,2];
   const dropRate=v=>50+5*v.vault.chance;
@@ -148,24 +148,27 @@ const Siege = (() => {
   }
   // Même géométrie pour le sol, la navigation et les collisions. Les jonctions
   // sont des unions d'intervalles, sans changement brutal de repère local.
-  function terrain(n,seed=0) {
+  const mapExtra=n=>Math.min(600,60*Math.max(0,n-1));
+  function terrain(n,seed=0,extra=mapExtra(n)) {
+    const H=510+extra,GATE=474+extra;
+    const originalY=y=>y<=100+extra?y*100/(100+extra):y-extra;
     const rand=rng(9817+n*110351+Math.imul(seed,2654435761)), count=seed?1+(seed%3):[2,1,3,2,1,3][(n-1)%6];
-    const sign=seed?(rand()<.5?1:-1):n%2?1:-1, fork=215+rand()*53, bend=32+rand()*36;
+    const sign=seed?(rand()<.5?1:-1):n%2?1:-1, baseFork=215+rand()*53,fork=baseFork+extra, bend=32+rand()*36;
     const throat=Math.round(fork+38);
     const branches=[], rows=[], smooth=t=>t*t*(3-2*t);
     const cycle=seed?335+rand()*110:375;
-    const mid=y=>200+sign*bend*Math.sin((y-112)*Math.PI*2/cycle)*Math.sin(Math.PI*clamp(y/469,0,1));
+    const mid=y=>{const z=originalY(y);return 200+sign*bend*Math.sin((z-112)*Math.PI*2/cycle)*Math.sin(Math.PI*clamp(z/469,0,1))};
     for(let i=0;i<count;i++) {
       const start=count===1?145+rand()*108:66+268*i/(count-1)+rand()*12-6;
       const varX=(rand()-.5)*53;
       function center(y) {
-        const f=smooth(clamp((y-56)/(fork-56),0,1));
-        return mix(start+varX*Math.sin(y*.022),mid(y),f);
+        const z=originalY(y),f=smooth(clamp((z-56)/(baseFork-56),0,1));
+        return mix(start+varX*Math.sin(z*.022),mid(y),f);
       }
       const arr=[];
       for(let y=0;y<=H;y++){
         const slope=(center(y+1)-center(y-1))*.5, x=center(y);
-        const base=mix(count===3?35:count===2?43:53,52,smooth(clamp((y-fork+40)/90,0,1)))+5*Math.sin(y*.047+n);
+        const base=mix(count===3?35:count===2?43:53,52,smooth(clamp((y-fork+40)/90,0,1)))+5*Math.sin(originalY(y)*.047+n);
         const pinch=smooth(clamp(1-Math.abs(y-throat)/69,0,1));
         const width=mix(base,30+2*(n%3),pinch)+9*smooth(clamp(1-Math.abs(y-throat-72)/60,0,1));
         const r=Math.min(width*Math.sqrt(1+slope*slope*.65),x-9,W-9-x);
@@ -198,24 +201,25 @@ const Siege = (() => {
       if(row.length===1){row[0].l=Math.min(row[0].l,lo);row[0].h=Math.max(row[0].h,hi)}
       else if(Math.abs(y-ry)<=30)rows[y]=[{l:Math.min(lo,row[0].l),h:Math.max(hi,row.at(-1).h)}];
     }
-    const route=routes(rows,rock);
-    return {branches,rows,count,fork,throat,rock,route};
+    const route=routes(rows,rock,GATE);
+    return {branches,rows,count,fork,throat,rock,route,height:H,gate:GATE,extra};
   }
 
   // Distances à la porte sur une grille de 4 px. Chaque cellule regarde les
   // sorties accessibles de la rangée suivante. Le coût est la distance réelle
   // du segment. L'anticipation sur quatre rangées lisse les changements de cap.
-  function routes(rows,rock){
-    const costs=new Float32Array(101*121).fill(Infinity);
+  function routes(rows,rock,gate){
+    const endRow=Math.floor((gate+2)/4);
+    const costs=new Float32Array(101*(endRow+2)).fill(Infinity);
     const next=new Int32Array(costs.length),field=new Float32Array(costs.length);
     const length=Array.from({length:11},(_,i)=>Math.hypot(i-5,1));
-    for(let j=119;j>=0;j--){
+    for(let j=endRow;j>=0;j--){
       const y=j*4;
       for(const row of rows[y]){
         for(let i=Math.ceil((row.l+6)/4);i*4<row.h-6;i++){
           const x=i*4,k=j*101+i;
           if((x-rock.x)**2+(y-rock.y)**2<(rock.r+6)**2)continue;
-          if(j===119){costs[k]=Math.max(0,Math.abs(x-200)-35);continue}
+          if(j===endRow){costs[k]=Math.max(0,Math.abs(x-200)-35);continue}
           for(let d=-5;d<=5;d++){
             if(i+d<0||i+d>100)continue;
             const target=k+101+d, cost=costs[target]+length[d+5];
@@ -239,7 +243,8 @@ const Siege = (() => {
   class Battle {
     constructor(v,n,saved,mapSeed=0) {
       mapSeed=saved?saved.mapSeed||0:mapSeed;
-      this.v=v;this.n=n;this.map=terrain(n,mapSeed);
+      this.v=v;this.n=n;this.map=terrain(n,mapSeed,saved?saved.mapExtra??0:mapExtra(n));
+      this.gate=this.map.gate;this.height=this.map.height;
       this.line=this.map.throat+8;
       this.spec={};this.roster=keys.filter(k=>v.levels[k]);
       for(const k of this.roster)this.spec[k]=stats(k,v);
@@ -249,11 +254,13 @@ const Siege = (() => {
       this.pl=card(v,'powers',v.equippedPower).active;
       this.magic=2.4*1.25**(this.pl-1)*1.22**Math.max(0,this.pl-3);
       this.valor=1.18**(this.hl-1)*1.25**Math.max(0,this.hl-3);
-      this.head=new Int32Array(SIZE);this.links=new Int32Array(800);
+      this.head=new Int32Array(COL*(Math.ceil(this.height/CELL)+9));this.links=new Int32Array(800);
       this.hits=[];this.events=[];
       this.s=saved||{n,mapSeed,t:0,seed:n*75371,id:0,hp:100,kills:0,breaches:0,coins:0,
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
         fires:[],result:null,auto:v.auto};
+      this.s.mapExtra=this.map.extra;
+      this.s.campaignVersion??=saved?0:1;
       this.s.energy=Math.min(this.reserve,this.s.energy);
       this.limit=this.s.limit??total(n,v);
       this.s.limit=this.limit;
@@ -262,8 +269,8 @@ const Siege = (() => {
       this.s.lootSeed??=(mapSeed^((n+1)*12137))>>>0;
       // Au-delà du premier tour de cartes, amortir la hausse des statistiques.
       const difficulty=n<=6?n-1:5+2*Math.log1p((n-6)/3);
-      this.healthScale=1.32**difficulty*(1+.09*clamp(n-7,0,10));
-      this.damageScale=1.24**difficulty;
+      this.healthScale=(this.s.campaignVersion?1.48:1.32)**difficulty*(1+.09*clamp(n-7,0,10));
+      this.damageScale=(this.s.campaignVersion?1.34:1.24)**difficulty;
       if(!saved){
         this.roster.forEach((k,i)=>{this.s.timers[k]=i*.85});
         // Aucun ennemi préchargé : toutes les créatures entrent par les sorties de la carte.
@@ -303,8 +310,8 @@ const Siege = (() => {
     pack(k){
       if(this.s.result||this.s.choice!==null||!this.spec[k]||this.s.energy<1||this.s.army.length>630)return false;
       this.s.energy-=1;
-      for(let i=0;i<troops[k].pack;i++)this.add(k,this.s.id%this.map.count,GATE+this.rand()*12);
-      this.emit('ring',200,GATE,49,'#63ffea');return true;
+      for(let i=0;i<troops[k].pack;i++)this.add(k,this.s.id%this.map.count,this.gate+this.rand()*12);
+      this.emit('ring',200,this.gate,49,'#63ffea');return true;
     }
     hurt(a,dmg){
       if(a.hp<=0)return;
@@ -409,7 +416,7 @@ const Siege = (() => {
       if(k==='storm')return this.strike();
       if(k==='repair'){
         if(s.hp>=100)return false;
-        s.hp=Math.min(100,s.hp+this.heal());this.emit('ring',200,GATE,80,'#66ffad');
+        s.hp=Math.min(100,s.hp+this.heal());this.emit('ring',200,this.gate,80,'#66ffad');
       }else{
         const f=this.focus();if(!f)return false;
         if(k==='wave')this.burst(f.x,f.y,26+3*(this.pl-1),4*this.magic,'#81ceff',.25+.04*(this.pl-1),arcLimit(this.pl));
@@ -474,7 +481,7 @@ const Siege = (() => {
         else {friend++;if(a.k==='hero')hero=true}
       }
       this.bias=clamp(imbalance/10,-1,1);
-      const pressure=spawnRate(this.n,this.limit,s.spawned);
+      const pressure=spawnRate(this.n,this.limit,s.spawned,!s.campaignVersion);
       s.next=Math.max(-.08,s.next-dt);
       while(s.next<=0&&s.spawned<this.limit&&foe<420){
         this.invade();foe++;s.next+=1/pressure;
@@ -484,12 +491,12 @@ const Siege = (() => {
         s.timers[k]-=dt;
         if(s.timers[k]<=0){
           if(friend<52){
-            this.add(k,s.id%this.map.count,GATE+3);friend++;
+            this.add(k,s.id%this.map.count,this.gate+3);friend++;
           }
           s.timers[k]+=1/this.rate(k);
         }
       }
-      if(this.hl&&!hero&&(s.hero-=dt)<=0){this.add('hero',0,GATE);s.hero=30}
+      if(this.hl&&!hero&&(s.hero-=dt)<=0){this.add('hero',0,this.gate);s.hero=30}
       s.skill=Math.max(0,s.skill-dt);
       if(s.chain&&(s.chain.wait-=dt)<=0)this.jump();
       s.energy=Math.min(this.reserve,s.energy+dt*(this.perk('bolt')?2:1)/8);
@@ -554,7 +561,7 @@ const Siege = (() => {
       if(a.range>19&&d2>400&&a.cd<.2){
         const c=cell(a.x,a.y),steps=Math.ceil(a.range/CELL);
         for(let row=c-COL*steps;row<=c+COL*steps;row+=COL)for(let col=row-steps;col<=row+steps;col++){
-          if(col<0||col>=SIZE)continue;
+          if(col<0||col>=this.head.length)continue;
           for(let i=this.head[col];i!==-1;i=this.links[i]){
             const b=this.s.army[i];
             if(b.foe===a.foe)continue;
@@ -605,7 +612,7 @@ const Siege = (() => {
     }
     move(a,dt,contact) {
       const {branches,rows}=this.map, s=this.s;
-      const iy=clamp(Math.round(a.y),0,H);
+      const iy=clamp(Math.round(a.y),0,this.height);
       const m=branches[a.branch][iy];
       const rock=this.map.rock;
       let vx=0,vy=0;
@@ -645,7 +652,7 @@ const Siege = (() => {
         // Intercepter la menace la plus proche de la porte, puis revenir
         // au contact local. La position du front dépend des combattants.
         const target=a.to>=0?s.army[a.to]:this.lead;
-        const gap=(target?target.y:GATE)-a.y;
+        const gap=(target?target.y:this.gate)-a.y;
         const chase=target?clamp(1-Math.abs(gap)/75,0,1):0;
         const channel=m.x+a.lane*(m.r-a.r)*.8;
         vy=clamp(gap*4,-a.speed,a.speed)*(1-a.block)/Math.hypot(1,m.slope);
@@ -681,7 +688,7 @@ const Siege = (() => {
       const speed2=a.vx*a.vx+a.vy*a.vy;
       if(speed2>94**2){const f=94/Math.sqrt(speed2);a.vx*=f;a.vy*=f}
       a.px=a.x;a.py=a.y;
-      a.y=clamp(a.y+a.vy*dt,a.foe?-39:0,GATE+15);
+      a.y=clamp(a.y+a.vy*dt,a.foe?-39:0,this.gate+15);
       a.x+=a.vx*dt;
       // Une paroi oblique dévie le mouvement. Au partage des eaux on évite
       // d'envoyer un agent d'un bord à l'autre d'un seul pas.
@@ -694,7 +701,7 @@ const Siege = (() => {
       if(best>0){
         const shift=clamp(wall-a.x,-2,2);
         // Retirer la composante normale au mur, conserver la tangente.
-        const lower=rows[Math.max(0,iy-2)],upper=rows[Math.min(H,iy+2)];
+        const lower=rows[Math.max(0,iy-2)],upper=rows[Math.min(this.height,iy+2)];
         if(lower.length===row.length&&upper.length===row.length&&edge>=0){
           const side=shift>0?'l':'h',slope=(upper[edge][side]-lower[edge][side])/4;
           const normal=(a.vx-slope*a.vy)/(1+slope*slope);
@@ -722,12 +729,12 @@ const Siege = (() => {
           a.x=a.px;a.y=a.py;a.vx=0;
         }
       }
-      if(a.foe&&a.y>=GATE&&a.hp>0){
+      if(a.foe&&a.y>=this.gate&&a.hp>0){
         if(a.k==='boss')s.bossLeft=Math.ceil(a.hp);
         a.hp=0;
         if(a.k==='boss'){s.boss='escaped';s.hp=0}
         else {s.breaches++;s.hp=Math.max(0,s.hp-(a.k==='brute'?5:2))}
-        this.emit('breach',a.x,GATE,23,'#ff7461');
+        this.emit('breach',a.x,this.gate,23,'#ff7461');
       }
     }
     step() {
@@ -760,6 +767,6 @@ const Siege = (() => {
       }
     }
   }
-  return {spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;
