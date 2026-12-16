@@ -564,3 +564,18 @@ test('Trésorerie proportionnelle, revenus amortis, sauvegarde des fractions',()
   const old=JSON.parse(JSON.stringify(s));delete old.economyVersion;
   assert.equal(new current.Battle(v,1,old).s.economyVersion,0);
 });
+
+test('Douze biomes distincts, nouvelles familles de cartes et reprise déterministe',()=>{
+  const names=new Set(),biomes=new Set(),counts=[];
+  for(let n=1;n<=12;n++){
+    const v=current.village(),b=new current.Battle(v,n,null,123);
+    names.add(current.place(n));biomes.add(b.map.biome);counts.push(b.map.count);
+    assert.deepEqual(new current.Battle(v,n,JSON.parse(JSON.stringify(b.s))).map.rows,b.map.rows);
+    for(const row of b.map.rows)for(const r of row)assert.ok(r.l>=0&&r.h<=400&&r.h>r.l);
+  }
+  assert.equal(names.size,12);assert.equal(biomes.size,12);
+  assert.deepEqual(counts.slice(6),[2,1,3,2,1,3]);
+  const v=current.village(),b=new current.Battle(v,9,null,123),old=JSON.parse(JSON.stringify(b.s));
+  delete old.mapVersion;
+  assert.deepEqual(new current.Battle(v,9,old).map.rows,current.terrain(9,123,current.mapExtra(9),0).rows);
+});

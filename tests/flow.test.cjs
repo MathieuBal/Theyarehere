@@ -8,7 +8,7 @@ const {Battle,DT,village}=require('../engine.js');
 for(let n=1;n<=12;n++){
   test('Flux continu au goulot · carte '+n,()=>{
     const v=village(),initial=new Battle(v,n,null,n*571);
-    delete initial.s.mapExtra;delete initial.s.campaignVersion;
+    delete initial.s.mapExtra;delete initial.s.campaignVersion;delete initial.s.mapVersion;
     const b=new Battle(v,n,initial.s),s=b.s;
     b.roster=[];s.army.length=0;s.spawned=0;s.hp=99999;b.limit=1000;
     // Projection sur la tangente locale. Un coude réduit la composante verticale
@@ -94,5 +94,19 @@ for(const n of [4,8,12]){
     assert.equal(s.breaches,1000);
     assert.ok(penetration<.2,'Traversée du rocher');
     assert.ok(travel<2.401,'Saut de position');
+  });
+}
+
+for(const n of [7,8,9,10,11,12]){
+  test('Nouvelle région : passages et collisions · '+n,()=>{
+    const b=new Battle(village(),n,null,123),s=b.s;
+    b.roster=[];s.hp=99999;b.limit=100;s.limit=100;
+    let penetration=0;
+    for(let i=0;i<180/DT&&!s.result;i++){
+      b.step();b.events.length=0;if(s.choice!==null)b.pick(0);
+      for(const a of s.army)penetration=Math.max(penetration,b.map.rock.r+a.r-Math.hypot(a.x-b.map.rock.x,a.y-b.map.rock.y));
+    }
+    assert.equal(s.breaches,100);
+    assert.ok(penetration<.2);
   });
 }

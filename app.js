@@ -44,6 +44,7 @@ function valid(data){
   if(s.goldRemainder!==undefined&&(!Number.isFinite(s.goldRemainder)||s.goldRemainder<0||s.goldRemainder>=1))return false;
   if(s.vaultRemainder!==undefined&&(!num(s.vaultRemainder)||s.vaultRemainder>3))return false;
   if(s.mapSeed!==undefined&&!num(s.mapSeed))return false;
+  if(s.mapVersion!==undefined&&![0,1].includes(s.mapVersion))return false;
   if(s.mapExtra!==undefined&&(!num(s.mapExtra)||s.mapExtra>600||s.mapExtra%60))return false;
   if(s.mobSpeedScale!==undefined&&(!Number.isFinite(s.mobSpeedScale)||s.mobSpeedScale<1||s.mobSpeedScale>Siege.mobSpeedScale(600)))return false;
   if(s.crowdCap!==undefined&&(!num(s.crowdCap)||s.crowdCap<420||s.crowdCap>700))return false;
@@ -166,7 +167,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.9.7',
+  modal('Options','Valbrume · 0.9.8',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -354,7 +355,7 @@ function start(n,saved){
   closeBox();main.classList.add('playing');$('toast').hidden=true;
   $('game').hidden=false;$('home').hidden=true;
   battle=new Battle(v,n,saved,1+Math.floor(Math.random()*2147483646));view=World.battlefield($('battle'),battle);
-  $('level').textContent='Niveau '+n;$('place').textContent=place(n);
+  $('level').textContent='Niveau '+n;$('place').textContent=place(n,!battle.s.mapVersion);
   speed=Math.min(speed,Siege.speeds(battle.limit).at(-1));
   $('speed').textContent='×'+speed;$('speed').title='Vitesse cible · selon la capacité de l’appareil';$('pause').innerHTML=icon('pause');
   $('coins').innerHTML=icon('gold')+'<span id="amount"></span>';
@@ -433,7 +434,7 @@ function resume(){closeBox();paused=false;acc=0;prev=performance.now();hud()}
 function pause(){
   if(!battle||paused||battle.s.result||battle.s.choice!==null)return;
   paused=true;save();
-  modal('En pause',place(battle.n),'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Le mode auto gère les Lames, les pouvoirs équipés et les choix tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
+  modal('En pause',place(battle.n,!battle.s.mapVersion),'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Le mode auto gère les Lames, les pouvoirs équipés et les choix tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
   $('resume').onclick=resume;
   $('audio').onclick=()=>{v.sound=!v.sound;set($('audio'),v.sound?'Couper le son':'Activer le son');save()};
   $('quit').onclick=()=>{battle.settle('retreat');closeBox();show('village')};
@@ -452,7 +453,7 @@ function result(){
   const d=s.duel;
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
   const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
-  modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n),
+  modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n,!s.mapVersion),
     '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   $('backVillage').onclick=()=>{closeBox();show('village')};
   $('next').onclick=()=>start(win?n+1:n);

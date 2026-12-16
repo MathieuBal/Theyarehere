@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.9.7
+# They Are Here · Valbrume 0.9.8
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -151,3 +151,7 @@ Les bâtiments sont regroupés en quartiers militaires et économiques, avec les
 ### Nouveau ticket 0.9.8 — Diversité des cartes
 
 Retour joueur : impression de ne rencontrer que trois cartes. Étendre les biomes, les thèmes visuels et les familles de parcours ; distinguer la diversité réelle de simples changements de couleur. Préserver la reproductibilité des cartes sauvegardées, l'équilibre des distances, la continuité du flux et les collisions. Tester les variantes séparément avant intégration à la campagne. Ce ticket précède la validation transversale 0.10.
+
+## Version 0.9.8 — Douze zones de campagne
+
+Les douze zones disposent de thèmes visuels propres, avec des palettes et éléments de décor adaptés : forêts, brumes, arbres morts, marais, braises, tombes, ruines, cristaux et neige. Les six zones avancées possèdent des familles de parcours à 1, 2 ou 3 entrées, avec amplitude, courbure et point de convergence distincts. Les six premiers niveaux conservent leur géométrie équilibrée, les graines continuent de varier les tracés ; les zones se répètent après douze niveaux. Une version de carte est enregistrée pour conserver les anciens tracés en cours de partie. Les effectifs, la taille de carte, les vitesses, la monnaie et les statistiques ne changent pas. Les décors supplémentaires sont hors parcours et n'introduisent pas de nouvelles collisions. Validation esthétique et équilibre des nouvelles cartes sur appareil physique à réaliser.

@@ -34,7 +34,19 @@ const Siege = (() => {
      {id:'bolt',name:'Réserves',icon:'storm',desc:'Les renforts se rechargent deux fois plus vite.'}]
   ];
   const places=['Les Deux Pins','La Serpentine','Trois Rivières','Le Col des brumes','La Combe rouge','Le Val englouti'];
-  const place=n=>places[(n-1)%places.length];
+  const regions=[...places,'Les Gorges de cendre','La Chaussée des morts','Les Trois Sanctuaires','Le Canyon d’obsidienne','Les Landes gelées','Les Ruines du royaume'];
+  const place=(n,legacy=false)=>(legacy?places:regions)[(n-1)%(legacy?places.length:regions.length)];
+  // Les six premières zones conservent leurs tracés équilibrés ; les six suivantes
+  // disposent de familles propres, avec des variantes déterministes par graine.
+  const profiles=[
+    {count:2,fork:230,bend:64,cycle:280,shape:.24},
+    {count:1,fork:245,bend:23,cycle:430,shape:0},
+    {count:3,fork:220,bend:40,cycle:350,shape:.12},
+    {count:2,fork:252,bend:55,cycle:260,shape:.32},
+    {count:1,fork:236,bend:48,cycle:320,shape:.20},
+    {count:3,fork:245,bend:28,cycle:410,shape:0}
+  ];
+  const mapProfile=n=>n<=6?null:profiles[(n-7)%profiles.length];
   const treasury=()=>({built:false,chance:0,value:0,size:0,extra:0});
   const total=(n,v)=>Math.min(60000,Math.round(Math.min(40000,100*2**(n-1))*(1+(v?.vault.extra||0)*.25)));
   // Les grandes hordes restent finies : accélérer leur arrivée sans augmenter le plafond simultané.
@@ -162,15 +174,19 @@ const Siege = (() => {
   const crowdBoost=(n,spawned)=>1+.45*clamp((n-6)/3,0,1)*clamp(spawned/160,0,1);
   // Compensation partielle : la distance reste significative, sans ralentir excessivement le front.
   const mobSpeedScale=extra=>1+.35*extra/GATE;
-  function terrain(n,seed=0,extra=mapExtra(n)) {
+  function terrain(n,seed=0,extra=mapExtra(n),version=0) {
     const H=510+extra,GATE=474+extra;
     const originalY=y=>y<=100+extra?y*100/(100+extra):y-extra;
-    const rand=rng(9817+n*110351+Math.imul(seed,2654435761)), count=seed?1+(seed%3):[2,1,3,2,1,3][(n-1)%6];
-    const sign=seed?(rand()<.5?1:-1):n%2?1:-1, baseFork=215+rand()*53,fork=baseFork+extra, bend=32+rand()*36;
+    const rand=rng(9817+n*110351+Math.imul(seed,2654435761)), profile=version?mapProfile(n):null;
+    const count=profile?.count??(seed?1+(seed%3):[2,1,3,2,1,3][(n-1)%6]);
+    const sign=seed?(rand()<.5?1:-1):n%2?1:-1, randomFork=rand(),randomBend=rand();
+    const baseFork=profile?profile.fork+(randomFork-.5)*12:215+randomFork*53,fork=baseFork+extra;
+    const bend=profile?profile.bend+(randomBend-.5)*8:32+randomBend*36;
     const throat=Math.round(fork+38);
     const branches=[], rows=[], smooth=t=>t*t*(3-2*t);
-    const cycle=seed?335+rand()*110:375;
-    const mid=y=>{const z=originalY(y);return 200+sign*bend*Math.sin((z-112)*Math.PI*2/cycle)*Math.sin(Math.PI*clamp(z/469,0,1))};
+    const cycle=profile?profile.cycle+(rand()-.5)*24:seed?335+rand()*110:375;
+    const mid=y=>{const z=originalY(y),phase=(z-112)*Math.PI*2/cycle;
+      return 200+sign*bend*(Math.sin(phase)+(profile?.shape||0)*Math.sin(phase*2))*Math.sin(Math.PI*clamp(z/469,0,1))};
     for(let i=0;i<count;i++) {
       const start=count===1?145+rand()*108:66+268*i/(count-1)+rand()*12-6;
       const varX=(rand()-.5)*53;
@@ -215,7 +231,7 @@ const Siege = (() => {
       else if(Math.abs(y-ry)<=30)rows[y]=[{l:Math.min(lo,row[0].l),h:Math.max(hi,row.at(-1).h)}];
     }
     const route=routes(rows,rock,GATE);
-    return {branches,rows,count,fork,throat,rock,route,height:H,gate:GATE,extra};
+    return {branches,rows,count,fork,throat,rock,route,height:H,gate:GATE,extra,version,biome:version?(n-1)%regions.length:(n-1)%3};
   }
 
   // Distances à la porte sur une grille de 4 px. Chaque cellule regarde les
@@ -256,7 +272,7 @@ const Siege = (() => {
   class Battle {
     constructor(v,n,saved,mapSeed=0) {
       mapSeed=saved?saved.mapSeed||0:mapSeed;
-      this.v=v;this.n=n;this.map=terrain(n,mapSeed,saved?saved.mapExtra??0:mapExtra(n));
+      this.v=v;this.n=n;this.map=terrain(n,mapSeed,saved?saved.mapExtra??0:mapExtra(n),saved?saved.mapVersion??0:1);
       this.gate=this.map.gate;this.height=this.map.height;
       this.line=this.map.throat+8;
       this.spec={};this.roster=keys.filter(k=>v.levels[k]);
@@ -279,6 +295,7 @@ const Siege = (() => {
       this.s.gemSeed??=((mapSeed^Math.imul(n+1,0x9e3779b9))>>>0);
       this.s.gemLoot??=0;
       this.s.mapExtra=this.map.extra;
+      this.s.mapVersion=this.map.version;
       this.s.campaignVersion??=saved?0:1;
       this.s.mobSpeedScale=this.s.campaignVersion?(this.s.mobSpeedScale??(saved?1:mobSpeedScale(this.map.extra))):1;
       this.s.crowdCap=this.s.campaignVersion?(this.s.crowdCap??(saved?420:crowdCap(n,this.map.extra))):420;
