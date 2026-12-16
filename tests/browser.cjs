@@ -14,6 +14,12 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
   const shot=async label=>{if(process.env.CAPTURES)await p.screenshot({path:path.join(process.env.CAPTURES,label+'.png'),scale:'css'})};
   try{
     await p.goto(game);
+    // Atlas : chaque type doit être distinct et les poses d'attaque mises en cache.
+    assert.ok(await p.evaluate(()=>{
+      const types=['blade','pike','bomb','bow','ward','hero','mob','imp','brute','boss'];
+      const images=types.map(k=>World.sprite(k,false,0,false).toDataURL());
+      return new Set(images).size===types.length&&types.every(k=>World.sprite(k,false,0,true)===World.sprite(k,false,0,true))&&['blade','pike','bomb','bow','ward','hero'].every(k=>World.sprite(k,false,0,true).toDataURL()!==World.sprite(k,false,0,false).toDataURL());
+    }));
     for(const [width,height] of [[320,568],[375,667],[390,844],[844,390],[1280,800]]){
       await p.setViewportSize({width,height});
       await p.waitForTimeout(140);

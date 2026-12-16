@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.9.3
+# They Are Here · Valbrume 0.9.5
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -135,3 +135,7 @@ Les défis uniques par niveau donnent 5/5/10/10 gemmes aux seuils 10/25/50/75 % 
 ## Version 0.9.3 — Village et économie, première itération
 
 Le village expose les statistiques des unités, le revenu théorique de référence à élimination complète (hors victoire), les gains relatifs des achats et leur coût en pourcentage de ce revenu. Les prix sont indépendants du solde et du niveau maximal atteint. Les premiers rangs militaires gardent leurs prix ; au-delà du rang 6, un facteur de 1,08 par rang s'ajoute, puis un second au-delà du rang 12. La Caserne reste à 365 or, les trois bâtiments suivants coûtent respectivement 891, 1848 et 3510 or. Les coûts de Trésorerie croissent de 75 % par rang au lieu de 65 %. La valeur du butin augmente de 25 % de la valeur initiale par rang (jusqu'à 300 % de base), au lieu de +1 or par rang (jusqu'à 900 %). Les fractions sont cumulées pendant la bataille. Dès le niveau 6, l'or brut des éliminations est multiplié par min(1, sqrt(1600 / effectif de base)), sans réduire les gains permanents de prestige ni les primes de victoire/défaite. Le choix de taille de horde reste rentable. Les achats existants, rangs militaires, monnaie, gemmes et défis sont conservés ; la valeur des rangs existants de Trésorerie est rééquilibrée pour les nouvelles parties. Les batailles enregistrées utilisent leur ancien barème de butin. Aucun changement de statistiques militaires, de conditions de victoire ou de taux de gemmes. La refonte visuelle et structurelle plus profonde du village reste à poursuivre après test de cette économie.
+
+## Version 0.9.5 — Identité graphique des unités
+
+Le rendu de combat possède désormais des silhouettes dédiées : Lames légères à épée courte et cape turquoise, Piquiers à lance longue et crête bleue, Alchimistes encapuchonnés avec robe et fiole orange, Arbalétriers verts avec arbalète transversale, Gardiens massifs à grand écu violet, héros dorés à cape. Les monstres rapides, ordinaires, brutes et Colosses disposent aussi de silhouettes distinctes. Les sprites sont mis en cache selon le type, l'état de blessure, la foulée et l'attaque ; aucun tracé détaillé par unité à chaque image. Un petit repère coloré accompagne les alliés au dézoom. Le rendu des alliés est légèrement agrandi sans modifier leurs rayons de collision. Aucune modification du moteur de combat, de l'économie, des défis ou des sauvegardes. Le test visuel réel sur mobile reste nécessaire. La refonte visuelle et structurelle du village puis la validation transversale restent au backlog.

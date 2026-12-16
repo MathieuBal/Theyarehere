@@ -330,47 +330,111 @@ const World=(()=>{
 
   // Atlas des créatures et des chevaliers. Pas de tracés vectoriels par soldat en jeu.
   const sprites=new Map();
-  function sprite(k,flash,step){
-    const id=k+(flash?2:0)+step;
+  function sprite(k,flash,step,attack=false){
+    const id=[k,Number(flash),step,Number(attack)].join(':');
     if(sprites.has(id))return sprites.get(id);
     const sprite=sheet(40,40),p=brush(sprite),{box,poly,disk,c}=p;
     const foe=['brute','boss','imp','mob'].includes(k),ink='#120f21';
     c.translate(20,20);
     const color={mob:'#d74d68',brute:'#ac4468',boss:'#962856',imp:'#ee7347',blade:'#48dbec',pike:'#8fcaff',bow:'#8cd285',bomb:'#ee9260',hero:'#ffc052',ward:'#7b90f8'}[k];
-    disk(0,6,13,'#110e244f',.66);disk(0,5,10,'#130e24aa',.7);
-    box(-6,4+step*2,5,6,ink);box(2,6-step*2,5,6,ink);
-    box(-9,-5,18,13,ink);box(-7,-3,14,9,foe?'#672442':'#264e7d');
-    for(let m of [-1,1]){
-      disk(m*8,3,4,ink);disk(m*8,2,2.5,color);
-      if(foe){
-        poly(ink,m*4,-5,m*12,-12,m*10,1,m*5,5);
-        poly(k==='mob'?'#ff8b79':'#ffb678',m*5,-4,m*10,-9,m*8,0);
-      }
+    disk(0,8,12,'#100d2255',.55);
+    const stride=attack?0:step*2, metal='#e7f2ef', shade='#526a87';
+    const weapon=attack?-3:0;
+    function limb(x,y,h=7){box(x,y,5,h,ink);box(x+1,y+1,3,h-2,shade)}
+    function helm(x,y,width,tint){
+      box(x-1,y+2,width+2,7,ink);box(x,y,width,8,ink);
+      box(x+1,y+1,width-2,5,tint);box(x+1,y+5,width-2,2,'#192436');
+      box(x+2,y+5,width-4,1,'#e1ffff');
+    }
+    function sword(x,y,len){
+      poly(ink,x-2,y+len,x-2,y+3,x,y-1,x+3,y+3,x+3,y+len);
+      poly(metal,x-1,y+len-1,x-1,y+4,x,y+1,x+1,y+4,x+1,y+len-1);
+      box(x-4,y+len,9,3,ink);box(x-3,y+len,7,1,'#dfad62');box(x,y+len+3,2,4,metal);
     }
     if(foe){
-      box(-7,-7,14,14,ink);box(-5,-9,10,4,ink);box(-6,-6,12,6,color);box(-4,-8,8,5,color);
-      box(-3,-8,5,2,'#ff9379');box(-6,-1,12,6,'#45152d');
-      for(let m of [-1,1]){
-        box(m<0?-5:2,0,3,3,'#ffcb64');box(m<0?-4:2,1,2,2,'#ffffbb');
-        if(k!=='mob')box(m<0?-5:3,4,2,3,'#ffe7bb');
+      if(k==='imp'){
+        // Longues oreilles, silhouette étroite et bondissante.
+        limb(-5,5+stride,7);limb(1,7-stride,7);
+        poly(ink,-8,-4,-15,-15,-5,-9,5,-9,15,-15,8,-4,6,8,-6,8);
+        poly('#e67639',-6,-4,-12,-12,-3,-7,3,-7,12,-12,6,-4,4,6,-4,6);
+        box(-5,-1,3,3,'#fff8a0');box(2,-1,3,3,'#fff8a0');
+        poly('#ffd08c',-4,5,0,9,4,5);
+      }else if(k==='mob'){
+        limb(-6,5+stride);limb(1,7-stride);
+        poly(ink,-11,-4,-13,-10,-6,-6,-4,-10,5,-10,7,-6,13,-10,11,-4,9,9,-9,9);
+        box(-8,-5,16,12,'#943750');box(-6,-8,12,8,color);
+        box(-5,-2,3,3,'#ffcb64');box(2,-2,3,3,'#ffcb64');box(-4,3,8,2,'#48162c');
+        box(-11,1,3,6,'#ef806f');box(8,1,3,6,'#ef806f');
+      }else{
+        const big=k==='boss';
+        limb(-9,6+stride,8);limb(4,8-stride,8);
+        poly(ink,-16,-7,-11,-12,-7,-11,-5,-15,5,-15,7,-11,11,-12,16,-7,17,7,9,12,-9,12,-17,7);
+        poly(big?'#74304e':'#8c4961',-14,-6,-8,-10,-5,-7,5,-7,8,-10,14,-6,15,7,8,10,-8,10,-15,7);
+        box(-6,-10,12,9,color);box(-5,-3,10,5,'#40182d');
+        box(-5,-5,4,2,'#ffd265');box(1,-5,4,2,'#ffd265');
+        for(const m of [-1,1]){
+          poly(ink,m*9,-4,m*16,-15,m*15,1,m*10,3);
+          poly('#d2a079',m*10,-4,m*15,-11,m*14,0);
+          box(m<0?-15:8,1+weapon,7,7,'#b56368');
+        }
+        if(big){poly('#ffd477',-7,-11,-9,-18,-3,-14,0,-19,3,-14,9,-18,7,-11);box(-2,1,4,7,'#ff4c59')}
       }
-      if(k==='boss'||k==='brute'){
-        poly('#ffb050',-7,-3,-9,-11,-4,-7,0,-13,4,-7,9,-11,7,-3);
-        box(-2,-8,4,4,'#ff355a');
-      }
+    }else if(k==='blade'){
+      // Fantassin étroit, épée courte et cape turquoise.
+      limb(-5,5+stride);limb(1,7-stride);
+      poly(ink,-7,-5,5,-6,8,8,0,12,-8,8);
+      poly('#238d9e',-5,-3,4,-4,5,7,0,10,-6,7);
+      box(-4,-2,8,7,'#769eb1');box(-2,-2,4,7,color);
+      helm(-5,-11,10,metal);sword(9,-10+weapon,12);
+    }else if(k==='pike'){
+      // Lance sur toute la hauteur du sprite, casque à crête.
+      limb(-5,5+stride);limb(1,7-stride);
+      box(-7,-5,14,13,ink);box(-5,-3,10,10,'#5478a1');box(-3,-2,6,8,'#94c9ff');
+      helm(-6,-11,12,'#bccff5');box(-2,-15,4,5,'#77afff');
+      box(9,-14+weapon,3,30,ink);box(10,-12+weapon,1,26,'#d7ad72');
+      poly(ink,7,-12+weapon,10,-19+weapon,14,-12+weapon);
+      poly('#f0f9ff',9,-12+weapon,10,-17+weapon,12,-12+weapon);
+      box(5,-1,6,3,'#dce9ff');
+    }else if(k==='bomb'){
+      // Capuchon pointu, robe évasée, fiole lumineuse.
+      limb(-5,7+stride,5);limb(1,9-stride,5);
+      poly(ink,-9,10,-6,-4,-9,-8,0,-16,8,-8,6,-4,10,10,0,13);
+      poly('#a35c2b',-7,9,-4,-3,4,-3,8,9,0,11);
+      poly('#f0a250',-7,-7,0,-13,6,-7,3,-3,-3,-3);
+      box(-4,-7,8,4,'#432c38');box(-2,-6,4,1,'#ffecb3');
+      box(-6,5,11,2,'#664128');box(-4,3,3,4,'#ffda80');
+      disk(10,-2+weapon,6,ink);disk(10,-2+weapon,4,'#f8b84c');
+      box(9,-9+weapon,3,5,'#f5e7c7');box(8,-4+weapon,2,2,'#fff9cf');
+    }else if(k==='bow'){
+      // Capuche verte et arbalète transversale.
+      limb(-5,5+stride);limb(1,7-stride);
+      poly(ink,-8,-7,0,-13,8,-7,7,9,-7,9);
+      poly('#416d49',-6,-6,0,-11,6,-6,5,7,-5,7);
+      box(-3,-6,6,4,'#142d2a');box(-2,-5,4,1,'#d2f7b0');
+      box(-2,-1,4,7,'#94bb68');box(-10,1,4,7,'#87673b');
+      const y=-2+weapon;
+      poly(ink,-15,y-4,-10,y-8,0,y-3,10,y-8,15,y-4,10,y+3,-10,y+3);
+      poly('#dfbd75',-13,y-4,-10,y-6,0,y-1,10,y-6,13,y-4,10,y+1,-10,y+1);
+      box(-2,y-9,4,14,ink);box(-1,y-9,2,12,'#fbedd0');
+      if(!attack)box(-1,y-12,2,5,'#eaf6a5');
+    }else if(k==='ward'){
+      // Masse carrée et grand écu violet.
+      limb(-8,6+stride,8);limb(3,8-stride,8);
+      box(-12,-7,24,17,ink);box(-10,-5,20,13,'#6c73a8');
+      box(-10,-6,5,6,'#bbc7df');box(5,-6,5,6,'#bbc7df');
+      helm(-7,-12,14,'#deddf2');
+      poly(ink,-17,-5,-7,-8,0,-5,0,7,-8,14,-17,7);
+      poly('#8c83e9',-15,-4,-7,-6,-2,-4,-2,6,-8,11,-15,6);
+      box(-9,-3,3,10,'#f6e5ad');box(-13,0,10,3,'#f6e5ad');
+      box(11,-7+weapon,3,15,'#d7c78b');box(9,-9+weapon,7,5,metal);
     }else{
-      box(-8,-7,16,12,ink);box(-6,-10,12,17,ink);box(-6,-7,12,10,'#effeff');
-      box(-5,-8,10,4,'#b2d8fa');box(-5,-5,10,3,'#162247');
-      box(-4,-5,8,1,'#54ffff');box(-6,1,12,3,'#88acd5');
-      box(-2,1,4,8,color);box(-6,4,3,4,'#e1fbff');
-      if(k==='bomb'){disk(9,-5,5,ink);disk(9,-5,3.8,'#ff953e');box(8,-7,2,3,'#fffebe')}
-      else if(k==='ward'){box(-13,-6,10,14,ink);box(-11,-4,6,10,color);box(-9,-3,2,8,'#fff7b2')}
-      else if(k==='bow'){poly('#f7d893',7,-11,14,-3,7,5,10,-3)}
-      else{
-        const h=k==='pike'?18:13;
-        box(7,-h,5,h+3,ink);box(8,-h+1,3,h-2,'#fffee0');box(6,-2,7,2,'#ffc76d');
-      }
-      if(k==='hero'){box(-9,3,15,4,'#f8aa46');box(-4,4,5,7,'#ff5344');box(-8,8,6,4,'#ed4e38')}
+      // Héros doré, cape pourpre et grande lame.
+      limb(-6,5+stride);limb(2,7-stride);
+      poly(ink,-12,-5,9,-6,13,12,0,15,-13,12);
+      poly('#a74458',-10,-3,7,-4,11,10,0,13,-11,10);
+      box(-7,-4,14,12,'#b58b3f');box(-4,-2,8,7,'#ffd477');
+      helm(-7,-12,14,'#f5d477');poly('#fff1b2',-6,-12,-4,-16,0,-13,4,-16,6,-12);
+      sword(12,-15+weapon,17);
     }
     if(flash){c.globalCompositeOperation='source-atop';box(-20,-20,40,40,'#fff9d6b3')}
     sprites.set(id,sprite);return sprite;
@@ -422,12 +486,18 @@ const World=(()=>{
         const a=s.army[i],x=a.px+(a.x-a.px)*alpha,y=a.py+(a.y-a.py)*alpha;
         const motion=Math.min(1,(Math.abs(a.vx)+Math.abs(a.vy))/40);
         const bob=Math.sin(t*16+a.id*5)*motion, swing=Math.sin(a.swing*17)*(a.foe?1:-1)*2;
-        const r=a.r*1.95;
+        const r=a.r*(a.foe?1.95:2.20);
         if(a.guard>0||a.k==='hero'){
           ctx.lineWidth=1.5;ctx.strokeStyle=a.k==='hero'?'#ffdd72':'#93ffd3';
           ctx.beginPath();ctx.arc(x,y,r*.84,0,7);ctx.stroke();
         }
-        ctx.drawImage(sprite(a.k,a.flash>0,bob>0?1:0),x-r,y-r+bob*.87+swing,r*2,r*2);
+        ctx.drawImage(sprite(a.k,a.flash>0,bob>0?1:0,a.swing>0),x-r,y-r+bob*.87+swing,r*2,r*2);
+        // Repère compact sous les alliés quand les détails de l'armure deviennent minuscules.
+        if(!a.foe&&a.k!=='hero'&&r*2*v.scale<24){
+          const colors={blade:'#48dbec',pike:'#8fcaff',bomb:'#ee9260',bow:'#8cd285',ward:'#b1a3ff'};
+          ctx.fillStyle='#111a2b';ctx.fillRect(x-4,y+r*.48,8,3);
+          ctx.fillStyle=colors[a.k];ctx.fillRect(x-3,y+r*.48+1,6,1.5);
+        }
         if(a.k==='boss'&&a.special<1&&y>b.line-24){
           ctx.strokeStyle='#ff9f62';ctx.lineWidth=2;ctx.beginPath();
           ctx.arc(x,y,54,0,Math.PI*2);ctx.stroke();
@@ -487,5 +557,5 @@ const World=(()=>{
     }
     return {paint,consume,point};
   }
-  return {panorama,battlefield};
+  return {panorama,battlefield,sprite};
 })();
