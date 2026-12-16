@@ -102,7 +102,7 @@ function restore(){
     revision=data?.revision||0;
     writable=true;
     if(data?.v?.levels?.blade&&data.v.collection){
-      v={...v,...data.v};speed=data.speed===2?2:1;
+      v={...v,...data.v};speed=[1,2,4,8].includes(data.speed)?data.speed:1;
       if(data.s?.army&&!data.s.limit&&!data.s.result){
         v.gold+=data.s.coins||0;
         show('village');toast('Ancienne expédition terminée · Or récupéré');return;
@@ -151,7 +151,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.8.4',
+  modal('Options','Valbrume · 0.8.5',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -252,7 +252,7 @@ function vaultMenu(){
       html+='<button class="training" data-vault="'+key+'" '+(max||price>v.gold?'disabled':'')+'><span>'+name+' · Rang '+rank+
         '<small>'+amount+unit+(max?'':' → '+(amount+step)+unit)+'</small></span>'+(max?'Max.':currency(price))+'</button>';
     }
-    html+='<p>Niveau '+v.maxLevel+' · '+fmt(Siege.total(v.maxLevel,v))+' créatures puis le colosse. Plus de cibles, plus de butin potentiel.</p>';
+    html+='<p>Niveau '+v.maxLevel+' · '+fmt(Siege.total(v.maxLevel,v))+' créatures puis le colosse. Plus de cibles, plus de butin potentiel. Vitesse ×4 dès 1 000 créatures, ×8 dès 10 000 (selon les performances de l’appareil).</p>';
     if(t.size)html+='<div class="line between"><button id="less" aria-label="Réduire la horde" '+(!t.extra?'disabled':'')+'>−</button><b>Taille · '+(100+t.extra*25)+' %</b><button id="more" aria-label="Agrandir la horde" '+(t.extra>=t.size?'disabled':'')+'>+</button></div>';
   }
   modal('Trésorerie','Ressources',html+'<button id="cancel">Retour au village</button>');
@@ -332,7 +332,8 @@ function start(n,saved){
   $('game').hidden=false;$('home').hidden=true;
   battle=new Battle(v,n,saved,1+Math.floor(Math.random()*2147483646));view=World.battlefield($('battle'),battle);
   $('level').textContent='Niveau '+n;$('place').textContent=place(n);
-  $('speed').textContent='×'+speed;$('pause').innerHTML=icon('pause');
+  speed=Math.min(speed,Siege.speeds(battle.limit).at(-1));
+  $('speed').textContent='×'+speed;$('speed').title='Vitesse cible · selon la capacité de l’appareil';$('pause').innerHTML=icon('pause');
   $('coins').innerHTML=icon('gold')+'<span id="amount"></span>';
   $('count').innerHTML=icon('mob')+'<span id="alive"></span>';
   $('troops').className=battle.roster.length>1?'many':'';
@@ -383,7 +384,11 @@ $('troops').onclick=e=>{
   const k=e.target.closest('button')?.dataset.unit;
   if(k&&!paused&&battle.pack(k)){tone(260,.16);hud()}
 };
-$('speed').onclick=()=>{speed=speed===1?2:1;$('speed').textContent='×'+speed;save()};
+$('speed').onclick=()=>{
+  if(!battle)return;
+  const options=Siege.speeds(battle.limit);
+  speed=options[(options.indexOf(speed)+1)%options.length];$('speed').textContent='×'+speed;save();
+};
 $('auto').onclick=()=>{
   if(paused)return;
   battle.s.auto=v.auto=!v.auto;hud();save();
@@ -448,9 +453,14 @@ function frame(t){
     return;
   }
   if(paused)return;
-  const elapsed=clamp((t-prev)/1000,0,.12);prev=t;acc+=elapsed*speed;
-  const s=battle.s;
-  while(acc>=DT&&!s.result&&s.choice===null){battle.step();acc-=DT}
+  const elapsed=clamp((t-prev)/1000,0,.12);prev=t;
+  // Ne jamais rattraper une longue dette de simulation au détriment du tactile.
+  acc=Math.min(.25,acc+elapsed*speed);
+  const s=battle.s,deadline=performance.now()+9;
+  while(acc>=DT&&!s.result&&s.choice===null){
+    battle.step();acc-=DT;
+    if(performance.now()>=deadline)break;
+  }
   if(battle.events.length){
     for(const e of battle.events){
       if(e.type==='boss'){toast('Colosse · S’il passe, la porte tombe !');tone(102,.5,'triangle',.12)}
@@ -459,7 +469,7 @@ function frame(t){
     }
     view.consume(battle.events);battle.events.length=0;
   }
-  view.paint(s.result||s.choice!==null?1:acc/DT);
+  view.paint(s.result||s.choice!==null?1:clamp(acc/DT,0,1));
   if(s.result||s.choice!==null){hud();save();if(s.result)result();else offer();return}
   if(t>hudAt){hud();hudAt=t+86}
   if(t>saveAt){save();saveAt=t+8000}

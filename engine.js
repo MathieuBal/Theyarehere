@@ -37,6 +37,9 @@ const Siege = (() => {
   const place=n=>places[(n-1)%places.length];
   const treasury=()=>({built:false,chance:0,value:0,size:0,extra:0});
   const total=(n,v)=>Math.min(60000,Math.round(Math.min(40000,100*1.52**(n-1))*(1+(v?.vault.extra||0)*.25)));
+  // Les grandes hordes restent finies : accélérer leur arrivée sans augmenter le plafond simultané.
+  const hordePressure=limit=>1+.5*clamp(Math.log10(Math.max(1000,limit)/1000)/Math.log10(60),0,1);
+  const speeds=limit=>limit>=10000?[1,2,4,8]:limit>=1000?[1,2,4]:[1,2];
   const dropRate=v=>50+5*v.vault.chance;
   const vaultLimits={chance:10,value:8,size:8};
   function vaultCost(v,k){
@@ -463,7 +466,7 @@ const Siege = (() => {
       }
       this.bias=clamp(imbalance/10,-1,1);
       const fraction=s.spawned/this.limit;
-      const pressure=(11.5+fraction*4+Math.sin(s.t*.58)*6)*(1+.12*Math.min(this.n-1,12));
+      const pressure=(11.5+fraction*4+Math.sin(s.t*.58)*6)*(1+.12*Math.min(this.n-1,12))*hordePressure(this.limit);
       s.next=Math.max(-.08,s.next-dt);
       while(s.next<=0&&s.spawned<this.limit&&foe<420){
         this.invade();foe++;s.next+=1/pressure;
@@ -748,6 +751,6 @@ const Siege = (() => {
       }
     }
   }
-  return {arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
+  return {hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.8.4
+# They Are Here · Valbrume 0.8.5
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -11,7 +11,7 @@ Défends la porte de Valbrume. La première horde compte 100 créatures et la po
 - Les Lames arrivent gratuitement dès le départ. Chaque bâtiment construit ajoute un type de troupe.
 - Les troupes interceptent les ennemis et reviennent vers la porte en cas de percée. Appuie sur une unité pour appeler son groupe de renforts. Chaque expédition démarre sans charge. Une charge revient toutes les huit secondes. La capacité passe de une à deux puis trois charges aux niveaux 3 et 5. Les bâtiments échelonnent leurs premiers départs.
 - Le premier départ se fait sans pouvoir. Une fois la foudre obtenue et équipée, touche la carte pour la viser ou utilise son bouton pour viser le front. Au premier rang, un arc remonte le courant sur cinq cibles au maximum. Il dépend des relais disponibles et ne peut pas traverser un obstacle. Après deux fusions, il touche au plus sept cibles. Les dégâts diminuent le long de la chaîne.
-- Deux conseils de guerre proposent des avantages temporaires pendant l'expédition. Le mode **Auto** utilise les renforts de Lames, le pouvoir équipé et le premier avantage de chaque conseil. Le bouton **×2** accélère la simulation.
+- Deux conseils de guerre proposent des avantages temporaires pendant l'expédition. Le mode **Auto** utilise les renforts de Lames, le pouvoir équipé et le premier avantage de chaque conseil. Le bouton de vitesse permet ×1/×2, puis ×4 dès 1 000 créatures et ×8 dès 10 000. La vitesse effective dépend de l’appareil.
 - Un ennemi ordinaire qui franchit la porte coûte 2 PC, une brute 5. Le Colosse arrive seul après le dernier ennemi. Il avance en frappant, accélère ses ondes de choc à mi-vie et détruit la porte au premier passage. Au niveau 1, il a 825 PV et rapporte 80 or.
 
 ## Village et collection
@@ -83,3 +83,7 @@ L’Onde, le Brasier et les compétences des héros ont désormais un plafond de
 ## Version 0.8.4
 
 Les Lames démarrent à 0,25 invocation/s, 34 PV et 10 dégâts (contre 0,22, 31 et 9). Chaque rang de toutes les troupes ajoute 22 % de cadence, 23 % de PV ou 25 % de dégâts de base (contre 16, 18 et 20 %). Le prix du rang suivant des Lames croît de 22 % au lieu de 27 %. Les autres bâtiments gardent leur courbe de prix. Le bonus garanti par tranche de quatre éliminations commence dès le niveau 1 ; le butin aléatoire et les primes de défaite/duel restent inchangés. Le format de sauvegarde est inchangé.
+
+## Version 0.8.5
+
+La pression d'arrivée augmente progressivement de 0 à 50 % entre 1 000 et 60 000 ennemis, sans modifier les effectifs totaux, les statistiques, les récompenses ni le plafond de 420 créatures ordinaires simultanées. Les vitesses ×4 et ×8 sont accessibles à partir de 1 000 et 10 000 créatures respectivement. Le rendu conserve un budget de simulation de 9 ms par image (un pas minimum si nécessaire), avec une dette plafonnée à 0,25 s et une interpolation bornée. Aucun ennemi ni pas de simulation n'est sauté ; en cas de surcharge, la vitesse réelle diminue. La sauvegarde reste au format 3, avec la vitesse bornée au maximum autorisé par la taille de l'expédition. Les essais de charge ne remplacent pas une validation sur téléphone.

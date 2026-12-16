@@ -322,3 +322,33 @@ test('Le butin garanti récompense chaque tranche de quatre éliminations dès l
     assert.equal(b.s.coins,2*Math.min(4,n));
   }
 });
+
+test('Le rythme et les vitesses des grandes hordes progressent sans changer leur effectif',()=>{
+  assert.equal(g.hordePressure(100),1);
+  assert.equal(g.hordePressure(1000),1);
+  assert.ok(g.hordePressure(10000)>1&&g.hordePressure(10000)<1.5);
+  assert.equal(g.hordePressure(60000),1.5);
+  assert.deepEqual(g.speeds(999),[1,2]);
+  assert.deepEqual(g.speeds(1000),[1,2,4]);
+  assert.deepEqual(g.speeds(10000),[1,2,4,8]);
+  const v=g.village();v.vault.extra=8;
+  assert.equal(g.total(16,v),60000);
+});
+test('Une horde de 60 000 conserve tous ses ennemis et paie une seule fois',()=>{
+  const v=g.village();v.maxLevel=16;v.vault.extra=8;v.auto=true;
+  const b=new g.Battle(v,16,null,101),s=b.s;
+  b.roster=[];
+  // Banc de charge contrôlé : tuer immédiatement chaque créature, sans prétendre
+  // simuler une armée capable de gagner ce niveau.
+  for(let i=0;i<100000&&!s.result;i++){
+    for(const a of s.army)if(a.foe)b.hurt(a,1e12);
+    b.step();b.events.length=0;
+    assert.ok(s.spawned<=b.limit);
+  }
+  assert.equal(s.kills,60000);
+  assert.equal(s.spawned,60000);
+  assert.equal(s.breaches,0);
+  assert.equal(s.result.reason,'win');
+  assert.equal(s.result.gems,435);
+  const gold=v.gold;b.settle('win');assert.equal(v.gold,gold);
+});
