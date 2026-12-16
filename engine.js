@@ -7,8 +7,9 @@ const Siege = (() => {
   function rng(seed) {
     return ()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
   }
+  const balance={bossHP:1120,bruteShare:.10,duel:45,milestone:12,bladeBonus:.115};
   const troops={
-    blade:{name:'Lames',building:'Campement',role:'Mêlée rapide',rate:1.25,hp:21,hit:9,range:14,period:.56,cost:0,price:55,pack:4},
+    blade:{name:'Lames',building:'Campement',role:'Mêlée rapide',rate:1.08,hp:21,hit:9,range:14,period:.56,cost:0,price:55,pack:4},
     pike:{name:'Piquiers',building:'Caserne',role:'Frappe deux cibles',rate:.49,hp:26,hit:15,range:24,period:.76,cost:365,price:175,pack:5},
     bomb:{name:'Alchimistes',building:'Atelier',role:'Explosion de zone',rate:.17,hp:15,hit:12,range:58,period:1.65,cost:810,price:275,pack:2},
     bow:{name:'Arbalétriers',building:'Archerie',role:'Tir perforant',rate:.38,hp:17,hit:25,range:83,period:1.05,cost:1540,price:410,pack:4},
@@ -108,6 +109,7 @@ const Siege = (() => {
     if(!v[slot])v[slot]=k;
     return k;
   }
+  const bossBonus=v=>Math.min(1.2,ranks(v,'blade').hit*balance.bladeBonus);
   function stats(k,v,preview){
     const t=troops[k],r={...ranks(v,k)};
     if(preview)r[preview]++;
@@ -221,6 +223,7 @@ const Siege = (() => {
       this.limit=this.s.limit??total(n,v);
       this.s.limit=this.limit;
       this.s.boss??='waiting';
+      if(saved&&this.s.boss==='active')this.s.bossMax??=this.s.army.find(a=>a.k==='boss').max;
       this.s.lootSeed??=(mapSeed^((n+1)*12137))>>>0;
       // Au-delà du premier tour de cartes, amortir la hausse des statistiques.
       const difficulty=n<=6?n-1:5+2*Math.log1p((n-6)/3);
@@ -245,7 +248,7 @@ const Siege = (() => {
       const amp=this.healthScale, r=boss?14:heavy?6.6:swift?3.5:foe?4.5:hero?8.7:k==='ward'?6.5:5.2;
       const lane=(this.rand()-.5)*1.66;
       const x=row.x+lane*(row.r-r);
-      const hp=foe?(boss?1000:heavy?29:swift?6:9)*amp:hero?t.hp+this.hl*28:t.hp;
+      const hp=foe?(boss?balance.bossHP:heavy?29:swift?6:9)*amp:hero?t.hp+this.hl*28:t.hp;
       const hit=foe?(boss?23:heavy?8:4)*this.damageScale:hero?t.hit+this.hl*6:t.hit;
       const range=foe?(boss?25:heavy?15:11):hero?(this.v.equippedHero==='ash'?58:21):troops[k].range;
       const speed=(foe?(boss?31:heavy?22:swift?46:28):k==='ward'?46:hero?60:57)*(.91+.19*this.rand());
@@ -254,12 +257,12 @@ const Siege = (() => {
     }
     invade(y=-9) {
       const s=this.s,i=s.spawned++,p=this.rand();
-      const k=p<.065+.006*Math.min(this.n,7)?'brute':p<.18?'imp':'mob';
+      const k=p<(this.n===1?balance.bruteShare:.065)+.006*Math.min(this.n,7)?'brute':p<.18?'imp':'mob';
       this.add(k,i%this.map.count,y);
     }
     summonBoss(){
       const s=this.s;
-      s.boss='active';
+      s.boss='active';s.bossMax=balance.bossHP*this.healthScale;
       this.add('boss',Math.floor(this.rand()*this.map.count),32);
       this.emit('boss',200,70,0,'');
     }
@@ -360,6 +363,19 @@ const Siege = (() => {
         // Une première défaite complète permet de construire la trésorerie.
         if(this.n===1&&!v.vault.built&&v.levels.blade===1)s.coins=Math.max(30,s.coins);
       }
+      // Les paliers ne sont payés qu'une fois par niveau et par cycle.
+      if(win||s.boss==='escaped'){
+        const max=s.bossMax||balance.bossHP*this.healthScale;
+        const pct=win?100:clamp(Math.floor(100*(max-s.bossLeft)/max),0,99);
+        const previous=rec.duel||0;
+        const stages=p=>[20,40,60,80].filter(x=>x<=p).length;
+        const bonus=Math.max(0,stages(pct)-stages(previous))*balance.milestone;
+        const defense=win?0:Math.round(balance.duel+pct*.2);
+        s.duel={pct,previous,bonus,defense};
+        s.coins+=bonus+defense;
+        rec.duel=Math.max(previous,pct);
+      }
+      rec.lastRun={map:s.mapSeed,count:this.limit,seconds:Math.round(s.t),gold:s.coins,reason,breaches:s.breaches};
       v.gems+=gems;v.gold+=s.coins;
       s.result={reason,gems};
     }
@@ -473,7 +489,8 @@ const Siege = (() => {
       const k=a.k, s=this.s, boss=k==='boss', hero=k==='hero';
       a.cd=(a.foe?(boss?1.12:.84):hero ? 0.55:troops[k].period)*(this.perk('fury')&&!a.foe ? 0.8:1);
       a.swing=.18;
-      this.hits.push(b,a.hit);
+      const bonus=k==='blade'&&b.k==='boss'?bossBonus(this.v):0;
+      this.hits.push(b,a.hit*(1+bonus));
       if(k==='bomb'||boss){
         const r=boss?28:23;this.emit('ring',b.x,b.y,r,boss?'#ff5368':'#ffb85b');
         for(const other of s.army)if(other!==b&&other.foe!==a.foe&&(other.x-b.x)**2+(other.y-b.y)**2<r*r){
@@ -648,6 +665,6 @@ const Siege = (() => {
       }
     }
   }
-  return {W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
+  return {bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

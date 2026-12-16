@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const {Battle,DT,troops,keys,heroes,powers,choices,place,stats,quote,tier,clamp}=Siege;
-const STORE='theyarehere-valbrume-v2';
+const STORE='theyarehere-valbrume-v3';
 const legacy='theyarehere-village-v1';
 const fmt=n=>n.toLocaleString('fr-FR');
 const rate=n=>n.toFixed(2).replace('.',',');
@@ -16,15 +16,91 @@ const pan=World.panorama($('village'));
 const main=document.querySelector('main');
 const tabs={village:['Le village','Village','village'],missions:['Expéditions','Expéditions','map'],heroes:['Les héros','Héros','heroes'],powers:['Grimoire','Pouvoirs','powers']};
 
-function save(){
+const prior='theyarehere-valbrume-v2',backup=STORE+'-backup';
+let writable=false,expected=null,revision=0,releaseLock,blocked=false;
+function valid(data){
+  const u=data?.v,s=data?.s,num=n=>Number.isSafeInteger(n)&&n>=0;
+  if(!u||!(data.version===undefined||data.version===3)||!u.levels?.blade||
+     !u.collection?.heroes||!u.collection?.powers||!num(u.gold)||!num(u.gems)||
+     !num(u.maxLevel)||!u.maxLevel||u.maxLevel>10000||!u.records)return false;
+  if(!Object.entries(u.levels).every(([k,n])=>keys.includes(k)&&num(n)))return false;
+  if(u.vault&&!['chance','size','value','extra'].every(k=>num(u.vault[k])&&u.vault[k]<=10))return false;
+  if(u.equippedHero&&!Object.hasOwn(heroes,u.equippedHero)||u.equippedPower&&!Object.hasOwn(powers,u.equippedPower))return false;
+  if(!s)return true;
+  if(data.version===3&&(!num(s.limit)||!s.limit))return false;
+  if(s.limit&&(!num(s.spawned)||s.spawned>s.limit||s.kills+s.breaches>s.spawned||
+     !['waiting','active','down','escaped'].includes(s.boss)))return false;
+  if(s.boss==='active'&&!s.army?.some?.(a=>a.k==='boss'))return false;
+  if(s.mapSeed!==undefined&&!num(s.mapSeed))return false;
+  return num(s.n)&&s.n>0&&s.n<=u.maxLevel&&Array.isArray(s.army)&&s.army.length<800&&
+    num(s.coins)&&num(s.kills)&&num(s.breaches)&&Number.isFinite(s.t)&&s.timers&&
+    Array.isArray(s.perks)&&Array.isArray(s.fires)&&[null,0,1].includes(s.choice)&&
+    s.army.every(a=>Number.isFinite(a.x)&&Number.isFinite(a.y)&&Number.isFinite(a.hp)&&
+      num(a.branch)&&a.branch<3&&[...keys,'hero','mob','imp','brute','boss'].includes(a.k));
+}
+function download(raw){
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+  link.download='Valbrume-'+Date.now()+'.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function stopWriting(reason){
+  blocked=true;writable=false;paused=true;
+  modal('Sauvegarde en pause','Valbrume','<p>'+reason+'</p><button id="refresh">Recharger</button>');
+  $('refresh').onclick=()=>location.reload();
+}
+function recover(raw){
+  let fallback;
+  try{const copy=localStorage.getItem(backup);if(valid(JSON.parse(copy)))fallback=copy}catch{}
+  stopWriting('Données illisibles. Ta progression originale reste intacte.');
+  if(fallback)$('box').insertAdjacentHTML('beforeend','<button id="restoreCopy">Restaurer la copie précédente</button>');
+  if(!fallback){
+    $('box').insertAdjacentHTML('beforeend','<button id="emptyVillage">Créer un nouveau village</button>');
+    $('emptyVillage').onclick=()=>{
+      if(!confirm('Repartir à zéro ? Les données illisibles seront archivées sur cet appareil.'))return;
+      try{
+        if(localStorage.getItem(STORE)!==expected)return location.reload();
+        localStorage.setItem(STORE+'-damaged',raw);
+        localStorage.setItem(STORE,JSON.stringify({version:3,v:Siege.village()}));
+        location.reload();
+      }catch{toast('Espace insuffisant. Exporte tes données avant de réessayer.')}
+    };
+  }
+  if($('restoreCopy'))$('restoreCopy').onclick=()=>{
+    try{
+      if(localStorage.getItem(STORE)!==expected)return location.reload();
+      localStorage.setItem(STORE+'-damaged',raw);
+      localStorage.setItem(STORE,fallback);location.reload();
+    }catch{toast('Espace insuffisant. Exporte les données avant de réessayer.')}
+  };
+  $('box').insertAdjacentHTML('beforeend','<button id="exportRaw">Exporter les données originales</button>');
+  $('exportRaw').onclick=()=>download(raw);
+}
+const transient=new Set(['ax','ay','dist','to','block','flow','flowX','gx','gy','density','contact']);
+function save(fresh=false){
+  if(!writable)return;
   try{
-    localStorage.setItem(STORE,JSON.stringify({v,tab,s:battle?.s,speed},(k,val)=>
-      ['ax','ay','dist','to','block','flow','flowX','gx','gy','density','contact'].includes(k)?undefined:val));
-  }catch{toast('Sauvegarde locale indisponible.')}
+    if(localStorage.getItem(STORE)!==expected)return stopWriting('Une autre fenêtre a modifié ta partie. Recharge pour retrouver la progression la plus récente.');
+    const raw=JSON.stringify({version:3,revision:++revision,v,tab,s:battle?.s,speed},(k,val)=>
+      transient.has(k)?undefined:val);
+    if(fresh===true){
+      for(const key of [prior,legacy,backup,STORE+'-damaged'])localStorage.removeItem(key);
+    }else if(expected)localStorage.setItem(backup,expected);
+    const initial=expected===null;
+    localStorage.setItem(STORE,raw);expected=raw;
+    if(initial||fresh===true)localStorage.setItem(backup,raw);
+  }catch{toast('Échec de sauvegarde. Vérifie l’espace disponible.')}
 }
 function restore(){
+  let raw;
   try{
-    const data=JSON.parse(localStorage.getItem(STORE));
+    expected=localStorage.getItem(STORE);
+    raw=expected??localStorage.getItem(prior);
+    if(expected===null&&localStorage.getItem(backup)!==null)return recover('');
+    const data=JSON.parse(raw);
+    if(raw!==null&&!valid(data))return recover(raw);
+    revision=data?.revision||0;
+    writable=true;
     if(data?.v?.levels?.blade&&data.v.collection){
       v={...v,...data.v};speed=data.speed===2?2:1;
       if(data.s?.army&&!data.s.limit&&!data.s.result){
@@ -38,13 +114,14 @@ function restore(){
       }
       show(Object.hasOwn(tabs,data.tab)?data.tab:'village');return;
     }
-    const old=JSON.parse(localStorage.getItem(legacy));
+    raw=localStorage.getItem(legacy);const old=JSON.parse(raw);
+    if(raw!==null&&(!old?.levels?.blade||!old.collection))return recover(raw);
     if(old?.levels?.blade&&old.collection){
       for(const k of Object.keys(v))if(old[k]!==undefined)v[k]=old[k];
       if(old.mode==='battle'&&!old.over)v.gold+=old.runGold||0;
       message='Village récupéré. Les gains de l’ancienne partie sont conservés.';
     }
-  }catch{message='Sauvegarde illisible. Le village démarre à zéro.'}
+  }catch{if(raw!=null)recover(raw);else stopWriting('Le stockage local est indisponible. Autorise le stockage puis recharge le jeu.');return}
   show('village');
   if(message)toast(message);
 }
@@ -74,15 +151,16 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.7',
+  modal('Options','Valbrume · 0.8',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
-    '<button id="reset" class="danger">Réinitialiser la partie</button><button id="close">Fermer</button>');
+    '<button id="exportSave">Exporter la sauvegarde</button><button id="reset" class="danger">Réinitialiser la partie</button><button id="close">Fermer</button>');
   $('close').onclick=closeBox;
   $('sfx').onclick=()=>{v.sound=!v.sound;save();options()};
   $('defaultAuto').onclick=()=>{v.auto=!v.auto;save();options()};
   $('prestige').onclick=prestige;
+  $('exportSave').onclick=()=>{save();if(expected)download(expected)};
   $('reset').onclick=()=>confirmReset(false);
 }
 function prestige(){
@@ -106,7 +184,7 @@ function confirmReset(keep){
   $('cancel').onclick=keep?prestige:options;
   $('confirm').onclick=()=>{
     if(keep){if(!Siege.ascend(v))return}
-    else{v=Siege.village();speed=1;try{localStorage.removeItem(legacy);localStorage.removeItem(STORE)}catch{}}
+    else{v=Siege.village();speed=1;tab='village';save(true);if(blocked)return}
     closeBox();show('village');if(keep)prestige();
   };
 }
@@ -193,7 +271,7 @@ function purchase(k){
   if(!lv){
     html+='<p>'+before.hit+' dégâts · '+before.hp+' PV · '+rate(before.rate)+'/s</p><button class="action" id="buy" '+(v.gold<t.cost?'disabled':'')+'>Construire '+currency(t.cost)+'</button>';
   }else{
-    html+='<p>Chaque achat améliore une seule caractéristique des '+t.name+'.</p>';
+    html+=(k==='blade'?'<p>Le Colosse du niveau 1 frappe à 23. À 25 PV, une Lame intacte survit au premier coup direct. Bonus de dégâts contre le boss · +'+Math.round(Siege.bossBonus(v)*100)+' %.</p>':'<p>Chaque achat améliore une seule caractéristique des '+t.name+'.</p>');
     for(const [id,name] of [['hit','Dégâts'],['hp','Points de vie'],['rate','Invocations / s']]){
       const cost=quote(v,k,id),fmtStat=id==='rate'?rate:String;
       html+='<button id="train-'+id+'" class="training" '+(cost>v.gold?'disabled':'')+'><span>'+name+' · Rang '+r[id]+
@@ -215,6 +293,7 @@ function missions(){
   for(let n=v.maxLevel;n>0;n--){
     const r=v.records[n],claimed=r?.claimed||{};
     html+='<div class="mission"><div class="line between"><div><div class="eyebrow">Niveau '+n+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n,v))+' + boss'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
+    if(r?.lastRun)html+='<small>Dernier essai · '+r.lastRun.count+' ennemis · '+r.lastRun.gold+' or · '+r.lastRun.seconds+' s<br>Meilleur duel · '+(r.duel||0)+' % du Colosse</small>';
     for(const [key,name,reward] of [['clean','Victoire sans brèche',15],['basic','Victoire sans héros ni pouvoir',20]]){
       html+='<div class="line between row">'+name+(claimed[key]?'<span class="line claimed">'+icon('check')+'Acquis</span>':'<span class="line reward">'+icon('gem')+reward+'</span>')+'</div>';
     }
@@ -225,7 +304,7 @@ function missions(){
 }
 function collection(kind){
   const isHero=kind==='heroes',pool=isHero?heroes:powers,slot=isHero?'equippedHero':'equippedPower';
-  let html=heading(isHero?'Compagnons':'Sorts',Object.keys(v.collection[kind]).length+' / 3');
+  let html=heading(isHero?'Compagnons':'Sorts',Object.keys(v.collection[kind]).length+' / '+Object.keys(pool));
   for(const [k,item] of Object.entries(pool)){
     const c=v.collection[kind][k]||0,t=tier(c),active=v[slot]===k;
     html+='<div class="card collect '+(active?'equipped':!c?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+'</small>'+(c?'<span class="lvl">Niv. '+t.lv+' · '+t.part+'/'+t.need+' copies</span>':'')+'</div>'+(c?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
@@ -265,11 +344,12 @@ function hud(){
   const boss=s.boss==='active'?s.army.find(a=>a.k==='boss'):null;
   $('stats').classList.toggle('duel',!!boss);
   set($('alive'),boss?'Colosse · '+Math.ceil(boss.hp)+' PV':'Horde · '+fmt(battle.remaining));
-  set($('score'),s.kills+' élim. · '+s.breaches+' brèche'+(s.breaches>1?'s':''));
+  const record=v.records[battle.n]?.duel||0;
+  set($('score'),boss?'Record · '+record+' %':s.kills+' élim. · '+s.breaches+' brèche'+(s.breaches>1?'s':''));
   set($('amount'),fmt(s.coins));bar('horde',boss?boss.hp/boss.max:battle.remaining/battle.limit);
-  set($('pc'),'Porte  ·  '+s.hp+' / 100 PC');bar('health',s.hp);
+  set($('pc'),'Porte  ·  '+s.hp+' / 100 PC');bar('health',s.hp/100);
   $('health').parentNode.classList.toggle('danger',s.hp<=35);
-  set($('rate'),rate(battle.roster.reduce((sum,k)=>sum+battle.rate(k),0))+' unités/s');
+  set($('rate'),s.army.filter(a=>!a.foe&&a.hp>0).length>=52?'Formation complète':rate(battle.roster.reduce((sum,k)=>sum+battle.rate(k),0))+' unités/s');
   const auto=$('auto');auto.classList.toggle('selected',s.auto);auto.setAttribute('aria-pressed',String(s.auto));
   set(auto,s.auto?'Auto activé':'Auto');
   for(let k of battle.roster)bar('progress-'+k,1-s.timers[k]*battle.rate(k));
@@ -278,6 +358,16 @@ function hud(){
   if(v.equippedPower){
     $('enchant').disabled=s.skill>0||(v.equippedPower==='repair'&&s.hp>=100);
     set($('spellName'),powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':''));
+  }
+  if(boss){
+    const percent=Math.floor(100*(boss.max-boss.hp)/boss.max);
+    const target=[20,40,60,80].find(p=>p>Math.max(record,percent));
+    set($('hint'),target?'Retire '+target+' % de ses PV pour une prime de 12 or.':'Arrête le Colosse avant la porte !');
+    return;
+  }
+  if(battle.remaining<=10&&battle.remaining>0){
+    set($('hint'),'Le Colosse approche. Prépare tes renforts !');
+    return;
   }
   set($('hint'),s.auto?'Renforts et tactiques automatiques.':s.energy<1?'Prochaine charge dans '+Math.ceil((1-s.energy)*(battle.perk('bolt')?4:8))+' s · L’armée avance seule.':v.equippedPower==='storm'?'Touche la horde pour viser la foudre.':'Touche une unité pour appeler son groupe.');
 }
@@ -322,26 +412,29 @@ function offer(){
 }
 function result(){
   paused=true;const {n,s}=battle,win=s.result.reason==='win',k=keys[n];
-  const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
+  const d=s.duel;
+  const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
+  const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):!v.vault.built&&v.gold>=30?'Construis la Trésorerie pour 30 or au village.':Siege.stats('blade',v).hp<24&&n===1?'Renforce les PV des Lames pour survivre à une frappe du Colosse.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n),
-    '<p>'+s.kills+' éliminations · '+s.breaches+' brèches<br>'+s.hp+' / 100 PC · '+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?'Colosse vaincu':battle.remaining+' ennemis restants')+'</p><div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
+    '<p>'+s.kills+' éliminations · '+s.breaches+' brèches<br>'+s.hp+' / 100 PC · '+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?'Colosse vaincu':battle.remaining+' ennemis restants')+'<br>'+Math.round(s.t)+' s · Carte '+s.mapSeed+'</p>'+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   $('backVillage').onclick=()=>{closeBox();show('village')};
   $('next').onclick=()=>start(win?n+1:n);
   tone(win?830:133,.6,'triangle',.08);
 }
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){
+  if(!blocked&&e.key==='Escape'){
     if(!$('modal').hidden){if($('resume')?.isConnected&&battle&&!battle.s.result&&battle.s.choice===null)resume();else if(!battle)closeBox()}
     else if(battle)pause();
   }
 });
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){pause();save()}
+  if(!blocked&&document.hidden){pause();save()}
   prev=performance.now();acc=0;
 });
-addEventListener('pagehide',save);
+addEventListener('pagehide',()=>{save();writable=false;releaseLock?.()});
 function frame(t){
   requestAnimationFrame(frame);
+  if(blocked)return;
   if(!battle){
     if(t>=panAt){pan(t/1000);panAt=t+75}
     return;
@@ -352,7 +445,7 @@ function frame(t){
   while(acc>=DT&&!s.result&&s.choice===null){battle.step();acc-=DT}
   if(battle.events.length){
     for(const e of battle.events){
-      if(e.type==='boss'){toast('Colosse · Empêche-le d’atteindre la porte !');tone(102,.5,'triangle',.12)}
+      if(e.type==='boss'){toast('Colosse · S’il passe, la porte tombe !');tone(102,.5,'triangle',.12)}
       else if(e.type==='breach')tone(95,.12,'triangle');
       else if(e.type==='cut'&&e.x%8<1)tone(350,.044,'triangle',.018);
     }
@@ -363,4 +456,12 @@ function frame(t){
   if(t>hudAt){hud();hudAt=t+86}
   if(t>saveAt){save();saveAt=t+8000}
 }
-restore();requestAnimationFrame(frame);
+function boot(){
+  if(!navigator.locks){restore();return}
+  navigator.locks.request(STORE,{ifAvailable:true},lock=>{
+    if(!lock)return stopWriting('La partie est ouverte dans un autre onglet. Ferme-le puis recharge ici.');
+    return new Promise(resolve=>{releaseLock=resolve;restore()});
+  }).catch(()=>stopWriting('Accès à la sauvegarde indisponible.'));
+}
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+boot();requestAnimationFrame(frame);

@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.7
+# They Are Here · Valbrume 0.8
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -12,7 +12,7 @@ Défends la porte de Valbrume. La première horde compte 100 créatures et la po
 - Les troupes tiennent la sortie du pont. Appuie sur une unité pour appeler son groupe de renforts. Les trois charges se reconstituent à raison d'une charge toutes les huit secondes.
 - Le premier départ se fait sans pouvoir. Une fois la foudre obtenue et équipée, touche la carte pour la viser ou utilise son bouton pour viser le front. Elle touche au plus six cibles, inflige six dégâts au premier rang et se recharge en 18 secondes.
 - Deux conseils de guerre proposent des avantages temporaires pendant l'expédition. Le mode **Auto** utilise les renforts de Lames, le pouvoir équipé et le premier avantage de chaque conseil. Le bouton **×2** accélère la simulation.
-- Un ennemi ordinaire qui franchit la porte coûte 2 PC, une brute 5. Le Colosse arrive seul après le dernier ennemi. Il avance en frappant, accélère ses ondes de choc à mi-vie et détruit la porte au premier passage. Au niveau 1, il a 1 000 PV et rapporte 80 or.
+- Un ennemi ordinaire qui franchit la porte coûte 2 PC, une brute 5. Le Colosse arrive seul après le dernier ennemi. Il avance en frappant, accélère ses ondes de choc à mi-vie et détruit la porte au premier passage. Au niveau 1, il a 1 120 PV et rapporte 80 or.
 
 ## Village et collection
 
@@ -34,7 +34,7 @@ Depuis le village, ouvre la roue dentée pour régler le son, le mode automatiqu
 - `engine.js` contient les règles, les tracés procéduraux renouvelés à chaque départ et conservés lors de la reprise, les voisinages spatiaux et la simulation à 40 pas par seconde. Chaque agent se déplace dans le repère du terrain. Les variations de largeur, la pression locale et la vitesse des voisins influencent le courant. Un champ de distances guide les créatures autour du rocher. La pression répartit la foule entre les deux rives avant la réunion au pont.
 - `world.js` dessine le village et le combat sur Canvas. Le terrain et les personnages sont précalculés. Le rendu interpole les positions entre deux pas de simulation.
 - `app.js`, `icons.js` et `style.css` gèrent les commandes, les menus et le son.
-- La sauvegarde `theyarehere-valbrume-v2` est locale au navigateur. Une bataille reprend en pause. Au premier lancement, le jeu importe le village de la version 0.4, ses ressources, ses records et sa collection. Une ancienne bataille en cours est clôturée avec transfert de son or. La clé 0.4 reste intacte sauf en cas de réinitialisation complète. Aucun gain hors connexion.
+- La sauvegarde `theyarehere-valbrume-v3` est locale au navigateur. Une bataille reprend en pause. Au premier lancement, le jeu importe le village de la version 0.4, ses ressources, ses records et sa collection. Une ancienne bataille en cours est clôturée avec transfert de son or. La clé 0.4 reste intacte sauf en cas de réinitialisation complète. Aucun gain hors connexion.
 - L'ancien prototype est conservé dans `archive/contremaree-dernier-phare.html`.
 
 ## Vérifications
@@ -56,3 +56,18 @@ node tests/browser.cjs
 ```
 
 Les tests couvrent les premiers niveaux, les déblocages, les récompenses, les achats, les sauvegardes et cinq tailles d'écran. L'équilibrage des hauts niveaux et la fluidité sur appareil physique restent à valider.
+
+## Version 0.8
+
+Les Lames commencent à 1,08 invocation par seconde. Chaque rang de dégâts augmente également leur bonus contre le Colosse de 11,5 points, jusqu’à 120 %. Le niveau 1 accueille davantage de brutes.
+
+Le bilan suit la meilleure part des PV du Colosse retirée à chaque niveau. Franchir 20, 40, 60 ou 80 % rapporte 12 or par nouveau palier une fois par niveau et par cycle de prestige. En cas de passage du Colosse, la défense rapporte 45 à 65 or selon les dégâts infligés. Une retraite conserve le butin courant sans ces primes.
+
+Le jeu migre la partie locale vers le format 3 et conserve une copie de secours. Fermer les anciennes versions avant de commencer. Sur les navigateurs avec Web Locks, un seul onglet joue à la fois. Les autres navigateurs vérifient les données avant écriture sans verrou exclusif. Les options permettent d’exporter le fichier JSON. Si les données sont illisibles, le jeu propose la copie précédente quand elle est disponible. L’export seul ne permet pas de réimporter une partie depuis l’interface.
+
+Tests supplémentaires avec Chromium et Playwright pour les sauvegardes, puis Node pour les simulations de progression sur 100 campagnes par profil.
+
+```sh
+node tests/storage.cjs
+node tests/campaign.cjs 100
+```

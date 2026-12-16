@@ -193,3 +193,8 @@ button.building:disabled{background:#19243a;color:#afbdd3}
 .duel #horde{background:linear-gradient(90deg,#ff5e65,#ffb252)}
 #vault .art,.trainingHead .art:has(.gold){background:radial-gradient(#9b6239,#3b2934);border-color:#9c7246}
 #vault .art .gold,.trainingHead .gold{width:32px;height:32px}
+.duelReport{padding:12px;background:#111e33;border:1px solid #405876;border-radius:10px;font-size:13px}
+.duelReport span{color:var(--aqua)}
+.duelReport .meter{margin:9px 0}
+.duelReport .meter i{background:linear-gradient(90deg,#ff6686,#ffcb64)}
+.duelReport small{color:#c6d6ed}

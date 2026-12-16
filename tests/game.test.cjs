@@ -165,3 +165,17 @@ test('Trésorerie, plafonds, taille choisie et or réellement versé',()=>{
   assert.equal(b.s.coins,b.s.kills*9);b.settle('retreat');
   assert.equal(v.gold,gold+b.s.coins);
 });
+test('Les primes de duel suivent le record et ne sont jamais payées deux fois',()=>{
+  const v=g.village();
+  function loss(left){
+    const b=new g.Battle(v,1),s=b.s;
+    s.boss='escaped';s.bossMax=1000;s.bossLeft=left;s.hp=0;
+    b.settle('loss');const gold=v.gold;b.settle('loss');
+    assert.equal(v.gold,gold);return s.duel;
+  }
+  assert.equal(loss(600).bonus,24);
+  assert.equal(loss(810).bonus,0);
+  assert.equal(loss(400).bonus,12);
+  assert.equal(v.records[1].duel,60);
+  assert.ok(g.ascend(v));assert.equal(loss(800).bonus,12);
+});
