@@ -22,7 +22,7 @@ test('Village initial, renforts gratuits, aucun double débit',()=>{
   assert.equal(v.gold+v.gems,0);
   assert.equal(b.s.army.filter(a=>!a.foe).length,0);
   assert.ok(b.pack('blade'));
-  assert.equal(b.s.army.filter(a=>!a.foe).length,7);
+  assert.equal(b.s.army.filter(a=>!a.foe).length,4);
   assert.equal(b.pack('blade'),false);
   assert.equal(b.strike(),false);
   assert.equal(g.draw(v,'heroes'),undefined);
@@ -34,7 +34,7 @@ test('Ciblage, recharge, soins et fin sans double paiement',()=>{
   const v=g.village();v.collection.powers.repair=1;v.equippedPower='repair';
   const b=new g.Battle(v,1),s=b.s;
   assert.equal(b.strike(200,460),false);
-  assert.equal(s.energy,1);assert.ok(b.strike());assert.ok(s.kills);
+  assert.equal(s.energy,1);assert.equal(b.strike(),false);
   assert.equal(b.power(),false);
   s.hp=50;assert.ok(b.power());assert.equal(s.hp,68);assert.equal(b.power(),false);
   b.settle('retreat');b.settle('win');
@@ -45,16 +45,16 @@ test('Défaite utile et brèches non comptées comme éliminations',()=>{
   assert.equal(play(b).reason,'loss');
   assert.ok(b.remaining>0&&b.s.breaches>0);
   assert.equal(b.s.kills+b.s.breaches+b.remaining,b.limit);
-  assert.ok(g.build(v,'blade'));assert.equal(v.maxLevel,1);
+  assert.ok(g.build(v,'blade','hp'));assert.equal(v.maxLevel,1);
 });
 test('Victoire, défis uniques, achat et collection',()=>{
-  const v=g.village();v.auto=true;
+  const v=g.village();v.auto=true;v.levels.blade=4;
   const first=new g.Battle(v,1);
   assert.equal(play(first).reason,'win');
-  assert.equal(v.maxLevel,2);assert.equal(v.gems,100);
+  assert.equal(v.maxLevel,2);assert.equal(v.gems,35);
   assert.equal(play(new g.Battle(v,1)).gems,0);
-  assert.equal(v.gems,100);
-  assert.ok(g.build(v,'pike'));
+  assert.equal(v.gems,35);
+  assert.ok(g.build(v,'pike'));v.gems=220;
   assert.equal(g.draw(v,'heroes',()=>0),'watch');
   assert.equal(g.draw(v,'powers',()=>.5),'fire');
   assert.equal(v.equippedHero,'watch');assert.equal(v.equippedPower,'fire');
@@ -63,7 +63,7 @@ test('Victoire, défis uniques, achat et collection',()=>{
   assert.equal(v.records[2].claimed.basic,undefined);
 });
 test('Conseil de guerre en pause, reprise déterministe',()=>{
-  const v=g.village(),a=new g.Battle(v,1);
+  const v=g.village();v.levels.blade=4;const a=new g.Battle(v,1);
   for(let i=0;i<2500&&a.s.choice===null;i++){a.step();a.events.length=0}
   assert.equal(a.s.choice,0);
   const t=a.s.t;a.step();assert.equal(a.s.t,t);
@@ -92,5 +92,46 @@ test('Les six premières batailles aboutissent avec une armée améliorée',()=>
     v.equippedPower=['wave','fire','repair'][n%3];v.collection.powers[v.equippedPower]=1;
     const b=new g.Battle(v,n);
     assert.equal(play(b).reason,'win','niveau '+n);
+  }
+});
+test('Spécialisation indépendante par troupe et par caractéristique',()=>{
+  const v=g.village();v.maxLevel=2;v.gold=9000;g.build(v,'pike');
+  const pike=g.stats('pike',v);
+  for(const key of ['rate','hit','hp']){
+    const old=g.stats('blade',v);
+    assert.ok(g.build(v,'blade',key));
+    const current=g.stats('blade',v);
+    assert.ok(current[key]>old[key]);
+    assert.deepEqual({...current,[key]:old[key]},old);
+    assert.deepEqual(g.stats('pike',v),pike);
+  }
+});
+test('Foudre équipée seulement, cible limitée, dégâts et recharge',()=>{
+  const v=g.village();v.equippedPower='storm';v.collection.powers.storm=1;
+  const b=new g.Battle(v,1);
+  assert.ok(b.strike());assert.equal(b.s.skill,18);
+  const hits=b.s.army.filter(a=>a.hp<a.max);
+  assert.ok(hits.length>0&&hits.length<=6);
+  for(const a of hits)assert.equal(a.max-a.hp,6);
+  assert.equal(b.strike(),false);
+});
+test('Prestige après blocage, gains uniques et bonus persistants',()=>{
+  const v=g.village();v.fallen=3;v.gems=95;v.gold=300;v.levels.blade=3;
+  v.records[1]={claimed:{basic:true}};
+  assert.ok(g.ascend(v));assert.equal(g.ascend(v),false);
+  assert.equal(v.gold,0);assert.equal(v.gems,95);assert.equal(v.levels.blade,1);
+  assert.ok(g.invest(v,'armor'));assert.equal(v.stars,0);
+  assert.ok(v.records[1].claimed.basic);
+});
+test('Le front reste en aval du pont, même en mode auto sur un nouveau tracé',()=>{
+  for(const seed of [1,2,3,601,602,603]){
+    const v=g.village();v.auto=true;
+    const b=new g.Battle(v,1,null,seed);
+    for(let i=0;i<5000&&!b.s.result;i++){
+      b.step();b.events.length=0;
+      for(const a of b.s.army)if(!a.foe)assert.ok(a.y>=b.line);
+    }
+    assert.equal(b.s.result.reason,'loss');
+    assert.deepEqual(new g.Battle(v,1,b.s).map.rows,b.map.rows);
   }
 });

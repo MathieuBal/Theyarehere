@@ -110,7 +110,11 @@ nav button.active{background:linear-gradient(#ffbd521d,transparent);color:var(--
 .many .squad>.icon{width:32px;height:32px}
 .spells{gap:9px}
 .spells button{flex:1;font-size:14px;min-height:45px;padding:5px;position:relative;overflow:hidden}
-#zap .charges{display:flex;gap:3px}
+#reserve{display:flex;align-items:center;justify-content:center;gap:12px;flex:1;font-size:13px;font-weight:700;color:var(--gold);min-height:32px}
+#reserve .charges{display:flex;gap:5px}
+#reserve .charges span{width:24px;background:#080e1c;border:1px solid #495570}
+#reserve .charges i{background:#ffcb60}
+#box .training b{white-space:nowrap}
 .charges span{height:13px;width:9px;background:#131d3294;transform:skew(-12deg);border-radius:1px;display:flex;align-items:end}
 .charges i{display:block;background:currentColor;width:100%}
 #hint{font-size:11px;text-align:center;margin-top:9px}
@@ -171,3 +175,16 @@ nav button.active{background:linear-gradient(#ffbd521d,transparent);color:var(--
   .wallet svg{width:15px}
   .top h1{flex-shrink:1;white-space:normal}
 }
+#sound{font:24px system-ui;color:#ffd583}
+#legacy{font-size:12px;color:var(--gold);min-height:34px;padding:4px 10px}
+button.building{width:100%;text-align:left;font-weight:500;justify-content:stretch}
+button.building:disabled{background:#19243a;color:#afbdd3}
+.building .cost{justify-self:end;font-weight:750;color:#adbed6;font-size:14px}
+.building .cost.afford,.training .line,.training b{color:var(--gold)}
+.cost svg,.training svg{width:16px;height:16px}
+#box .training{display:flex;justify-content:space-between;text-align:left;gap:12px;padding:12px 14px;font-size:14px}
+.training small,.trainingHead small{display:block;color:var(--aqua);margin-top:5px;font-size:14px}
+.trainingHead{justify-content:center;text-align:left;gap:14px}
+.training:disabled small{color:#b4c6de}
+#box .danger{color:#ffafa2;border-color:#945762;background:#442739}
+#box #confirm{min-height:50px}

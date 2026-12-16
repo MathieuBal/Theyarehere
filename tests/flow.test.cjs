@@ -7,8 +7,14 @@ const {Battle,DT,village}=require('../engine.js');
 // concerne le nombre de créatures présentes à la fois, pas le total du test.
 for(let n=1;n<=12;n++){
   test('Flux continu au goulot · carte '+n,()=>{
-    const b=new Battle(village(),n),s=b.s;
+    const b=new Battle(village(),n,null,n*571),s=b.s;
     b.roster=[];s.army.length=0;s.spawned=0;s.hp=99999;b.limit=1000;
+    // Projection sur la tangente locale. Un coude réduit la composante verticale
+    // même si la vitesse de progression le long du chemin augmente.
+    function downstream(a){
+      const slope=b.map.branches[a.branch][Math.round(a.y)].slope;
+      return (a.vx*slope+a.vy)/Math.hypot(1,slope);
+    }
     const gate=b.map.throat,seen=new Set(),counts=new Uint16Array(20);
     let last=0,gap=0,lanes=0,steps=0,through=0,out=0,nt=0,no=0,maxTravel=0;
     for(let i=0;i<120/DT&&!s.result;i++){
@@ -26,9 +32,9 @@ for(let n=1;n<=12;n++){
           last=i;
         }
         if(full&&Math.abs(a.y-gate)<5){
-          occupied.add(Math.floor(a.x/10));through+=a.vy;nt++;
+          occupied.add(Math.floor(a.x/10));through+=downstream(a);nt++;
         }
-        if(full&&Math.abs(a.y-gate-66)<5){out+=a.vy;no++}
+        if(full&&Math.abs(a.y-gate-66)<5){out+=downstream(a);no++}
       }
       if(full){lanes+=occupied.size;steps++}
     }

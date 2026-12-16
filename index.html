@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101829">
   <title>They Are Here · Valbrume</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=051">
+  <link rel="stylesheet" href="style.css?v=060">
 </head>
 <body>
   <main>
@@ -14,7 +14,7 @@
       <header class="line top">
         <h1 class="line">They Are Here</h1>
         <span class="wallet line" id="wallet"></span>
-        <button id="sound" class="square" aria-label="Son"></button>
+        <button id="sound" class="square" aria-label="Options et prestige"></button>
       </header>
       <section id="vista">
         <canvas id="village" width="480" height="264" role="img" aria-label="Valbrume au soleil couchant"></canvas>
@@ -36,14 +36,14 @@
         <div class="meter"><i id="horde"></i><em></em><em></em></div>
       </div>
       <div id="field">
-        <canvas id="battle" width="800" height="1020" aria-label="Champ de bataille. Touchez la horde pour lancer la foudre."></canvas>
+        <canvas id="battle" width="800" height="1020" aria-label="Champ de bataille. Touchez la horde pour viser si la foudre est équipée."></canvas>
         <div class="line hp"><i id="health"></i><strong id="pc"></strong></div>
       </div>
       <section id="orders">
         <div class="line between"><h3>Renforts</h3><span id="rate"></span><button id="auto"></button></div>
         <div id="troops"></div>
         <div class="line spells">
-          <button id="zap" class="action"></button>
+          <div id="reserve"></div>
           <button id="enchant"></button>
         </div>
         <div id="hint"></div>
@@ -52,9 +52,9 @@
     <aside id="toast" role="status" hidden></aside>
     <div id="modal" hidden><div id="box" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div></div>
   </main>
-  <script src="engine.js?v=051"></script>
-  <script src="world.js?v=051"></script>
-  <script src="icons.js?v=051"></script>
-  <script src="app.js?v=051"></script>
+  <script src="engine.js?v=060"></script>
+  <script src="world.js?v=060"></script>
+  <script src="icons.js?v=060"></script>
+  <script src="app.js?v=060"></script>
 </body>
 </html>

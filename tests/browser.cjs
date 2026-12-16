@@ -30,14 +30,15 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       assert.ok(rect.height>=240&&rect.width>=285);
       const focus=await p.evaluate(()=>battle.focus());
       await p.touchscreen.tap(rect.x+focus.x*rect.width/400,rect.y+focus.y*rect.height/510);
-      assert.ok(await p.evaluate(()=>battle.s.kills>0&&battle.s.energy<1));
+      assert.ok(await p.evaluate(()=>battle.s.kills===0&&battle.s.energy>=1&&!v.equippedPower));
+      await p.tap('[data-unit=blade]');
       await p.tap('#pause');await p.tap('#quit');
       console.log(width+'×'+height,'OK');
     }
     await p.setViewportSize({width:390,height:844});
     await p.evaluate(()=>{
       localStorage.clear();
-      const old=Siege.village();old.gold=720;old.gems=80;old.maxLevel=2;
+      const old=Siege.village();old.gold=720;old.gems=200;old.levels.blade=4;old.maxLevel=2;
       old.mode='battle';old.runGold=32;
       localStorage.setItem('theyarehere-village-v1',JSON.stringify(old));
     });
@@ -45,7 +46,7 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     const q=await p.context().newPage();
     await q.goto(game);
     q.on('pageerror',err=>errors.push(err.message));
-    assert.deepEqual(await q.evaluate(()=>[v.gold,v.gems,v.maxLevel]),[752,80,2]);
+    assert.deepEqual(await q.evaluate(()=>[v.gold,v.gems,v.maxLevel]),[752,200,2]);
     await q.reload();
     assert.equal(await q.evaluate(()=>v.gold),752);
     await q.tap('#build-pike');await q.tap('#buy');
@@ -71,6 +72,18 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     await q.reload();
     assert.equal(await q.evaluate(()=>v.gold),gold);
     await q.tap('#backVillage');
+    await q.tap('#build-blade');await shotQ('training');
+    async function shotQ(name){if(process.env.CAPTURES)await q.screenshot({path:path.join(process.env.CAPTURES,name+'.png'),scale:'css'})}
+    const before=await q.evaluate(()=>Siege.stats('blade',v));
+    await q.tap('#train-hp');await q.reload();
+    const after=await q.evaluate(()=>Siege.stats('blade',v));
+    assert.deepEqual({...after,hp:before.hp},before);assert.ok(after.hp>before.hp);
+    await q.tap('#legacy');await shotQ('prestige');await q.tap('#ascend');await q.tap('#confirm');
+    assert.ok(await q.evaluate(()=>v.maxLevel===1&&v.stars>0&&v.equippedHero));
+    await q.tap('#star-income');await q.tap('#close');await q.tap('#sound');
+    await q.tap('#reset');await q.tap('#cancel');assert.ok(await q.evaluate(()=>v.prestige===1));
+    await q.tap('#reset');await q.tap('#confirm');await q.reload();
+    assert.ok(await q.evaluate(()=>v.gold===0&&v.prestige===0&&!v.equippedPower&&v.levels.blade===1));
     assert.deepEqual(errors,[]);
     console.log('Migration, achats, équipement, pause, reprise, choix et règlement OK');
   }finally{await browser.close()}
