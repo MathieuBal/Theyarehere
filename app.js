@@ -34,6 +34,7 @@ function valid(data){
   if(s.mapSeed!==undefined&&!num(s.mapSeed))return false;
   if(s.mapExtra!==undefined&&(!num(s.mapExtra)||s.mapExtra>600||s.mapExtra%60))return false;
   if(s.mobSpeedScale!==undefined&&(!Number.isFinite(s.mobSpeedScale)||s.mobSpeedScale<1||s.mobSpeedScale>Siege.mobSpeedScale(600)))return false;
+  if(s.crowdCap!==undefined&&(!num(s.crowdCap)||s.crowdCap<420||s.crowdCap>700))return false;
   return num(s.n)&&s.n>0&&s.n<=u.maxLevel&&Array.isArray(s.army)&&s.army.length<800&&
     num(s.coins)&&num(s.kills)&&num(s.breaches)&&Number.isFinite(s.t)&&s.timers&&
     Array.isArray(s.perks)&&Array.isArray(s.fires)&&[null,0,1].includes(s.choice)&&
@@ -153,7 +154,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.9.1',
+  modal('Options','Valbrume · 0.9.2',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+

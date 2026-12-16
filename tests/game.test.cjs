@@ -455,3 +455,33 @@ test('La vitesse des mobs compense progressivement la taille du terrain, sans ac
   const old=new g.Battle(v,6,saved);
   assert.equal(old.s.mobSpeedScale,1);
 });
+
+test('La capacité des grandes hordes suit le terrain sans modifier le départ',()=>{
+  assert.equal(g.crowdCap(6,g.mapExtra(6)),420);
+  assert.equal(g.crowdCap(7,g.mapExtra(7)),660);
+  assert.equal(g.crowdCap(11,g.mapExtra(11)),700);
+  assert.equal(g.crowdBoost(7,0),1);
+  assert.equal(g.crowdBoost(9,160),1.45);
+  const v=g.village();v.maxLevel=7;
+  const b=new g.Battle(v,7,null,101);
+  assert.equal(b.s.crowdCap,660);
+  assert.equal(b.s.spawned,0);
+  const copy=JSON.parse(JSON.stringify(b.s));
+  assert.equal(new g.Battle(v,7,copy).s.crowdCap,660);
+  delete copy.crowdCap;
+  assert.equal(new g.Battle(v,7,copy).s.crowdCap,420);
+});
+test('Une horde de niveau 7 remplit sa capacité accrue sans dépasser les tableaux',()=>{
+  const v=g.village();v.maxLevel=7;v.auto=true;v.levels={blade:13,pike:7,bomb:5,bow:4,ward:3};
+  const b=new g.Battle(v,7,null,101),s=b.s;
+  let peak=0;
+  for(let i=0;i<1600&&!s.result;i++){
+    b.step();b.events.length=0;
+    const living=s.army.filter(a=>a.foe&&a.k!=='boss').length;
+    peak=Math.max(peak,living);
+    assert.ok(living<=660);
+    assert.ok(s.army.length<800);
+    assert.equal(living+s.kills+s.breaches,s.spawned);
+  }
+  assert.ok(peak>=600);
+});

@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.9.1
+# They Are Here · Valbrume 0.9.2
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -108,3 +108,14 @@ Les effectifs de base doublent à chaque niveau (100, 200, 400, 800, 1 600...) j
 ## Version 0.9.1 — Vitesse de déplacement et taille de carte
 
 Les créatures ordinaires, brutes et rapides reçoivent un multiplicateur de vitesse de déplacement de 1 + 0,35 × longueur supplémentaire / 474, soit environ +4,4 points de pourcentage par niveau jusqu'à +44,3 % au niveau 11. La compensation partielle préserve une distance de parcours significative. Le niveau 1, le Colosse, les défenseurs, les effectifs et le débit d'apparition ne changent pas. Les limites de déplacement et les collisions restent inchangées. Les batailles enregistrées conservent leur multiplicateur de vitesse (1 pour les anciennes sauvegardes). La refonte du village reste le prochain chantier, après validation de ce correctif.
+
+## Version 0.9.2 — Densité des grandes hordes
+
+Dès le niveau 7, le plafond simultané augmente selon la longueur de la carte (660 au niveau 7, maximum 700), au lieu de 420. Une hausse progressive du débit de 15 % au niveau 7 à 45 % au niveau 9, atteinte après 160 apparitions, alimente la foule sans modifier son départ au compte-gouttes. Les effectifs totaux, les statistiques, les récompenses et les collisions restent inchangés. Les anciennes batailles conservent leur plafond précédent. La limite de 800 agents de la grille de collision et de la sauvegarde reste compatible avec ces plafonds.
+
+### Backlog suite aux essais joueur
+
+- 0.9.3 : audit économique et refonte du village. Mesurer l'or par tentative, les coûts en pourcentage du revenu de référence, la rentabilité marginale des améliorations et la vitesse de déblocage. Éviter les prix liés au solde du joueur, conserver les achats acquis et une progression visible.
+- 0.9.4 : défis par niveau supplémentaires, récompenses en gemmes uniques, accessibles progressivement sans exiger la victoire pour tous les défis. Conserver les anciens défis déjà payés et vérifier le rythme d'accès aux invocations.
+- 0.9.5 : différencier visuellement les silhouettes des cinq types d'unités, leurs équipements et leurs rôles, y compris au dézoom ; vérifier le rendu sur mobile.
+- 0.10 : validation croisée de l'économie, des défis, des armées et du village après les retours du joueur. Les numéros ci-dessus sont un découpage de travail proposé, pas une promesse de résultat non testé.
