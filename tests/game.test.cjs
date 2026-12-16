@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const current=require('../engine.js');
 // Les tests historiques gardent le mode de victoire et le barème de gemmes d'origine.
-class HistoricalBattle extends current.Battle{constructor(...args){super(...args);this.s.hordeMode=false;}}
+class HistoricalBattle extends current.Battle{constructor(...args){super(...args);this.s.hordeMode=false;this.s.economyVersion=0;}}
 const g={...current,Battle:HistoricalBattle};
 
 function play(b,limit=9000){
@@ -538,4 +538,29 @@ test('La campagne nouvelle version conserve une progression initiale atteignable
     }
     assert.ok(victory>=2&&victory<=4,'graine '+seed+' : '+victory);
   }
+});
+
+test('Les prix suivent les rangs, jamais le portefeuille ou la campagne',()=>{
+  const v=current.village();v.gold=1e7;
+  for(let i=0;i<7;i++)assert.ok(current.build(v,'blade','hit'));
+  const price=current.quote(v,'blade','hit');
+  assert.equal(price,Math.floor(30*1.22**7*1.08));
+  v.gold=0;v.maxLevel=8;assert.equal(current.quote(v,'blade','hit'),price);
+  assert.equal(current.quote(v,'pike'),365);assert.equal(current.quote(v,'bomb'),891);
+  assert.equal(current.quote(v,'ward'),3510);
+});
+test('Trésorerie proportionnelle, revenus amortis, sauvegarde des fractions',()=>{
+  const v=current.village();v.vault.value=1;v.vault.chance=10;
+  const b=new current.Battle(v,1,null,9),s=b.s;
+  for(let i=0;i<3;i++){b.invade(50);b.hurt(s.army.at(-1),1e9)}
+  assert.equal(s.coins,3);assert.equal(s.vaultRemainder,3);
+  const resumed=new current.Battle(v,1,JSON.parse(JSON.stringify(s)));
+  resumed.invade(50);resumed.hurt(resumed.s.army.at(-1),1e9);
+  assert.equal(resumed.s.coins,6);assert.equal(resumed.s.vaultRemainder,0);
+  assert.equal(current.incomeScale(5),1);assert.equal(current.incomeScale(7),.5);
+  assert.equal(current.incomeScale(10),.2);
+  v.vault.value=8;assert.equal(current.lootValue(v),3);
+  v.maxLevel=7;v.vault.extra=0;assert.equal(current.incomeReference(v),12800);
+  const old=JSON.parse(JSON.stringify(s));delete old.economyVersion;
+  assert.equal(new current.Battle(v,1,old).s.economyVersion,0);
 });

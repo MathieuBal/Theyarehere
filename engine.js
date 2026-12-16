@@ -51,10 +51,14 @@ const Siege = (() => {
   const eliteAt=(n,limit,i)=>{const count=eliteCount(n,limit);return Array.from({length:count},(_,j)=>Math.floor(limit*(.35+.45*j/Math.max(1,count-1)))).includes(i)};
   const challenges=[['kill10','Éliminer 10 % de la horde',5,.1],['kill25','Éliminer 25 % de la horde',5,.25],['kill50','Éliminer 50 % de la horde',10,.5],['kill75','Éliminer 75 % de la horde',10,.75],['first','Première victoire',10],['clean','Victoire sans brèche',15],['basic','Victoire sans héros ni pouvoir',20]];
   const dropRate=v=>50+5*v.vault.chance;
+  const incomeScale=n=>Math.min(1,Math.sqrt(1600/Math.min(40000,100*2**(n-1))));
+  const lootValue=v=>1+.25*v.vault.value;
+  // Revenu théorique à élimination complète, hors victoire et primes uniques.
+  const incomeReference=(v,n=v.maxLevel)=>Math.round(total(n,v)*(incomeScale(n)*(dropRate(v)/100*lootValue(v)+Math.min(4,n)/4)+(v.legacy?.income||0)/4));
   const vaultLimits={chance:10,value:8,size:8};
   function vaultCost(v,k){
     if(k==='built')return 30;
-    return Math.round(({chance:45,value:85,size:25})[k]*1.65**v.vault[k]);
+    return Math.round(({chance:45,value:85,size:25})[k]*1.75**v.vault[k]);
   }
   function improve(v,k){
     const t=v.vault;
@@ -99,10 +103,10 @@ const Siege = (() => {
     return v.training[k]||{hit:rank,hp:rank,rate:rank};
   }
   function quote(v,k,stat){
-    if(!v.levels[k])return troops[k].cost;
+    if(!v.levels[k])return Math.round(troops[k].cost*(1+.1*Math.max(0,keys.indexOf(k)-1)));
     const r=ranks(v,k);
     const rank=stat?r[stat]:Math.min(r.hit,r.hp,r.rate);
-    return Math.floor(troops[k].price*(k==='blade'?1.22:1.27)**rank);
+    return Math.floor(troops[k].price*(k==='blade'?1.22:1.27)**rank*1.08**Math.max(0,rank-6)*1.08**Math.max(0,rank-12));
   }
   function build(v,k,stat){
     if(!keys.includes(k)||(!v.levels[k]&&v.maxLevel<=keys.indexOf(k)))return false;
@@ -269,6 +273,9 @@ const Siege = (() => {
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
         fires:[],result:null,auto:v.auto};
       this.s.hordeMode??=!saved;
+      this.s.economyVersion??=saved?0:1;
+      this.s.goldRemainder??=0;
+      this.s.vaultRemainder??=0;
       this.s.gemSeed??=((mapSeed^Math.imul(n+1,0x9e3779b9))>>>0);
       this.s.gemLoot??=0;
       this.s.mapExtra=this.map.extra;
@@ -343,13 +350,22 @@ const Siege = (() => {
             s.gemSeed=(Math.imul(s.gemSeed,1664525)+1013904223)>>>0;
             if(s.gemSeed/4294967296<gemChance(this.limit)){s.gemLoot++;this.emit('coin',a.x,a.y,3,'#b99aff')}
           }
-          if(s.kills%4===0)s.coins+=Math.min(4,this.n);
+          let gold=s.kills%4===0?Math.min(4,this.n):0;
           // Tirage indépendant des trajectoires et de la composition de la horde.
           s.lootSeed=(Math.imul(s.lootSeed,1664525)+1013904223)>>>0;
           if(s.lootSeed/4294967296<dropRate(this.v)/100){
-            s.coins+=1+this.v.vault.value;
+            if(s.economyVersion){
+              s.vaultRemainder+=this.v.vault.value;
+              gold+=1+Math.floor(s.vaultRemainder/4);
+              s.vaultRemainder%=4;
+            }else gold+=1+this.v.vault.value;
             this.emit('coin',a.x,a.y,3,'#ffcb48');
           }
+          if(s.economyVersion){
+            const scaled=s.goldRemainder+gold*incomeScale(this.n);
+            const paid=Math.floor(scaled+1e-10);
+            s.coins+=paid;s.goldRemainder=Math.max(0,scaled-paid);
+          }else s.coins+=gold;
           s.coins+=Math.floor(s.kills*(this.v.legacy?.income||0)/4)-Math.floor((s.kills-1)*(this.v.legacy?.income||0)/4);
         }
       }
@@ -793,6 +809,6 @@ const Siege = (() => {
       }
     }
   }
-  return {gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

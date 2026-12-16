@@ -198,3 +198,5 @@ button.building:disabled{background:#19243a;color:#afbdd3}
 .duelReport .meter{margin:9px 0}
 .duelReport .meter i{background:linear-gradient(90deg,#ff6686,#ffcb64)}
 .duelReport small{color:#c6d6ed}
+
+.economySummary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid #40516c;border-radius:9px;margin:0 0 10px;background:#1a293e}.economySummary>div{display:flex;flex-direction:column;gap:3px}.economySummary>div:last-child{text-align:right}.economySummary strong{color:var(--gold);font-size:18px}.economySummary small,.economySummary span,.trainingMeta{font-size:11px;color:#b5c5dc}.trainingMeta{display:block;margin-top:5px}.building .cost{font-size:12px}

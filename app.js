@@ -34,6 +34,9 @@ function valid(data){
   if(s.hordeMode!==undefined&&typeof s.hordeMode!=='boolean')return false;
   if(s.gemLoot!==undefined&&(!num(s.gemLoot)||s.gemLoot>s.kills))return false;
   if(s.gemSeed!==undefined&&(!num(s.gemSeed)||s.gemSeed>4294967295))return false;
+  if(s.economyVersion!==undefined&&![0,1].includes(s.economyVersion))return false;
+  if(s.goldRemainder!==undefined&&(!Number.isFinite(s.goldRemainder)||s.goldRemainder<0||s.goldRemainder>=1))return false;
+  if(s.vaultRemainder!==undefined&&(!num(s.vaultRemainder)||s.vaultRemainder>3))return false;
   if(s.mapSeed!==undefined&&!num(s.mapSeed))return false;
   if(s.mapExtra!==undefined&&(!num(s.mapExtra)||s.mapExtra>600||s.mapExtra%60))return false;
   if(s.mobSpeedScale!==undefined&&(!Number.isFinite(s.mobSpeedScale)||s.mobSpeedScale<1||s.mobSpeedScale>Siege.mobSpeedScale(600)))return false;
@@ -157,7 +160,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.9.2.1',
+  modal('Options','Valbrume · 0.9.3',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -218,19 +221,21 @@ function show(k,keepScroll=false){
 }
 function village(){
   let html='<div class="line between">'+heading('Bâtiments',(Object.keys(v.levels).length+Number(v.vault.built))+' / 6')+
-    '<button id="legacy">★ Prestige · '+v.stars+'</button></div>';
+    '<button id="legacy">★ Prestige · '+v.stars+'</button></div>'+
+    '<div class="economySummary"><div><small>Revenu de référence · Niv. '+v.maxLevel+'</small><strong>'+fmt(Siege.incomeReference(v))+' or</strong></div><div><small>Horde entière éliminée</small><span>Hors primes de victoire</span></div></div>';
   for(const [i,k] of keys.entries()){
     if(i===1){
       const built=v.vault.built;
       html+='<button id="vault" class="card building">'+art('gold')+
-        '<span class="info"><b>Trésorerie</b><small>'+(built?Siege.dropRate(v)+' % · '+(v.vault.value+1)+' or par gain':'Or et taille de la horde')+'</small></span>'+
+        '<span class="info"><b>Trésorerie</b><small>'+(built?Siege.dropRate(v)+' % · +'+(25*v.vault.value)+' % de valeur':'Or et taille de la horde')+'</small></span>'+
         '<span class="line cost afford">'+(built?'Gérer':currency(30))+' ›</span></button>';
     }
     const unit=troops[k],lv=v.levels[k],cost=quote(v,k),locked=!lv&&i>=v.maxLevel;
-    const desc=lv?unit.name+' · '+rate(stats(k,v).rate)+'/s':locked?'Terminer le niveau '+i:unit.name+' · À construire';
+    const st=stats(k,v);
+    const desc=lv?unit.name+' · '+st.hit+' DGT · '+st.hp+' PV · '+rate(st.rate)+'/s':locked?'Terminer le niveau '+i:unit.name+' · À construire';
     html+='<button id="build-'+k+'" class="card building '+(locked?'locked':'')+'" '+(locked?'disabled':'')+'>'+art('house'+i)+
       '<span class="info"><span class="line"><b>'+unit.building+'</b><span class="lvl">'+(lv?'Niv. '+lv:'')+'</span></span><small>'+desc+'</small></span>'+
-      (locked?icon('lock'):'<span class="line cost '+(v.gold>=cost?'afford':'')+'">'+currency(cost)+' ›</span>')+'</button>';
+      (locked?icon('lock'):'<span class="line cost '+(v.gold>=cost?'afford':'')+'">'+(lv?'Améliorer':currency(cost))+' ›</span>')+'</button>';
   }
   $('content').innerHTML=html;
   $('legacy').onclick=prestige;
@@ -252,15 +257,15 @@ function vaultMenu(){
   const t=v.vault;
   let html='<div class="line trainingHead">'+art('gold')+'<span>'+fmt(v.gold)+' or disponible<small>Horde · '+fmt(Siege.total(v.maxLevel,v))+' créatures</small></span></div>';
   if(!t.built){
-    html+='<p>Chaque créature vaincue a 50 % de chances de donner 1 or. Dès le niveau 1, chaque groupe de 4 éliminations rapporte aussi 1 à 4 or garantis selon le niveau. Construis la trésorerie pour améliorer le butin aléatoire et attirer davantage de créatures.</p>'+
+    html+='<p>Chaque créature vaincue a 50 % de chances de donner 1 or brut. Les éliminations donnent aussi un bonus garanti. La trésorerie améliore la probabilité, la valeur (+25 % par rang) et la taille de horde. Les revenus des très grandes hordes progressent moins vite à partir du niveau 6.</p>'+
       '<button class="action" data-vault="built" '+(v.gold<30?'disabled':'')+'>Construire '+currency(30)+'</button>';
   }else{
-    for(const [key,name,unit,base,step] of [['chance','Chance de butin',' %',50,5],['value','Or par gain',' or',1,1],['size','Horde maximale',' %',100,25]]){
+    for(const [key,name,unit,base,step] of [['chance','Chance de butin',' %',50,5],['value','Valeur du butin',' %',100,25],['size','Horde maximale',' %',100,25]]){
       const price=Siege.vaultCost(v,key),rank=t[key],max=rank===Siege.vaultLimits[key],amount=base+rank*step;
       html+='<button class="training" data-vault="'+key+'" '+(max||price>v.gold?'disabled':'')+'><span>'+name+' · Rang '+rank+
         '<small>'+amount+unit+(max?'':' → '+(amount+step)+unit)+'</small></span>'+(max?'Max.':currency(price))+'</button>';
     }
-    html+='<p>Niveau '+v.maxLevel+' · '+fmt(Siege.total(v.maxLevel,v))+' créatures. Plus de cibles, plus de butin potentiel. Vitesse ×4 dès 1 000 créatures, ×8 dès 10 000 (selon les performances de l’appareil).</p>';
+    html+='<p>Revenu estimé si toute la horde est tuée : <b>'+fmt(Siege.incomeReference(v))+' or</b> (hors victoire). Coefficient de revenu : '+Math.round(Siege.incomeScale(v.maxLevel)*100)+' %. Les fractions d’or sont cumulées pendant la bataille.</p><p>Niveau '+v.maxLevel+' · '+fmt(Siege.total(v.maxLevel,v))+' créatures. Vitesse ×4 dès 1 000 créatures, ×8 dès 10 000.</p>';
     if(t.size)html+='<div class="line between"><button id="less" aria-label="Réduire la horde" '+(!t.extra?'disabled':'')+'>−</button><b>Taille · '+(100+t.extra*25)+' %</b><button id="more" aria-label="Agrandir la horde" '+(t.extra>=t.size?'disabled':'')+'>+</button></div>';
   }
   modal('Trésorerie','Ressources',html+'<button id="cancel">Retour au village</button>');
@@ -277,13 +282,14 @@ function purchase(k){
   const t=troops[k],lv=v.levels[k],before=stats(k,v),r=Siege.ranks(v,k);
   let html='<div class="line trainingHead">'+art(k)+'<span>'+t.role+'<small>'+fmt(v.gold)+' or disponible</small></span></div>';
   if(!lv){
-    html+='<p>'+before.hit+' dégâts · '+before.hp+' PV · '+rate(before.rate)+'/s</p><button class="action" id="buy" '+(v.gold<t.cost?'disabled':'')+'>Construire '+currency(t.cost)+'</button>';
+    html+='<p>'+before.hit+' dégâts · '+before.hp+' PV · '+rate(before.rate)+'/s</p><button class="action" id="buy" '+(v.gold<quote(v,k)?'disabled':'')+'>Construire '+currency(quote(v,k))+'</button>';
   }else{
     html+=(k==='blade'?'<p>Vitesse de frappe · +8 % par rang de dégâts, puis +24 % dès le rang 5 (maximum +125 %).</p>':'<p>Chaque achat améliore une seule caractéristique des '+t.name+'.</p>');
     for(const [id,name] of [['hit','Dégâts'],['hp','Points de vie'],['rate','Invocations / s']]){
-      const cost=quote(v,k,id),fmtStat=id==='rate'?rate:String;
-      html+='<button id="train-'+id+'" class="training" '+(cost>v.gold?'disabled':'')+'><span>'+name+' · Rang '+r[id]+
-        '<small>'+fmtStat(before[id])+' → '+fmtStat(stats(k,v,id)[id])+'</small></span>'+currency(cost)+'</button>';
+      const cost=quote(v,k,id),fmtStat=id==='rate'?rate:String,after=stats(k,v,id)[id];
+      const gain=Math.round((after/before[id]-1)*1000)/10;
+      const reference=Math.max(1,Siege.incomeReference(v));
+      html+='<button id="train-'+id+'" class="training" '+(cost>v.gold?'disabled':'')+'><span>'+name+' · Rang '+r[id]+'<small>'+fmtStat(before[id])+' → '+fmtStat(after)+' · +'+gain.toLocaleString('fr-FR')+' %</small><span class="trainingMeta">'+Math.round(100*cost/reference)+' % du revenu de référence</span></span>'+currency(cost)+'</button>';
     }
   }
   modal(t.name,t.building+(lv?' · Niv. '+lv:''),html+'<button id="cancel">Retour au village</button>');
