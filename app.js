@@ -12,7 +12,13 @@ const set=(el,value)=>{if(el.textContent!==value)el.textContent=value};
 const bar=(id,p)=>$(id).style.transform='scaleX('+clamp(p,0,1)+')';
 let v=Siege.village(),battle=null,view=null,paused=false,speed=1,tab='village',message='',audio,toastTimer;
 let prev=0,acc=0,hudAt=0,saveAt=0,panAt=0;
-const pan=World.panorama($('village'));
+let pan=World.panorama($('village'),v),panKey='';
+let missionPage=0;
+const portraits=new Map();
+const unitArt=k=>{if(!portraits.has(k))portraits.set(k,World.sprite(k,false,0).toDataURL());return '<img class="unitPortrait" alt="" src="'+portraits.get(k)+'">'};
+const unitStats=s=>'<div class="unitStats"><span><b>'+fmt(s.hit)+'</b><small>DGT</small></span><span><b>'+fmt(s.hp)+'</b><small>PV</small></span><span><b>'+rate(s.rate)+'</b><small>/s</small></span></div>';
+const villageKey=()=>JSON.stringify([v.vault.built,...keys.map(k=>v.levels[k]?Math.min(3,1+Math.floor((v.levels[k]-1)/6)):0)]);
+function refreshPan(){const key=villageKey();if(key!==panKey){panKey=key;pan=World.panorama($('village'),v);panAt=0}}
 const main=document.querySelector('main');
 const tabs={village:['Le village','Village','village'],missions:['Expéditions','Expéditions','map'],heroes:['Les héros','Héros','heroes'],powers:['Grimoire','Pouvoirs','powers']};
 
@@ -160,7 +166,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.9.5.1',
+  modal('Options','Valbrume · 0.9.7',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -201,14 +207,16 @@ function confirmReset(keep){
 }
 $('home').querySelector('h1').insertAdjacentHTML('afterbegin',icon('crest'));
 $('nav').innerHTML=Object.entries(tabs).map(([k,t])=>'<button data-tab="'+k+'">'+icon(t[2])+t[1]+'</button>').join('');
-$('nav').onclick=e=>{const el=e.target.closest('button');if(el)show(el.dataset.tab)};
+$('nav').onclick=e=>{const el=e.target.closest('button');if(el){if(el.dataset.tab==='missions'&&tab!=='missions')missionPage=0;show(el.dataset.tab)}};
 function show(k,keepScroll=false){
   const pos=keepScroll?$('content').scrollTop:0;
   tab=k;view=null;battle=null;paused=false;
   main.classList.remove('playing');$('home').classList.toggle('sub',tab!=='village');
-  $('modal').hidden=true;$('home').hidden=false;$('game').hidden=true;$('toast').hidden=true;
+  closeBox();$('home').hidden=false;$('game').hidden=true;$('toast').hidden=true;
   $('title').textContent=tabs[tab][0];
-  $('region').textContent='Valbrume';
+  $('region').textContent='Valbrume · Niveau '+v.maxLevel;
+  $('vista').classList.toggle('compact',tab!=='village');
+  refreshPan();
   $('depart').hidden=k!=='village';wallet();
   for(const btn of $('nav').children){
     btn.classList.toggle('active',btn.dataset.tab===tab);
@@ -220,28 +228,24 @@ function show(k,keepScroll=false){
   $('content').scrollTop=pos;panAt=0;save();
 }
 function village(){
-  let html='<div class="line between">'+heading('Bâtiments',(Object.keys(v.levels).length+Number(v.vault.built))+' / 6')+
-    '<button id="legacy">★ Prestige · '+v.stars+'</button></div>'+
-    '<div class="economySummary"><div><small>Revenu de référence · Niv. '+v.maxLevel+'</small><strong>'+fmt(Siege.incomeReference(v))+' or</strong></div><div><small>Horde entière éliminée</small><span>Hors primes de victoire</span></div></div>';
+  const built=keys.filter(k=>v.levels[k]).length+Number(v.vault.built);
+  const open=keys.filter((k,i)=>!v.levels[k]&&i<v.maxLevel);
+  const income=Siege.incomeReference(v);
+  let html='<div class="villageOverview"><div><small>Campagne</small><strong>Niv. '+v.maxLevel+'</strong></div><div><small>Quartiers</small><strong>'+built+' / 6</strong></div><button id="legacy">★ '+v.stars+'<small>Prestige</small></button></div>';
+  if(open.length)html+='<p class="notice">'+open.map(k=>troops[k].building).join(', ')+' · Construction disponible</p>';
+  html+=heading('Quartier militaire',''+(built-Number(v.vault.built))+' / 5')+'<div class="districts">';
   for(const [i,k] of keys.entries()){
-    if(i===1){
-      const built=v.vault.built;
-      html+='<button id="vault" class="card building">'+art('gold')+
-        '<span class="info"><b>Trésorerie</b><small>'+(built?Siege.dropRate(v)+' % · +'+(25*v.vault.value)+' % de valeur':'Or et taille de la horde')+'</small></span>'+
-        '<span class="line cost afford">'+(built?'Gérer':currency(30))+' ›</span></button>';
-    }
-    const unit=troops[k],lv=v.levels[k],cost=quote(v,k),locked=!lv&&i>=v.maxLevel;
-    const st=stats(k,v);
-    const desc=lv?unit.name+' · '+st.hit+' DGT · '+st.hp+' PV · '+rate(st.rate)+'/s':locked?'Terminer le niveau '+i:unit.name+' · À construire';
-    html+='<button id="build-'+k+'" class="card building '+(locked?'locked':'')+'" '+(locked?'disabled':'')+'>'+art('house'+i)+
-      '<span class="info"><span class="line"><b>'+unit.building+'</b><span class="lvl">'+(lv?'Niv. '+lv:'')+'</span></span><small>'+desc+'</small></span>'+
-      (locked?icon('lock'):'<span class="line cost '+(v.gold>=cost?'afford':'')+'">'+(lv?'Améliorer':currency(cost))+' ›</span>')+'</button>';
+    const u=troops[k],lv=v.levels[k],cost=quote(v,k),locked=!lv&&i>=v.maxLevel,st=stats(k,v);
+    html+='<button id="build-'+k+'" class="district '+(locked?'locked':lv?'owned':'available')+'" '+(locked?'disabled':'')+'><span class="districtTop">'+unitArt(k)+'<span><b>'+u.building+'</b><small>'+u.name+'</small></span></span>'+
+      (lv?unitStats(st):'<span class="districtDesc">'+(locked?'Terminer le niveau '+i:u.role)+'</span>')+
+      '<span class="districtFoot"><span class="lvl">'+(lv?'Niv. '+lv:locked?'Verrouillé':'À construire')+'</span><span class="'+(!locked&&!lv&&v.gold>=cost?'afford':'')+'">'+(lv?'Gérer ›':locked?icon('lock'):currency(cost))+'</span></span></button>';
   }
+  html+='</div>'+heading('Quartier économique','Trésorerie')+
+    '<button id="vault" class="card building vaultCard">'+art('gold')+'<span class="info"><b>Trésorerie</b><small>'+(v.vault.built?Siege.dropRate(v)+' % de chance · +'+(25*v.vault.value)+' % de valeur':'Améliorer les revenus et la taille de horde')+'</small><small>Référence : '+fmt(income)+' or / horde complète</small></span><span class="cost">'+(v.vault.built?'Gérer ›':currency(30))+'</span></button>';
   $('content').innerHTML=html;
-  $('legacy').onclick=prestige;
-  $('vault').onclick=vaultMenu;
+  $('legacy').onclick=prestige;$('vault').onclick=vaultMenu;
   for(const k of keys)$('build-'+k).onclick=()=>purchase(k);
-  $('depart').innerHTML='<button class="action" id="launch">'+icon('swords')+'Défendre le village <span>Niv. '+v.maxLevel+'</span></button>';
+  $('depart').innerHTML='<div class="launchInfo"><div><small>Prochaine expédition</small><b>'+place(v.maxLevel)+'</b></div><span>'+fmt(Siege.total(v.maxLevel,v))+' ennemis</span></div><button class="action" id="launch">'+icon('swords')+'Défendre le village <span>Niv. '+v.maxLevel+'</span></button>';
   $('launch').onclick=()=>start(v.maxLevel);
 }
 function modal(title,tag,body){
@@ -280,7 +284,7 @@ function vaultMenu(){
 }
 function purchase(k){
   const t=troops[k],lv=v.levels[k],before=stats(k,v),r=Siege.ranks(v,k);
-  let html='<div class="line trainingHead">'+art(k)+'<span>'+t.role+'<small>'+fmt(v.gold)+' or disponible</small></span></div>';
+  let html='<div class="line trainingHead">'+unitArt(k)+'<span>'+t.role+'<small>'+fmt(v.gold)+' or disponible</small></span></div>'+unitStats(before);
   if(!lv){
     html+='<p>'+before.hit+' dégâts · '+before.hp+' PV · '+rate(before.rate)+'/s</p><button class="action" id="buy" '+(v.gold<quote(v,k)?'disabled':'')+'>Construire '+currency(quote(v,k))+'</button>';
   }else{
@@ -303,18 +307,23 @@ function purchase(k){
   else for(const id of ['hit','hp','rate'])$('train-'+id).onclick=()=>buy(id);
 }
 function missions(){
-  let html=heading('Campagne',v.maxLevel+(v.maxLevel===1?' niveau ouvert':' niveaux ouverts'));
-  for(let n=v.maxLevel;n>0;n--){
-    const r=v.records[n],claimed=r?.claimed||{};
-    html+='<div class="mission"><div class="line between"><div><div class="eyebrow">Niveau '+n+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n,v))+' créatures'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
-    if(r?.lastRun)html+='<small>Dernier essai · '+r.lastRun.count+' ennemis · '+r.lastRun.gold+' or · '+r.lastRun.seconds+' s<br>Dernier résultat · '+(r.lastRun.reason==='win'?'Victoire':r.lastRun.reason==='loss'?'Défaite':'Retraite')+'</small>';
-    for(const [key,name,reward] of Siege.challenges){
-      html+='<div class="line between row">'+name+(claimed[key]?'<span class="line claimed">'+icon('check')+'Acquis</span>':'<span class="line reward">'+icon('gem')+reward+'</span>')+'</div>';
-    }
-    html+='</div>';
+  const pageSize=6,lastPage=Math.max(0,Math.ceil(v.maxLevel/pageSize)-1);
+  missionPage=clamp(missionPage,0,lastPage);
+  const high=v.maxLevel-missionPage*pageSize,low=Math.max(1,high-pageSize+1);
+  let html=heading('Campagne',v.maxLevel+' niveau(x) ouvert(s)');
+  for(let n=high;n>=low;n--){
+    const r=v.records[n],claimed=r?.claimed||{},done=Siege.challenges.filter(([id])=>claimed[id]).length;
+    const remaining=Siege.challenges.reduce((sum,[id,,value])=>sum+(claimed[id]?0:value),0);
+    html+='<div class="mission '+(n===v.maxLevel?'currentMission':'')+'"><div class="line between"><div><div class="eyebrow">Niveau '+n+(n===v.maxLevel?' · Front actuel':'')+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n,v))+' créatures'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
+    if(r?.lastRun)html+='<small class="missionRecord">Dernier essai · '+fmt(r.lastRun.gold)+' or · '+r.lastRun.seconds+' s · '+(r.lastRun.reason==='win'?'Victoire':r.lastRun.reason==='loss'?'Défaite':'Retraite')+'</small>';
+    html+='<details class="challengeGroup" '+(n===v.maxLevel?'open':'')+'><summary><span>Défis · '+done+' / '+Siege.challenges.length+'</span><span class="reward">'+icon('gem')+remaining+' restantes</span></summary>';
+    for(const [id,name,reward] of Siege.challenges)html+='<div class="line between row">'+name+(claimed[id]?'<span class="line claimed">'+icon('check')+'Acquis</span>':'<span class="line reward">'+icon('gem')+reward+'</span>')+'</div>';
+    html+='</details></div>';
   }
+  if(lastPage)html+='<div class="line between pagination"><button id="recent" '+(!missionPage?'disabled':'')+'>Plus récents</button><small>'+low+'–'+high+' / '+v.maxLevel+'</small><button id="older" '+(missionPage===lastPage?'disabled':'')+'>Plus anciens</button></div>';
   $('content').innerHTML=html;
-  for(let n=1;n<=v.maxLevel;n++)$('mission-'+n).onclick=()=>start(n);
+  for(let n=low;n<=high;n++)$('mission-'+n).onclick=()=>start(n);
+  if(lastPage){$('recent').onclick=()=>{missionPage--;missions();$('content').scrollTop=0};$('older').onclick=()=>{missionPage++;missions();$('content').scrollTop=0}}
 }
 function collection(kind){
   const isHero=kind==='heroes',pool=isHero?heroes:powers,slot=isHero?'equippedHero':'equippedPower';
@@ -353,7 +362,7 @@ function start(n,saved){
   $('troops').className=battle.roster.length>1?'many':'';
   $('troops').innerHTML=battle.roster.map(k=>{
     const u=troops[k];
-    return '<button class="squad" data-unit="'+k+'" aria-label="Appeler '+u.pack+' '+u.name+' pour une charge">'+icon(k)+'<b>'+u.name+'<small>Niv. '+v.levels[k]+' · '+u.role+'</small></b><span class="pack">+'+u.pack+'</span><span class="progress"><i id="progress-'+k+'"></i></span></button>';
+    return '<button class="squad" data-unit="'+k+'" aria-label="Appeler '+u.pack+' '+u.name+' pour une charge">'+unitArt(k)+'<b>'+u.name+'<small>Niv. '+v.levels[k]+' · '+u.role+'</small></b><span class="pack">+'+u.pack+'</span><span class="progress"><i id="progress-'+k+'"></i></span></button>';
   }).join('');
   $('reserve').innerHTML='Charges <div class="charges">'+[0,1,2].slice(0,battle.reserve).map(i=>'<span><i id="bar-'+i+'"></i></span>').join('')+'</div>';
   $('enchant').hidden=!battle.pl;
@@ -444,7 +453,7 @@ function result(){
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
   const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n),
-    '<p>'+s.kills+' éliminations · '+s.breaches+' brèches<br>'+s.hp+' / 100 PC · '+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):battle.remaining+' ennemis restants')+'<br>'+Math.round(s.t)+' s · Carte '+s.mapSeed+'</p>'+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
+    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   $('backVillage').onclick=()=>{closeBox();show('village')};
   $('next').onclick=()=>start(win?n+1:n);
   tone(win?830:133,.6,'triangle',.08);

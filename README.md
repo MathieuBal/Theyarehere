@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.9.5.1
+# They Are Here · Valbrume 0.9.7
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -143,3 +143,11 @@ Le rendu de combat possède désormais des silhouettes dédiées : Lames légèr
 ## Version 0.9.5.1 — Retour aux unités marble
 
 La direction humanoïde 0.9.5 a été refusée. Le joueur demande des unités rondes, de type bille/pion, vues du dessus, différenciées surtout par leurs couvre-chefs. Les sprites ont un corps circulaire commun avec contour, volume et palette sobre dark fantasy. Les Lames portent un casque rond et une petite épée, les Piquiers un casque à crête et une lance, les Alchimistes un chapeau conique et une fiole, les Arbalétriers une capuche et une arbalète, les Gardiens un casque lourd et un écu ; les héros ont une couronne. Les ennemis gardent également des corps ronds et se distinguent par leurs cornes, oreilles et couleurs. Les petits repères externes de la version précédente sont supprimés pour garder un rendu épuré. Les collisions, tailles physiques, statistiques et sauvegardes sont inchangées. Les sprites restent mis en cache et possèdent une pose d'attaque. La validation artistique par le joueur reste nécessaire avant de reprendre le chantier du village.
+
+## Version 0.9.7 — Village évolutif et interface générale
+
+Les bâtiments sont regroupés en quartiers militaires et économiques, avec les véritables pions du combat, les statistiques et les états de construction. Le panorama évolue selon les bâtiments achetés et leurs paliers visuels (niveaux 1, 7, 13). Le lancement affiche le prochain lieu et l'effectif de horde. Les autres onglets réservent davantage de place au contenu sur mobile ; les expéditions présentent six niveaux par page, avec défis repliables et récompenses restantes. Les renforts reprennent les pions marble, le bilan de combat sépare éliminations, brèches, porte et durée. Aucun changement de règles, de monnaie ou de sauvegarde. Validation visuelle sur appareil physique à réaliser.
+
+### Nouveau ticket 0.9.8 — Diversité des cartes
+
+Retour joueur : impression de ne rencontrer que trois cartes. Étendre les biomes, les thèmes visuels et les familles de parcours ; distinguer la diversité réelle de simples changements de couleur. Préserver la reproductibilité des cartes sauvegardées, l'équilibre des distances, la continuité du flux et les collisions. Tester les variantes séparément avant intégration à la campagne. Ce ticket précède la validation transversale 0.10.

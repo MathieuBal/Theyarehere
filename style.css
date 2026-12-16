@@ -200,3 +200,27 @@ button.building:disabled{background:#19243a;color:#afbdd3}
 .duelReport small{color:#c6d6ed}
 
 .economySummary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid #40516c;border-radius:9px;margin:0 0 10px;background:#1a293e}.economySummary>div{display:flex;flex-direction:column;gap:3px}.economySummary>div:last-child{text-align:right}.economySummary strong{color:var(--gold);font-size:18px}.economySummary small,.economySummary span,.trainingMeta{font-size:11px;color:#b5c5dc}.trainingMeta{display:block;margin-top:5px}.building .cost{font-size:12px}
+
+/* Quartiers de Valbrume : interface compacte, cohérente avec les pions marble. */
+#vista.compact{height:clamp(64px,12dvh,110px)}
+#vista.compact .caption h2{font-size:clamp(23px,4vh,30px)}
+.villageOverview{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;margin:10px 0 0;padding:10px 12px;border:1px solid #46536a;border-radius:10px;background:#1a293c}
+.villageOverview>div{display:grid;gap:2px}.villageOverview strong{font-size:17px;color:#ffe0a2}.villageOverview small{font-size:11px}
+.villageOverview #legacy{display:flex;flex-direction:column;gap:0;min-height:44px;font-size:15px}.villageOverview #legacy small{font-size:10px}
+.notice{color:#e6c286;font-size:12px;padding:8px 10px;margin-top:8px;border-left:2px solid #d5aa67;background:#b58b3b12}
+.districts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.district{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;text-align:left;gap:8px;min-width:0;min-height:126px;padding:9px;background:linear-gradient(150deg,#263a52,#182438);border-color:#425574}
+.district.locked{background:#192438}.district.available{border-color:#a88b58}.district.owned{border-color:#4b6b78}
+.districtTop{display:flex;gap:6px;align-items:center;min-width:0}.districtTop>span{display:grid;min-width:0;gap:2px}.districtTop b{font-size:14px;overflow-wrap:anywhere}.districtTop small{font-size:11px}
+.unitPortrait{width:42px;height:42px;object-fit:contain;image-rendering:pixelated;flex:none}.district.locked .unitPortrait{opacity:.55;filter:saturate(.5)}
+.unitStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px 0;text-align:center;border-block:1px solid #53667c55}
+.unitStats span{display:grid;gap:2px;min-width:0}.unitStats b{font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.unitStats small{font-size:9px;letter-spacing:.5px}
+.districtDesc{font-size:11px;color:#b9c9dd;min-height:29px;font-weight:500}.districtFoot{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px}.districtFoot .line{gap:2px}.districtFoot svg{width:14px;height:14px}.districtFoot .afford{color:var(--gold)}
+.vaultCard{margin-top:0}.launchInfo{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;color:#d4c7b1;font-size:12px}.launchInfo>div{display:grid;gap:1px}.launchInfo b{font-size:14px}
+.challengeGroup{margin-top:10px;border-top:1px solid var(--rim);padding-top:8px}.challengeGroup summary{display:flex;justify-content:space-between;align-items:center;gap:5px;cursor:pointer;font-size:12px;padding:5px 0}.challengeGroup summary>span:first-child:before{content:'›';display:inline-block;margin-right:6px;color:var(--gold)}.challengeGroup[open] summary>span:first-child:before{transform:rotate(90deg)}.challengeGroup .reward{display:flex;align-items:center}.missionRecord{display:block;margin-top:6px}.currentMission{border-color:#9b8159}.pagination button{font-size:11px}.pagination small{white-space:nowrap}
+.resultStats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.resultStats div{display:grid;gap:4px;background:#142239;border:1px solid #40516c;border-radius:8px;padding:9px}.resultStats b{font-size:20px;color:#f8e6bf}
+.squad>.unitPortrait{width:37px;height:37px}.many .squad>.unitPortrait{width:32px;height:32px}
+@media(min-width:740px) and (min-height:540px){#vista.compact{height:auto}}
+@media(orientation:landscape) and (max-height:539px){#vista.compact{height:auto}#depart{grid-column:1;grid-row:4}}
+@media(max-height:730px) and (orientation:portrait){#home:not(.sub) #vista{height:18dvh}.district{min-height:112px}.launchInfo{margin-bottom:5px}.launchInfo small{font-size:10px}}
+@media(max-width:365px){.district{padding:7px}.districtTop b{font-size:12px}.districtTop small{font-size:10px}.districtTop .unitPortrait{width:33px;height:33px}.districtFoot{font-size:10px}}

@@ -14,6 +14,11 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
   const shot=async label=>{if(process.env.CAPTURES)await p.screenshot({path:path.join(process.env.CAPTURES,label+'.png'),scale:'css'})};
   try{
     await p.goto(game);
+    await p.waitForFunction(()=>writable);
+    assert.equal(await p.locator('.district').count(),5);
+    assert.equal(await p.locator('.district.owned').count(),1);
+    await p.tap('[data-tab=missions]');assert.equal(await p.locator('.challengeGroup').count(),1);
+    await p.tap('[data-tab=village]');
     // Atlas : chaque type doit être distinct et les poses d'attaque mises en cache.
     assert.ok(await p.evaluate(()=>{
       const types=['blade','pike','bomb','bow','ward','hero','mob','imp','brute','boss'];

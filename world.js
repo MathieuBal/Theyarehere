@@ -41,7 +41,7 @@ const World=(()=>{
     return {c,box,disk,grad,glow,poly,pine,rand};
   }
 
-  function panorama(canvas){
+  function panorama(canvas,village){
     canvas.width=480;canvas.height=264;
     const bg=sheet(480,264),{box,disk,grad,glow,poly,pine,rand:R}=brush(bg,318);
     const flags=[],fires=[],smoke=[];
@@ -157,7 +157,17 @@ const World=(()=>{
       poly(ink,x-w*.26,y0+4,x,y0-w*.33,x+w*.25,y0+4);
       windowLight(x-2,y0-4,4,5);
     }
-    for(const a of [[72,166,35],[120,170,34],[247,175,35],[56,194,61],[141,201,59],[404,199,45],[449,189,37],[267,229,57],[90,230,56],[433,240,74]])house(...a,R()>.34?'#ad4939':'#386279');
+    // Le premier plan se développe avec les quartiers réellement construits.
+    for(const a of [[72,166,35],[120,170,34],[247,175,35],[404,199,45],[449,189,37]])house(...a,R()>.34?'#ad4939':'#386279');
+    const plots=[['blade',90,230,48,'#386279'],['pike',141,201,43,'#426b94'],['bomb',267,229,44,'#ab6441'],['bow',56,194,43,'#537954'],['ward',433,240,52,'#685c91'],['vault',350,225,43,'#ad843d']];
+    for(const [k,x,y,size,color] of plots){
+      const lv=k==='vault'?Number(!!village?.vault.built):village?.levels[k]||0;
+      if(!lv){disk(x,y,size*.48,'#252d39',.32);box(x-9,y-4,18,2,'#787066');continue}
+      const tier=Math.min(3,1+Math.floor((lv-1)/6));
+      house(x,y,size+(tier-1)*7,color);
+      if(tier>=2){box(x-2,y-size*.88-5,3,11,'#211934');flags.push([x,y-size*.88-8])}
+      if(tier>=3){glow(x,y-size*.34,18,'#ffb95a88','#ff934900')}
+    }
     for(let x of [165,210,282,336,392]){
       const y=x<240?170:x===336?178:187;
       box(x,y-14,2,16,ink);box(x-2,y-14,6,6,'#fa852d');box(x-1,y-13,4,4,'#ffeb91');
