@@ -9,7 +9,7 @@ function play(b,limit=9000){
     b.step();b.events.length=0;
     if(s.choice!==null)b.pick(0);
     if(i%20===0){
-      assert.equal(s.army.filter(a=>a.foe).length+s.kills+s.breaches,s.spawned);
+      assert.equal(s.army.filter(a=>a.foe&&a.k!=='boss').length+s.kills+s.breaches,s.spawned);
       assert.ok(s.hp>=0&&s.hp<=100);
       assert.ok(s.army.length<640);
     }
@@ -43,18 +43,18 @@ test('Ciblage, recharge, soins et fin sans double paiement',()=>{
 test('Défaite utile et brèches non comptées comme éliminations',()=>{
   const v=g.village(),b=new g.Battle(v,1);
   assert.equal(play(b).reason,'loss');
-  assert.ok(b.remaining>0&&b.s.breaches>0);
+  assert.ok(b.s.boss==='escaped'||b.s.breaches>0);
   assert.equal(b.s.kills+b.s.breaches+b.remaining,b.limit);
-  assert.ok(g.build(v,'blade','hp'));assert.equal(v.maxLevel,1);
+  assert.ok(g.improve(v,'built'));assert.equal(v.maxLevel,1);
 });
 test('Victoire, défis uniques, achat et collection',()=>{
-  const v=g.village();v.auto=true;v.levels.blade=4;
+  const v=g.village();v.auto=true;v.levels.blade=6;
   const first=new g.Battle(v,1);
   assert.equal(play(first).reason,'win');
   assert.equal(v.maxLevel,2);assert.equal(v.gems,35);
   assert.equal(play(new g.Battle(v,1)).gems,0);
   assert.equal(v.gems,35);
-  assert.ok(g.build(v,'pike'));v.gems=220;
+  v.gold+=365;assert.ok(g.build(v,'pike'));v.gems=220;
   assert.equal(g.draw(v,'heroes',()=>0),'watch');
   assert.equal(g.draw(v,'powers',()=>.5),'fire');
   assert.equal(v.equippedHero,'watch');assert.equal(v.equippedPower,'fire');
@@ -87,7 +87,7 @@ test('Chaque carte a un tracé déterministe et des passages praticables',()=>{
 test('Les six premières batailles aboutissent avec une armée améliorée',()=>{
   for(let n=1;n<=6;n++){
     const v=g.village();v.auto=true;
-    v.levels={blade:7,pike:4,bomb:3,bow:2,ward:1};
+    v.levels={blade:11,pike:7,bomb:5,bow:4,ward:3};
     v.equippedHero=['iron','ash','watch'][n%3];v.collection.heroes[v.equippedHero]=3;
     v.equippedPower=['wave','fire','repair'][n%3];v.collection.powers[v.equippedPower]=1;
     const b=new g.Battle(v,n);
@@ -134,4 +134,34 @@ test('Le front reste en aval du pont, même en mode auto sur un nouveau tracé',
     assert.equal(b.s.result.reason,'loss');
     assert.deepEqual(new g.Battle(v,1,b.s).map.rows,b.map.rows);
   }
+});
+test('Le colosse apparaît seul après la horde et décide du sort de la porte',()=>{
+  const v=g.village();v.auto=true;
+  const b=new g.Battle(v,1,null,1),s=b.s;
+  assert.equal(b.limit,100);
+  b.settle('win');assert.equal(s.result,null);
+  while(s.boss==='waiting'&&s.t<90){assert.ok(b.remaining>0);b.step()}
+  assert.equal(b.remaining,0);assert.equal(s.hp,100);
+  assert.deepEqual(s.army.filter(a=>a.foe).map(a=>a.k),['boss']);
+  const copy=new g.Battle(g.village(),1,JSON.parse(JSON.stringify(s)));
+  assert.equal(play(b).reason,'loss');assert.equal(s.boss,'escaped');
+  assert.ok(s.bossLeft>0);assert.equal(s.hp,0);assert.equal(v.maxLevel,1);
+  assert.equal(play(copy).reason,'loss');assert.equal(copy.s.bossLeft,s.bossLeft);
+});
+test('Trésorerie, plafonds, taille choisie et or réellement versé',()=>{
+  const v=g.village();assert.equal(g.improve(v,'built'),false);
+  v.gold=99999;assert.equal(g.improve(v,'chance'),false);
+  assert.ok(g.improve(v,'built'));assert.equal(v.gold,99969);
+  assert.equal(g.improve(v,'built'),false);assert.equal(g.dropRate(v),50);
+  for(const k of ['chance','value','size']){
+    for(let i=0;i<g.vaultLimits[k];i++)assert.ok(g.improve(v,k));
+    assert.equal(g.improve(v,k),false);
+  }
+  assert.equal(g.dropRate(v),100);assert.equal(g.total(1,v),300);
+  v.vault.extra=1;const b=new g.Battle(v,1);
+  assert.equal(b.limit,125);assert.equal(v.vault.size,8);
+  const gold=v.gold;
+  for(const a of b.s.army)b.hurt(a,1e6);
+  assert.equal(b.s.coins,b.s.kills*9);b.settle('retreat');
+  assert.equal(v.gold,gold+b.s.coins);
 });

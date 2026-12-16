@@ -188,3 +188,8 @@ button.building:disabled{background:#19243a;color:#afbdd3}
 .training:disabled small{color:#b4c6de}
 #box .danger{color:#ffafa2;border-color:#945762;background:#442739}
 #box #confirm{min-height:50px}
+.duel .meter em{display:none}
+.duel #count{color:#ffcd7a}
+.duel #horde{background:linear-gradient(90deg,#ff5e65,#ffb252)}
+#vault .art,.trainingHead .art:has(.gold){background:radial-gradient(#9b6239,#3b2934);border-color:#9c7246}
+#vault .art .gold,.trainingHead .gold{width:32px;height:32px}

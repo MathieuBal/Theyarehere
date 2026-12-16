@@ -72,6 +72,11 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     await q.reload();
     assert.equal(await q.evaluate(()=>v.gold),gold);
     await q.tap('#backVillage');
+    await q.tap('#vault');await q.tap('[data-vault=built]');
+    await q.tap('[data-vault=size]');await shotQ('vault');
+    await q.tap('#less');assert.equal(await q.evaluate(()=>Siege.total(1,v)),100);
+    await q.tap('#more');await q.tap('#cancel');await q.reload();
+    assert.equal(await q.evaluate(()=>Siege.total(1,v)),125);
     await q.tap('#build-blade');await shotQ('training');
     async function shotQ(name){if(process.env.CAPTURES)await q.screenshot({path:path.join(process.env.CAPTURES,name+'.png'),scale:'css'})}
     const before=await q.evaluate(()=>Siege.stats('blade',v));

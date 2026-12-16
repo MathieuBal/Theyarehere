@@ -19,7 +19,7 @@ const tabs={village:['Le village','Village','village'],missions:['Expéditions',
 function save(){
   try{
     localStorage.setItem(STORE,JSON.stringify({v,tab,s:battle?.s,speed},(k,val)=>
-      ['ax','ay','dist','to','block','flow','density','contact'].includes(k)?undefined:val));
+      ['ax','ay','dist','to','block','flow','flowX','gx','gy','density','contact'].includes(k)?undefined:val));
   }catch{toast('Sauvegarde locale indisponible.')}
 }
 function restore(){
@@ -27,7 +27,11 @@ function restore(){
     const data=JSON.parse(localStorage.getItem(STORE));
     if(data?.v?.levels?.blade&&data.v.collection){
       v={...v,...data.v};speed=data.speed===2?2:1;
-      if(data.s?.army&&data.s.n<=v.maxLevel){
+      if(data.s?.army&&!data.s.limit&&!data.s.result){
+        v.gold+=data.s.coins||0;
+        show('village');toast('Ancienne expédition terminée · Or récupéré');return;
+      }
+      if(data.s?.limit&&data.s.n<=v.maxLevel){
         start(data.s.n,data.s);
         if(!data.s.result&&data.s.choice===null)pause();
         return;
@@ -70,7 +74,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.6',
+  modal('Options','Valbrume · 0.7',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -127,9 +131,15 @@ function show(k,keepScroll=false){
   $('content').scrollTop=pos;panAt=0;save();
 }
 function village(){
-  let html='<div class="line between">'+heading('Bâtiments',Object.keys(v.levels).length+' / 5')+
+  let html='<div class="line between">'+heading('Bâtiments',(Object.keys(v.levels).length+Number(v.vault.built))+' / 6')+
     '<button id="legacy">★ Prestige · '+v.stars+'</button></div>';
   for(const [i,k] of keys.entries()){
+    if(i===1){
+      const built=v.vault.built;
+      html+='<button id="vault" class="card building">'+art('gold')+
+        '<span class="info"><b>Trésorerie</b><small>'+(built?Siege.dropRate(v)+' % · '+(v.vault.value+1)+' or par gain':'Or et taille de la horde')+'</small></span>'+
+        '<span class="line cost afford">'+(built?'Gérer':currency(30))+' ›</span></button>';
+    }
     const unit=troops[k],lv=v.levels[k],cost=quote(v,k),locked=!lv&&i>=v.maxLevel;
     const desc=lv?unit.name+' · '+rate(stats(k,v).rate)+'/s':locked?'Terminer le niveau '+i:unit.name+' · À construire';
     html+='<button id="build-'+k+'" class="card building '+(locked?'locked':'')+'" '+(locked?'disabled':'')+'>'+art('house'+i)+
@@ -138,6 +148,7 @@ function village(){
   }
   $('content').innerHTML=html;
   $('legacy').onclick=prestige;
+  $('vault').onclick=vaultMenu;
   for(const k of keys)$('build-'+k).onclick=()=>purchase(k);
   $('depart').innerHTML='<button class="action" id="launch">'+icon('swords')+'Défendre le village <span>Niv. '+v.maxLevel+'</span></button>';
   $('launch').onclick=()=>start(v.maxLevel);
@@ -150,6 +161,31 @@ function modal(title,tag,body){
 }
 function closeBox(){
   $('game').inert=false;$('home').inert=false;$('modal').hidden=true;
+}
+function vaultMenu(){
+  const t=v.vault;
+  let html='<div class="line trainingHead">'+art('gold')+'<span>'+fmt(v.gold)+' or disponible<small>Horde · '+fmt(Siege.total(v.maxLevel,v))+' + boss</small></span></div>';
+  if(!t.built){
+    html+='<p>Chaque créature vaincue a 50 % de chances de donner 1 or. Construis la trésorerie pour améliorer ce butin et attirer davantage de créatures.</p>'+
+      '<button class="action" data-vault="built" '+(v.gold<30?'disabled':'')+'>Construire '+currency(30)+'</button>';
+  }else{
+    for(const [key,name,unit,base,step] of [['chance','Chance de butin',' %',50,5],['value','Or par gain',' or',1,1],['size','Horde maximale',' %',100,25]]){
+      const price=Siege.vaultCost(v,key),rank=t[key],max=rank===Siege.vaultLimits[key],amount=base+rank*step;
+      html+='<button class="training" data-vault="'+key+'" '+(max||price>v.gold?'disabled':'')+'><span>'+name+' · Rang '+rank+
+        '<small>'+amount+unit+(max?'':' → '+(amount+step)+unit)+'</small></span>'+(max?'Max.':currency(price))+'</button>';
+    }
+    html+='<p>Niveau '+v.maxLevel+' · '+fmt(Siege.total(v.maxLevel,v))+' créatures puis le colosse. Plus de cibles, plus de butin potentiel.</p>';
+    if(t.size)html+='<div class="line between"><button id="less" aria-label="Réduire la horde" '+(!t.extra?'disabled':'')+'>−</button><b>Taille · '+(100+t.extra*25)+' %</b><button id="more" aria-label="Agrandir la horde" '+(t.extra>=t.size?'disabled':'')+'>+</button></div>';
+  }
+  modal('Trésorerie','Ressources',html+'<button id="cancel">Retour au village</button>');
+  $('cancel').onclick=closeBox;
+  for(const btn of $('box').querySelectorAll('[data-vault]'))btn.onclick=()=>{
+    if(Siege.improve(v,btn.dataset.vault)){closeBox();show('village',true);vaultMenu();tone(790,.2)}
+  };
+  if(t.size){
+    $('less').onclick=()=>{t.extra=Math.max(0,t.extra-1);save();vaultMenu()};
+    $('more').onclick=()=>{t.extra=Math.min(t.size,t.extra+1);save();vaultMenu()};
+  }
 }
 function purchase(k){
   const t=troops[k],lv=v.levels[k],before=stats(k,v),r=Siege.ranks(v,k);
@@ -178,7 +214,7 @@ function missions(){
   let html=heading('Campagne',v.maxLevel+(v.maxLevel===1?' niveau ouvert':' niveaux ouverts'));
   for(let n=v.maxLevel;n>0;n--){
     const r=v.records[n],claimed=r?.claimed||{};
-    html+='<div class="mission"><div class="line between"><div><div class="eyebrow">Niveau '+n+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n))+' ennemis'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
+    html+='<div class="mission"><div class="line between"><div><div class="eyebrow">Niveau '+n+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n,v))+' + boss'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
     for(const [key,name,reward] of [['clean','Victoire sans brèche',15],['basic','Victoire sans héros ni pouvoir',20]]){
       html+='<div class="line between row">'+name+(claimed[key]?'<span class="line claimed">'+icon('check')+'Acquis</span>':'<span class="line reward">'+icon('gem')+reward+'</span>')+'</div>';
     }
@@ -226,9 +262,11 @@ function start(n,saved){
 }
 function hud(){
   const s=battle.s;
-  set($('alive'),'Horde · '+fmt(battle.remaining));
+  const boss=s.boss==='active'?s.army.find(a=>a.k==='boss'):null;
+  $('stats').classList.toggle('duel',!!boss);
+  set($('alive'),boss?'Colosse · '+Math.ceil(boss.hp)+' PV':'Horde · '+fmt(battle.remaining));
   set($('score'),s.kills+' élim. · '+s.breaches+' brèche'+(s.breaches>1?'s':''));
-  set($('amount'),fmt(s.coins));bar('horde',battle.remaining/battle.limit);
+  set($('amount'),fmt(s.coins));bar('horde',boss?boss.hp/boss.max:battle.remaining/battle.limit);
   set($('pc'),'Porte  ·  '+s.hp+' / 100 PC');bar('health',s.hp);
   $('health').parentNode.classList.toggle('danger',s.hp<=35);
   set($('rate'),rate(battle.roster.reduce((sum,k)=>sum+battle.rate(k),0))+' unités/s');
@@ -268,7 +306,7 @@ function resume(){closeBox();paused=false;acc=0;prev=performance.now();hud()}
 function pause(){
   if(!battle||paused||battle.s.result||battle.s.choice!==null)return;
   paused=true;save();
-  modal('En pause',place(battle.n),'<p>Défends la porte jusqu’au dernier ennemi. Les troupes arrivent gratuitement.</p><p>Touche une troupe pour dépenser une charge de renforts. Le mode auto gère les Lames, les pouvoirs équipés et les choix tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
+  modal('En pause',place(battle.n),'<p>Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC. Les troupes arrivent gratuitement.</p><p>Touche une troupe pour dépenser une charge de renforts. Le mode auto gère les Lames, les pouvoirs équipés et les choix tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
   $('resume').onclick=resume;
   $('audio').onclick=()=>{v.sound=!v.sound;set($('audio'),v.sound?'Couper le son':'Activer le son');save()};
   $('quit').onclick=()=>{battle.settle('retreat');closeBox();show('village')};
@@ -285,8 +323,8 @@ function offer(){
 function result(){
   paused=true;const {n,s}=battle,win=s.result.reason==='win',k=keys[n];
   const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
-  modal(win?'Victoire':'Porte détruite','Niveau '+n+' · '+place(n),
-    '<p>'+s.kills+' éliminations · '+s.breaches+' brèches<br>'+s.hp+' / 100 PC · '+battle.remaining+' ennemis restants</p><div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
+  modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n),
+    '<p>'+s.kills+' éliminations · '+s.breaches+' brèches<br>'+s.hp+' / 100 PC · '+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?'Colosse vaincu':battle.remaining+' ennemis restants')+'</p><div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   $('backVillage').onclick=()=>{closeBox();show('village')};
   $('next').onclick=()=>start(win?n+1:n);
   tone(win?830:133,.6,'triangle',.08);
@@ -314,7 +352,7 @@ function frame(t){
   while(acc>=DT&&!s.result&&s.choice===null){battle.step();acc-=DT}
   if(battle.events.length){
     for(const e of battle.events){
-      if(e.type==='boss'){toast('Le colosse entre en jeu !');tone(102,.5,'triangle',.12)}
+      if(e.type==='boss'){toast('Colosse · Empêche-le d’atteindre la porte !');tone(102,.5,'triangle',.12)}
       else if(e.type==='breach')tone(95,.12,'triangle');
       else if(e.type==='cut'&&e.x%8<1)tone(350,.044,'triangle',.018);
     }

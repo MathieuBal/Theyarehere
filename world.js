@@ -259,6 +259,24 @@ const World=(()=>{
         if(R()<.04)rock(at+side*(15+R()*5),y,3+R()*5);
       }
     }
+    // Monolithe de schiste. Son emprise reprend le disque de collision.
+    {
+      const {x,y,r}=b.map.rock;
+      c.save();c.translate(Math.round(x),y);c.scale(r/20,r/20);
+      disk(2,5,23,'#0c102763',.92);disk(0,0,20,'#151931');
+      poly('#232b47',-20,2,-16,-13,-6,-20,8,-19,18,-9,20,6,12,16,0,20,-13,15);
+      poly('#39455e',-18,0,-13,-13,-4,-18,8,-16,16,-7,11,4,0,12,-9,9);
+      poly('#627589',-16,-5,-9,-15,3,-18,13,-12,7,-6,-6,-3);
+      poly('#475b77',-16,-5,-6,-3,-9,9,-18,0);
+      poly('#819390',-14,-9,-8,-16,4,-18,-3,-14);
+      poly('#1a233b',-5,13,4,3,7,-7,8,2,14,5,6,6);
+      for(let j=0;j<20;j++){
+        const a=j*.22,xx=15*Math.cos(a+2.6),yy=15*Math.sin(a+2.6);
+        box(xx,yy,3,2,j%3?'#3c665d':'#80a16c');
+      }
+      box(-6,-8,2,6,'#a6efde');box(-4,-6,3,2,'#a6efde');box(-1,-10,2,5,'#a6efde');
+      glow(-3,-6,13,'#61ffd84d','#59ffd400');c.restore();
+    }
     // Petit pont matérialisant le goulot.
     for(let y=throat-21;y<=throat+21;y++){
       const row=rows[y][0];
@@ -396,6 +414,10 @@ const World=(()=>{
           ctx.beginPath();ctx.arc(x,y,r*.84,0,7);ctx.stroke();
         }
         ctx.drawImage(sprite(a.k,a.flash>0,bob>0?1:0),x-r,y-r+bob*.87+swing,r*2,r*2);
+        if(a.k==='boss'&&a.special<1&&y>b.line-24){
+          ctx.strokeStyle='#ff9f62';ctx.lineWidth=2;ctx.beginPath();
+          ctx.arc(x,y,54,0,Math.PI*2);ctx.stroke();
+        }
         if(a.k==='hero'||a.k==='boss'){
           ctx.fillStyle='#131127';ctx.fillRect(x-15,y-r-2,30,5);
           ctx.fillStyle=a.foe?'#ff5463':'#ffde6e';ctx.fillRect(x-14,y-r-1,28*a.hp/a.max,3);
@@ -406,7 +428,10 @@ const World=(()=>{
         if(q>=1){fx[i]=fx[fx.length-1];fx.pop();continue}
         ctx.globalAlpha=clamp(1-q,0,1);ctx.strokeStyle=f.color;ctx.fillStyle=f.color;
         ctx.lineWidth=f.type==='line'?1.5:2;ctx.beginPath();
-        if(f.type==='bolt'){
+        if(f.type==='coin'){
+          ctx.fillStyle='#be702c';ctx.fillRect(f.x-2,f.y-14*q,4,5);
+          ctx.fillStyle='#ffde65';ctx.fillRect(f.x-1,f.y-14*q,3,4);
+        }else if(f.type==='bolt'){
           ctx.lineWidth=4;ctx.moveTo(f.x,f.y);
           for(let m=1;m<21;m++)ctx.lineTo(f.x+Math.sin(7*m)*14,f.y-m*22);
         }else if(f.type==='cut')ctx.arc(f.x,f.y,f.size,-2+q*4,q*4);

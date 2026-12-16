@@ -34,13 +34,30 @@ const Siege = (() => {
   ];
   const places=['Les Deux Pins','La Serpentine','Trois Rivières','Le Col des brumes','La Combe rouge','Le Val englouti'];
   const place=n=>places[(n-1)%places.length];
-  const total=n=>Math.min(3600,Math.round(750*1.24**(n-1)));
+  const treasury=()=>({built:false,chance:0,value:0,size:0,extra:0});
+  const total=(n,v)=>Math.round(Math.min(2600,100*1.52**(n-1))*(1+(v?.vault.extra||0)*.25));
+  const dropRate=v=>50+5*v.vault.chance;
+  const vaultLimits={chance:10,value:8,size:8};
+  function vaultCost(v,k){
+    if(k==='built')return 30;
+    return Math.round(({chance:45,value:160,size:40})[k]*1.65**v.vault[k]);
+  }
+  function improve(v,k){
+    const t=v.vault;
+    if(k==='built'?t.built:!t.built||!Object.hasOwn(vaultLimits,k)||t[k]>=vaultLimits[k])return false;
+    const cost=vaultCost(v,k);
+    if(v.gold<cost)return false;
+    v.gold-=cost;
+    if(k==='built')t.built=true;
+    else {t[k]++;if(k==='size')t.extra=t.size}
+    return true;
+  }
   function tier(count=0) {
     const lv=Math.floor((Math.sqrt(1+8*count)-1)/2);
     return {lv,need:lv+1,part:count-lv*(lv+1)/2};
   }
   function village() {
-    return {training:{},prestige:0,stars:0,legacy:{income:0,armor:0},fallen:0,gold:0,gems:0,levels:{blade:1},maxLevel:1,records:{},collection:{heroes:{},powers:{}},
+    return {vault:treasury(),training:{},prestige:0,stars:0,legacy:{income:0,armor:0},fallen:0,gold:0,gems:0,levels:{blade:1},maxLevel:1,records:{},collection:{heroes:{},powers:{}},
       equippedHero:null,equippedPower:null,auto:false,sound:true};
   }
   function reward(v){
@@ -50,7 +67,7 @@ const Siege = (() => {
     const gain=reward(v);
     if(!gain)return false;
     v.stars+=gain;v.prestige++;v.fallen=0;
-    v.gold=0;v.training={};v.levels={blade:1};v.maxLevel=1;
+    v.gold=0;v.vault=treasury();v.training={};v.levels={blade:1};v.maxLevel=1;
     for(const n of Object.keys(v.records))v.records[n]={claimed:v.records[n].claimed||{}};
     return true;
   }
@@ -136,7 +153,53 @@ const Siege = (() => {
       }
       rows.push(row);
     }
-    return {branches,rows,count,fork,throat};
+    // Une vasque commune en amont du pont laisse deux passages autour du roc.
+    const ry=throat-60;
+    const entry=branches.reduce((sum,b)=>sum+b[ry-75].x,0)/count;
+    const axis=mix(entry,mid(throat),.55);
+    const rock={x:mix(mid(ry),axis,.68),y:ry,r:17+rand()*4};
+    for(let y=ry-55;y<=ry+55;y++){
+      const extent=74*Math.sqrt(Math.max(0,1-((y-ry)/55)**2));
+      if(!extent)continue;
+      const row=rows[y],lo=rock.x-extent,hi=rock.x+extent;
+      if(row.length===1){row[0].l=Math.min(row[0].l,lo);row[0].h=Math.max(row[0].h,hi)}
+      else if(Math.abs(y-ry)<=30)rows[y]=[{l:Math.min(lo,row[0].l),h:Math.max(hi,row.at(-1).h)}];
+    }
+    const route=routes(rows,rock);
+    return {branches,rows,count,fork,throat,rock,route};
+  }
+
+  // Distances à la porte sur une grille de 4 px. Chaque cellule regarde les
+  // sorties accessibles de la rangée suivante. Le coût est la distance réelle
+  // du segment. L'anticipation sur quatre rangées lisse les changements de cap.
+  function routes(rows,rock){
+    const costs=new Float32Array(101*121).fill(Infinity);
+    const next=new Int32Array(costs.length),field=new Float32Array(costs.length);
+    const length=Array.from({length:11},(_,i)=>Math.hypot(i-5,1));
+    for(let j=119;j>=0;j--){
+      const y=j*4;
+      for(const row of rows[y]){
+        for(let i=Math.ceil((row.l+6)/4);i*4<row.h-6;i++){
+          const x=i*4,k=j*101+i;
+          if((x-rock.x)**2+(y-rock.y)**2<(rock.r+6)**2)continue;
+          if(j===119){costs[k]=Math.max(0,Math.abs(x-200)-35);continue}
+          for(let d=-5;d<=5;d++){
+            if(i+d<0||i+d>100)continue;
+            const target=k+101+d, cost=costs[target]+length[d+5];
+            if(cost>=costs[k])continue;
+            if(!rows[y+2].some(r=>x+d*2>r.l+5&&x+d*2<r.h-5))continue;
+            if((x+d*2-rock.x)**2+(y+2-rock.y)**2<(rock.r+6)**2)continue;
+            costs[k]=cost;next[k]=target;
+          }
+          let end=k;
+          for(let h=0;h<4&&next[end];h++)end=next[end];
+          if(end!==k)field[k]=(end%101-i)/(Math.floor(end/101)-j);
+          else field[k]=NaN;
+        }
+      }
+    }
+    for(let k=0;k<field.length;k++)if(!Number.isFinite(costs[k]))field[k]=NaN;
+    return field;
   }
   const CELL=20, COL=24, SIZE=COL*34;
   const cell=(x,y)=>(Math.floor(y/CELL)+5)*COL+Math.floor(x/CELL)+2;
@@ -151,11 +214,14 @@ const Siege = (() => {
       this.hl=tier(v.collection.heroes[v.equippedHero]).lv;
       this.pl=tier(v.collection.powers[v.equippedPower]).lv;
       this.head=new Int32Array(SIZE);this.links=new Int32Array(800);
-      this.hits=[];this.events=[];this.enemies=new Int32Array(3);
+      this.hits=[];this.events=[];
       this.s=saved||{n,mapSeed,t:0,seed:n*75371,id:0,hp:100,kills:0,breaches:0,coins:0,
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:1,skill:0,hero:0,
         fires:[],result:null,auto:v.auto};
-      this.limit=total(n);
+      this.limit=this.s.limit??total(n,v);
+      this.s.limit=this.limit;
+      this.s.boss??='waiting';
+      this.s.lootSeed??=(mapSeed^((n+1)*12137))>>>0;
       // Au-delà du premier tour de cartes, amortir la hausse des statistiques.
       const difficulty=n<=6?n-1:5+2*Math.log1p((n-6)/3);
       this.healthScale=1.32**difficulty;
@@ -163,7 +229,7 @@ const Siege = (() => {
       if(!saved){
         for(const k of this.roster)this.s.timers[k]=0;
         // La colonne est déjà visible à l'arrivée, les défenseurs arrivent depuis la porte.
-        for(let i=0;i<Math.min(188,94*this.map.count);i++)this.invade(6+this.rand()*150);
+        for(let i=0;i<Math.min(188,94*this.map.count,Math.floor(this.limit*.75));i++)this.invade(6+this.rand()*150);
       }
     }
     rand(){const s=this.s;return (s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0)/4294967296}
@@ -176,22 +242,26 @@ const Siege = (() => {
       const foe=boss||heavy||swift||k==='mob';
       const t=foe?null:hero?heroes[this.v.equippedHero]:this.spec[k];
       const row=this.map.branches[branch][Math.max(0,Math.round(y))];
-      const amp=this.healthScale, r=boss?12:heavy?6.6:swift?3.5:foe?4.5:hero?8.7:k==='ward'?6.5:5.2;
+      const amp=this.healthScale, r=boss?14:heavy?6.6:swift?3.5:foe?4.5:hero?8.7:k==='ward'?6.5:5.2;
       const lane=(this.rand()-.5)*1.66;
       const x=row.x+lane*(row.r-r);
-      const hp=foe?(boss?340:heavy?29:swift?6:9)*amp:hero?t.hp+this.hl*28:t.hp;
-      const hit=foe?(boss?17:heavy?8:4)*this.damageScale:hero?t.hit+this.hl*6:t.hit;
-      const range=foe?(boss?22:heavy?15:11):hero?(this.v.equippedHero==='ash'?58:21):troops[k].range;
-      const speed=(foe?(boss?27:heavy?22:swift?46:28):k==='ward'?46:hero?60:57)*(.91+.19*this.rand());
+      const hp=foe?(boss?1000:heavy?29:swift?6:9)*amp:hero?t.hp+this.hl*28:t.hp;
+      const hit=foe?(boss?23:heavy?8:4)*this.damageScale:hero?t.hit+this.hl*6:t.hit;
+      const range=foe?(boss?25:heavy?15:11):hero?(this.v.equippedHero==='ash'?58:21):troops[k].range;
+      const speed=(foe?(boss?31:heavy?22:swift?46:28):k==='ward'?46:hero?60:57)*(.91+.19*this.rand());
       s.army.push({id:s.id++,k,foe,branch,x,y,px:x,py:y,r,lane,vx:0,vy:foe?speed:-speed,speed,
         hp,max:hp,hit,range,cd:this.rand()*.29,flash:0,swing:0,guard:0,special:2,stun:0});
     }
     invade(y=-9) {
       const s=this.s,i=s.spawned++,p=this.rand();
-      const boss=i===Math.floor(this.limit*.86);
-      const k=boss?'boss':p<.065+.006*Math.min(this.n,7)?'brute':p<.18?'imp':'mob';
+      const k=p<.065+.006*Math.min(this.n,7)?'brute':p<.18?'imp':'mob';
       this.add(k,i%this.map.count,y);
-      if(boss)this.emit('boss',200,70,0,'');
+    }
+    summonBoss(){
+      const s=this.s;
+      s.boss='active';
+      this.add('boss',Math.floor(this.rand()*this.map.count),32);
+      this.emit('boss',200,70,0,'');
     }
     pack(k){
       if(this.s.result||this.s.choice!==null||!this.spec[k]||this.s.energy<1||this.s.army.length>630)return false;
@@ -205,9 +275,19 @@ const Siege = (() => {
       a.hp-=dmg;a.flash=.095;
       if(a.hp>0)return;
       if(a.foe){
-        this.s.kills++;
-        this.s.coins+=a.k==='boss'?45:a.k==='brute'?2:this.s.kills%2;
-        this.s.coins+=Math.floor(this.s.kills*this.v.legacy.income/10)-Math.floor((this.s.kills-1)*this.v.legacy.income/10);
+        const s=this.s;
+        if(a.k==='boss'){
+          s.boss='down';s.coins+=65+15*this.n;
+        }else{
+          s.kills++;
+          // Tirage indépendant des trajectoires et de la composition de la horde.
+          s.lootSeed=(Math.imul(s.lootSeed,1664525)+1013904223)>>>0;
+          if(s.lootSeed/4294967296<dropRate(this.v)/100){
+            s.coins+=1+this.v.vault.value;
+            this.emit('coin',a.x,a.y,3,'#ffcb48');
+          }
+          s.coins+=Math.floor(s.kills*this.v.legacy.income/10)-Math.floor((s.kills-1)*this.v.legacy.income/10);
+        }
       }
       this.emit('fall',a.x,a.y,a.r,a.foe?'#fa6e79':'#83dfff');
     }
@@ -215,7 +295,7 @@ const Siege = (() => {
       this.emit('ring',x,y,r,color);
       for(const b of this.s.army)if(b.foe&&b.hp>0&&(b.x-x)**2+(b.y-y)**2<r*r){
         this.hurt(b,damage);
-        if(push){b.stun=push;b.vy=-70}
+        if(push&&b.k!=='boss'){b.stun=push;b.vy=-70}
       }
     }
     focus(){
@@ -264,7 +344,7 @@ const Siege = (() => {
     }
     settle(reason){
       const s=this.s,v=this.v;
-      if(s.result)return;
+      if(s.result||reason==='win'&&s.boss!=='down')return;
       const win=reason==='win';
       const rec=v.records[this.n]??={tries:0,best:-1,claimed:{}};
       rec.claimed??={};rec.tries++;rec.last=s.hp;rec.kills=s.kills;
@@ -277,8 +357,8 @@ const Siege = (() => {
       }
       if(reason==='loss'){
         v.fallen++;
-        // Une première défaite complète finance au moins une spécialisation.
-        if(this.n===1&&v.levels.blade===1)s.coins=Math.max(troops.blade.price,s.coins);
+        // Une première défaite complète permet de construire la trésorerie.
+        if(this.n===1&&!v.vault.built&&v.levels.blade===1)s.coins=Math.max(30,s.coins);
       }
       v.gems+=gems;v.gold+=s.coins;
       s.result={reason,gems};
@@ -286,11 +366,17 @@ const Siege = (() => {
     produce(dt){
       const s=this.s;
       let foe=0,friend=0,hero=false;
-      this.enemies.fill(0);
+      let imbalance=0;
+      const rock=this.map.rock;
       for(const a of s.army)if(a.hp>0){
-        if(a.foe){foe++;if(a.y<this.map.fork)this.enemies[a.branch]++}
+        if(a.foe){
+          foe++;
+          const d=Math.abs(a.y-rock.y);
+          if(d<40&&Math.abs(a.x-rock.x)<65)imbalance+=(a.x<rock.x?1:-1)*(1-d/40);
+        }
         else {friend++;if(a.k==='hero')hero=true}
       }
+      this.bias=clamp(imbalance/10,-1,1);
       const fraction=s.spawned/this.limit;
       const pressure=(11.5+fraction*4+Math.sin(s.t*.58)*6)*(1+.12*Math.min(this.n-1,12));
       s.next=Math.max(-.08,s.next-dt);
@@ -330,7 +416,7 @@ const Siege = (() => {
       head.fill(-1);
       for(let i=0;i<army.length;i++){
         const a=army[i];if(a.hp<=0)continue;
-        a.ax=0;a.ay=0;a.block=0;a.to=-1;a.dist=Infinity;a.flow=0;a.density=0;
+        a.ax=0;a.ay=0;a.block=0;a.to=-1;a.dist=Infinity;a.flow=0;a.flowX=0;a.density=0;a.gx=0;a.gy=0;
         const c=cell(a.x,a.y);
         for(let cy=c-COL;cy<=c+COL;cy+=COL)for(let cx=cy-1;cx<=cy+1;cx++){
           for(let j=head[cx];j!==-1;j=links[j]){
@@ -345,6 +431,10 @@ const Siege = (() => {
               const weight=1-d2/400;
               a.density+=weight;b.density+=weight;
               a.flow+=weight*b.vy;b.flow+=weight*a.vy;
+              a.flowX+=weight*b.vx;b.flowX+=weight*a.vx;
+              // Gradient local de densité, nul pour une goutte isolée.
+              const w=weight*weight;
+              a.gx-=dx*w;a.gy-=dy*w;b.gx+=dx*w;b.gy+=dy*w;
             }
             const rest=a.r+b.r+(same?1:1.6);
             if(d2>=rest*rest)continue;
@@ -411,35 +501,72 @@ const Siege = (() => {
       }
     }
     move(a,dt,contact) {
-      const {branches,rows,fork,count}=this.map, s=this.s;
+      const {branches,rows}=this.map, s=this.s;
       const iy=clamp(Math.round(a.y),0,H);
-      // Au confluent, les renforts privilégient une branche encore occupée.
-      if(!a.foe&&iy>=fork-50&&iy<=fork+12){
-        for(let i=0;i<count;i++)if(this.enemies[i]>this.enemies[a.branch]+6||(!this.enemies[a.branch]&&this.enemies[i]))a.branch=i;
-      }
       const m=branches[a.branch][iy], dir=a.foe?1:-1;
       const holding=!a.foe&&a.y<this.line+18+12*a.lane&&a.to<0;
-      // Advection dans le sens du courant. Un voisin devant ralentit
-      // la file, mais ne dispose jamais d'un verrou sur la section.
-      const slip=a.foe ? 0.58:1;
-      let forward=contact||holding?0:dir*a.speed*(1-a.block*slip)/Math.sqrt(1+m.slope*m.slope);
-      if(a.foe&&!contact){
-        forward*=1-.27*m.pinch;
-        if(a.density>.1)forward=mix(forward,a.flow/a.density,Math.min(.38,a.density*.09));
+      const rock=this.map.rock;
+      let vx=0,vy=0;
+      if(a.k==='boss'&&contact){
+        // Le colosse continue de marcher sous les coups.
+        vy=10;vx=vy*m.slope;
+      }else if(a.foe&&!contact&&a.stun<=0){
+        const density=clamp((a.density-.4)/3.6,0,1);
+        const speed=a.speed*(1-.45*a.block)*(1-.32*m.pinch);
+        const k=Math.round(iy/4)*101+Math.round(a.x/4);
+        const slope=this.map.route[k];
+        const guide=Number.isFinite(slope)?slope:m.slope;
+        // Liberté latérale en masse, trajet direct en solitaire.
+        const heading=mix(guide,m.slope,.32*density);
+        vy=speed/Math.hypot(1,heading);vx=vy*heading;
+        if(a.density>.1){
+          vx=mix(vx,a.flowX/a.density,.32*density);
+          vy=mix(vy,a.flow/a.density,.26*density);
+          vx+=a.gx*density*1.35;vy+=a.gy*density*.56;
+        }
+        // La pression de l'onde incidente est déviée le long de la pierre.
+        const dx=a.x-rock.x,dy=a.y-rock.y,dist=Math.hypot(dx,dy)||.01;
+        // Une surpression sur une rive est transmise au courant amont.
+        if(dy<0&&dy>-95){
+          const coupling=Math.max(0,1-Math.abs(dy+48)/47);
+          vx+=density*coupling*this.bias*32;
+        }
+        if(dist<rock.r+a.r+24&&dy<5){
+          const side=Math.sign(dx)||Math.sign(a.lane)||1;
+          const weight=clamp(1-(dist-rock.r-a.r)/24,0,1);
+          const along=speed*(1+.5*density);
+          vx=mix(vx,side*Math.max(0,-dy/dist)*along,weight);
+          vy=mix(vy,Math.abs(dx/dist)*along,weight);
+        }
+        if(a.to>=0)vx=mix(vx,(s.army[a.to].x-a.x)*2,.5);
+      }else if(!a.foe&&!contact&&!holding){
+        vy=dir*a.speed*(1-a.block)/Math.sqrt(1+m.slope*m.slope);
+        const lateral=a.to>=0?(s.army[a.to].x-a.x)*3.2:(m.x+a.lane*(m.r-a.r)*.88-a.x)*2.1;
+        vx=vy*(m.slope+clamp((a.x-m.x)/m.r,-1,1)*m.dr)+clamp(lateral,-42,42);
       }
-      let lateral=(m.x+a.lane*(m.r-a.r)*.88-a.x)*2.1;
-      if(!a.foe&&a.y<this.line)forward=36;
-      if(a.to>=0&&!contact)lateral=(s.army[a.to].x-a.x)*3.2;
-      if(!a.foe&&iy<fork-50&&!this.enemies[a.branch]&&s.spawned===this.limit&&!contact){
-        // Remonter vers le confluent si les derniers ennemis sont ailleurs.
-        if(iy<fork-55){a.branch=branches.findIndex(b=>a.x>=b[iy].l&&a.x<=b[iy].h);if(a.branch<0)a.branch=0}
+      if(a.stun>0)vy=-56;
+      if(!a.foe&&a.y<this.line)vy=36;
+      if(a.k==='boss'){
+        a.ax*=.12;a.ay*=.06;
+        if(a.special<0&&a.y>this.line-24){
+          const angry=a.hp<a.max*.5;
+          a.special=angry?3.5:5;
+          this.emit('ring',a.x,a.y,54,'#ff5269');
+          for(const u of s.army)if(!u.foe&&(u.x-a.x)**2+(u.y-a.y)**2<54**2){
+            this.hurt(u,a.hit*.82);
+          }
+        }
       }
-      const retreat=!a.foe&&!contact&&s.spawned===this.limit&&!this.enemies[a.branch]&&iy<fork-54;
-      const vy=a.stun>0?-56:retreat?36:forward;
-      const side=clamp((a.x-m.x)/m.r,-1,1);
-      const vx=vy*(m.slope+side*m.dr)+(contact?0:clamp(lateral,-42,42));
       const damp=Math.min(1,dt*15);
       a.vx+=damp*(vx+a.ax-a.vx);a.vy+=damp*(vy+a.ay-a.vy);
+      if(a.foe&&Math.abs(a.y-rock.y)<rock.r+a.r+5){
+        const dx=a.x-rock.x,dy=a.y-rock.y,d=Math.hypot(dx,dy)||.001;
+        if(d<rock.r+a.r+3){
+          const nx=dx/d,ny=dy/d,impact=Math.max(0,-a.vx*nx-a.vy*ny);
+          const turn=impact*.82*(Math.sign(dx)||1);
+          a.vx+=impact*nx-turn*ny;a.vy+=impact*ny+turn*nx;
+        }
+      }
       const speed2=a.vx*a.vx+a.vy*a.vy;
       if(speed2>94**2){const f=94/Math.sqrt(speed2);a.vx*=f;a.vy*=f}
       a.px=a.x;a.py=a.y;
@@ -448,28 +575,47 @@ const Siege = (() => {
       // Une paroi oblique dévie le mouvement. Au partage des eaux on évite
       // d'envoyer un agent d'un bord à l'autre d'un seul pas.
       const row=rows[Math.max(0,Math.round(a.y))];
-      let best=Infinity,wall=0;
+      let best=Infinity,wall=0,edge=0;
       for(let i=0;i<row.length;i++){
         const w=row[i], x=clamp(a.x,w.l+a.r,w.h-a.r), gap=Math.abs(x-a.x);
-        if(gap<best){best=gap;wall=x}
+        if(gap<best){best=gap;wall=x;edge=i}
       }
       if(best>0){
         const shift=clamp(wall-a.x,-2,2);
-        a.x+=shift;a.vx+=shift*6;
-        if(best>2&&a.py>a.y)a.y=a.py;
-      }
-      if(!a.foe&&row.length===count&&count>1&&iy<fork-42) {
-        for(let j=0;j<count;j++){
-          const b=branches[j][iy];if(a.x>=b.l&&a.x<=b.h){a.branch=j;break}
+        // Retirer la composante normale au mur, conserver la tangente.
+        const lower=rows[Math.max(0,iy-2)],upper=rows[Math.min(H,iy+2)];
+        if(lower.length===row.length&&upper.length===row.length&&edge>=0){
+          const side=shift>0?'l':'h',slope=(upper[edge][side]-lower[edge][side])/4;
+          const normal=(a.vx-slope*a.vy)/(1+slope*slope);
+          if(normal*shift<0){a.vx-=normal;a.vy+=normal*slope}
         }
+        a.x+=shift;
+        if(best>2)a.y=a.py;
+      }
+      const dx=a.x-rock.x,dy=a.y-rock.y,rr=rock.r+a.r;
+      if(dx*dx+dy*dy<rr*rr){
+        const scale=rr/(Math.hypot(dx,dy)||.001);
+        a.x=rock.x+dx*scale;a.y=rock.y+dy*scale;
       }
       const travel=(a.x-a.px)**2+(a.y-a.py)**2;
       if(travel>2.4**2){
         const scale=2.4/Math.sqrt(travel);
         a.x=a.px+(a.x-a.px)*scale;a.y=a.py+(a.y-a.py)*scale;
       }
+      // Ne pas sauter d'une rive à l'autre au bout d'un éperon fin.
+      if(best>0){
+        const banks=rows[Math.max(0,Math.round(a.y))];
+        let outside=true;
+        for(const bank of banks)if(a.x>=bank.l&&a.x<=bank.h){outside=false;break}
+        if(outside){
+          a.x=a.px;a.y=a.py;a.vx=0;
+        }
+      }
       if(a.foe&&a.y>=GATE&&a.hp>0){
-        a.hp=0;s.breaches++;s.hp=Math.max(0,s.hp-(a.k==='boss'?30:a.k==='brute'?5:2));
+        if(a.k==='boss')s.bossLeft=Math.ceil(a.hp);
+        a.hp=0;
+        if(a.k==='boss'){s.boss='escaped';s.hp=0}
+        else {s.breaches++;s.hp=Math.max(0,s.hp-(a.k==='brute'?5:2))}
         this.emit('breach',a.x,GATE,23,'#ff7461');
       }
     }
@@ -494,13 +640,14 @@ const Siege = (() => {
       }
       s.army.length=count;
       if(s.hp<=0)this.settle('loss');
-      else if(this.remaining<=0)this.settle('win');
+      else if(s.boss==='down')this.settle('win');
+      else if(this.remaining<=0&&s.boss==='waiting')this.summonBoss();
       else if(s.perks.length<2&&1-this.remaining/this.limit>=[.27,.62][s.perks.length]){
         s.choice=s.perks.length;
         if(s.auto)this.pick(0);
       }
     }
   }
-  return {W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total};
+  return {W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;
