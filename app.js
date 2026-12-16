@@ -151,7 +151,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.8.2',
+  modal('Options','Valbrume · 0.8.3',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -309,7 +309,7 @@ function collection(kind){
   html+='<p class="copy">'+(locked?'Niveau 8 requis · Campagne '+v.maxLevel+' / 8. Héros et pouvoirs puisent dans les mêmes gemmes. Tes cartes restent en réserve.':'Chaque tirage donne une carte aléatoire. Seuls les doublons de la même carte permettent une fusion.')+'</p>';
   for(const [k,item] of Object.entries(pool)){
     const {level,spare,need}=Siege.card(v,kind,k),active=!locked&&v[slot]===k;
-    html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+(k==='storm'?' Jusqu’à '+Siege.arcLimit(level||1)+' cibles.':'')+'</small>'+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
+    html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+(k==='repair'?'':' Jusqu’à '+Siege.arcLimit(level||1)+(k==='fire'?' cibles par pulsation.':k==='iron'?' alliés par soin.':isHero?' cibles par compétence.':' cibles.'))+'</small>'+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
     if(level&&level<13&&!locked&&spare>=need){
       html+='<button class="action draw" data-fuse="'+k+'">Fusionner · '+item.name+' · '+need+' doublons → niv. '+(level+1)+'</button>';
     }

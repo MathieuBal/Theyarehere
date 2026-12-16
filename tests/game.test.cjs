@@ -271,3 +271,38 @@ test('Arc électrique en mouvement, relais uniques et coupure en terrain vide',(
     assert.equal(s.chain,null);assert.equal(s.army[1].hp,s.army[1].max);
   }
 });
+
+test('Les compétences de zone gardent un plafond de cibles même dans une horde compacte',()=>{
+  for(const rank of [1,3,13]){
+    for(const power of ['wave','fire']){
+      const v=g.village();v.maxLevel=8;v.equippedPower=power;
+      v.collection.powers[power]=rank*(rank+1)/2;
+      const b=new g.Battle(v,8,null,14),s=b.s;
+      s.army=[];s.skill=0;
+      for(let i=0;i<60;i++){b.add('mob',0,400);const a=s.army.at(-1);a.x=200;a.y=400}
+      b.focus=()=>({x:200,y:400});
+      assert.ok(b.power());
+      if(power==='fire'){s.next=100;b.roster=[];b.produce(g.DT)}
+      assert.equal(s.army.filter(a=>a.hp<a.max).length,g.arcLimit(rank));
+      if(rank===1)assert.ok(s.army.every(a=>a.hp>0));
+    }
+    for(const id of ['watch','ash','iron']){
+      const v=g.village();v.maxLevel=8;v.equippedHero=id;
+      v.collection.heroes[id]=rank*(rank+1)/2;
+      const b=new g.Battle(v,8,null,14),s=b.s;
+      s.army=[];b.add('hero',0,400);
+      const h=s.army[0];h.x=200;h.y=400;h.special=0;
+      for(let i=0;i<60;i++){b.add(id==='iron'?'blade':'mob',0,400);const a=s.army.at(-1);a.x=200;a.y=400}
+      if(id==='iron')for(const a of s.army)a.hp=a.max/2;
+      const target=id==='iron'?{k:'mob',x:200,y:400}:s.army[1];
+      b.attack(h,target);
+      assert.equal(s.army.filter(a=>id==='iron'?a.guard>0:a.foe&&a.hp<a.max).length,g.arcLimit(rank));
+    }
+  }
+});
+test('Un impact choisit les cibles les plus proches, avec un départage déterministe',()=>{
+  const b=new g.Battle(g.village(),8,null,9);b.s.army=[];
+  for(const dx of [15,3,8,1,6,2]){b.add('mob',0,400);const a=b.s.army.at(-1);a.x=200+dx;a.y=400}
+  b.burst(200,400,30,1,'',0,3);
+  assert.deepEqual(b.s.army.filter(a=>a.hp<a.max).map(a=>a.x-200),[3,1,2]);
+});

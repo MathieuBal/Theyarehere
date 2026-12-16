@@ -317,9 +317,16 @@ const Siege = (() => {
       }
       this.emit('fall',a.x,a.y,a.r,a.foe?'#fa6e79':'#83dfff');
     }
-    burst(x,y,r,damage,color,push=0){
+    // Un sort de faible rang ne peut pas exploiter une densité arbitraire.
+    // Les cibles les plus proches du point d'impact ont la priorité.
+    areaTargets(x,y,r,foe,limit){
+      return this.s.army.filter(a=>a.foe===foe&&a.hp>0&&(a.x-x)**2+(a.y-y)**2<r*r)
+        .sort((a,b)=>((a.x-x)**2+(a.y-y)**2)-((b.x-x)**2+(b.y-y)**2)||a.id-b.id)
+        .slice(0,limit);
+    }
+    burst(x,y,r,damage,color,push=0,limit=Infinity){
       this.emit('ring',x,y,r,color);
-      for(const b of this.s.army)if(b.foe&&b.hp>0&&(b.x-x)**2+(b.y-y)**2<r*r){
+      for(const b of this.areaTargets(x,y,r,true,limit)){
         this.hurt(b,damage);
         if(push&&b.k!=='boss'){b.stun=push;b.vy=-70}
       }
@@ -393,7 +400,7 @@ const Siege = (() => {
         s.hp=Math.min(100,s.hp+this.heal());this.emit('ring',200,GATE,80,'#66ffad');
       }else{
         const f=this.focus();if(!f)return false;
-        if(k==='wave')this.burst(f.x,f.y,26+3*(this.pl-1),4*this.magic,'#81ceff',.25+.04*(this.pl-1));
+        if(k==='wave')this.burst(f.x,f.y,26+3*(this.pl-1),4*this.magic,'#81ceff',.25+.04*(this.pl-1),arcLimit(this.pl));
         else s.fires.push({x:f.x,y:f.y,time:4,tick:0});
       }
       s.skill=this.cooldown(k);return true;
@@ -476,7 +483,7 @@ const Siege = (() => {
       s.energy=Math.min(this.reserve,s.energy+dt*(this.perk('bolt')?2:1)/8);
       for(let i=s.fires.length-1;i>=0;i--){
         const f=s.fires[i];f.time-=dt;f.tick-=dt;
-        if(f.tick<=0){this.burst(f.x,f.y,22+3*(this.pl-1),1.2*this.magic,'#ff9348');f.tick+=.5}
+        if(f.tick<=0){this.burst(f.x,f.y,22+3*(this.pl-1),1.2*this.magic,'#ff9348',0,arcLimit(this.pl));f.tick+=.5}
         if(f.time<=0)s.fires.splice(i,1);
       }
       if(s.auto){
@@ -576,11 +583,11 @@ const Siege = (() => {
         const id=hero?this.v.equippedHero:null;
         if(!hero||id==='iron'){
           const r=hero?64:26;
-          for(const ally of s.army)if(!ally.foe&&ally.hp>0&&(ally.x-a.x)**2+(ally.y-a.y)**2<r*r){
+          for(const ally of this.areaTargets(a.x,a.y,r,false,hero?arcLimit(this.hl):Infinity)){
             ally.guard=hero?Math.min(2.5,.65+.16*(this.hl-1)):1;if(hero)ally.hp=Math.min(ally.max,ally.hp+5*this.valor);
           }
           if(hero)this.emit('ring',a.x,a.y,r,'#62ffd2');
-        }else this.burst(b.x,b.y,(id==='ash'?28:23)+3*(this.hl-1),a.hit*1.25,id==='ash'?'#ff9755':'#fff79d',.2);
+        }else this.burst(b.x,b.y,(id==='ash'?28:23)+3*(this.hl-1),a.hit*1.25,id==='ash'?'#ff9755':'#fff79d',.2,arcLimit(this.hl));
         if(hero)a.special=heroes[id].cd;
       }
     }

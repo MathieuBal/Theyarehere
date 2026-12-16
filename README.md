@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.8.2
+# They Are Here · Valbrume 0.8.3
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -75,3 +75,7 @@ Tests supplémentaires avec Chromium et Playwright pour les sauvegardes, puis No
 node tests/storage.cjs
 node tests/campaign.cjs 100
 ```
+
+## Version 0.8.3
+
+L’Onde, le Brasier et les compétences des héros ont désormais un plafond de cibles par impact, pulsation ou soin. Au rang 1 : 5, au rang 2 : 6, au rang 3 : 7, puis 9, 11, 14, 17, 20, 24, 28, 32, 36 et 40 au rang 13. Les cibles les plus proches du point d’impact sont traitées d’abord. Le Brasier peut toucher des cibles différentes à chaque pulsation ; ses dégâts par cible sont inchangés. La Foudre conserve son arc physique, son plafond et ses dégâts. Le Rempart, les troupes ordinaires, le Colosse et l’économie ne changent pas. Les plafonds figurent sur les cartes de collection.
