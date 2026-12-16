@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.8.5
+# They Are Here · Valbrume 0.8.5.1
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -87,3 +87,7 @@ Les Lames démarrent à 0,25 invocation/s, 34 PV et 10 dégâts (contre 0,22, 31
 ## Version 0.8.5
 
 La pression d'arrivée augmente progressivement de 0 à 50 % entre 1 000 et 60 000 ennemis, sans modifier les effectifs totaux, les statistiques, les récompenses ni le plafond de 420 créatures ordinaires simultanées. Les vitesses ×4 et ×8 sont accessibles à partir de 1 000 et 10 000 créatures respectivement. Le rendu conserve un budget de simulation de 9 ms par image (un pas minimum si nécessaire), avec une dette plafonnée à 0,25 s et une interpolation bornée. Aucun ennemi ni pas de simulation n'est sauté ; en cas de surcharge, la vitesse réelle diminue. La sauvegarde reste au format 3, avec la vitesse bornée au maximum autorisé par la taille de l'expédition. Les essais de charge ne remplacent pas une validation sur téléphone.
+
+## Version 0.8.5.1 — Feedback de jeu : montée en pression
+
+Aucune créature n'est présente au lancement. Les ennemis apparaissent au bord supérieur, en alternant les 1 à 3 entrées de la carte. Le débit global commence à 0,7 créature/s puis croît sans oscillation avec le nombre d'apparitions : 75 % de la montée sur les 240 premières créatures au maximum, le reste sur la horde entière. Au niveau 1, le débit maximal théorique est de 20/s. Il croît ensuite avec le niveau et la taille de horde. La capacité de 420 ennemis simultanés reste inchangée et les apparitions reprennent sans dette accumulée lors d'une saturation. Pas de modification des statistiques des troupes, des achats, des récompenses ou du prestige dans ce correctif : isoler le ressenti du nouveau flux. Les expéditions déjà sauvegardées gardent leurs créatures présentes et reprennent avec la nouvelle cadence ; lancer une nouvelle partie pour constater le départ vide. Les tests de foudre dense utilisent désormais une foule construite explicitement, distincte du véritable départ de partie.

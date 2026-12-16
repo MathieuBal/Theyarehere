@@ -28,7 +28,7 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       await shot('combat-'+width);
       const rect=await p.locator('#battle').boundingBox();
       assert.ok(rect.height>=240&&rect.width>=285);
-      const focus=await p.evaluate(()=>battle.focus());
+      const focus=await p.evaluate(()=>battle.focus()||{x:200,y:40});
       await p.touchscreen.tap(rect.x+focus.x*rect.width/400,rect.y+focus.y*rect.height/510);
       assert.ok(await p.evaluate(()=>battle.s.kills===0&&battle.s.energy<1&&!v.equippedPower));
       assert.ok(await p.isDisabled('[data-unit=blade]'));

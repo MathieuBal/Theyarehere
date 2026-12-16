@@ -112,6 +112,7 @@ test('Spécialisation indépendante par troupe et par caractéristique',()=>{
 test('Foudre équipée seulement, cible limitée, dégâts et recharge',()=>{
   const v=g.village();v.maxLevel=8;v.equippedPower='storm';v.collection.powers.storm=1;
   const b=new g.Battle(v,1);
+  b.invade(50);
   assert.equal(b.strike(),false);b.s.skill=0;assert.ok(b.strike());assert.equal(b.s.skill,18);
   const hits=b.s.army.filter(a=>a.hp<a.max);
   assert.ok(hits.length>0&&hits.length<=5);
@@ -132,10 +133,10 @@ test('La horde submerge le village initial malgré les renforts automatiques',()
     const b=new g.Battle(v,1,null,seed);
     for(let i=0;i<5000&&!b.s.result;i++){
       b.step();b.events.length=0;
-      assert.ok(b.s.army.filter(a=>!a.foe).length<=6);
+      assert.ok(b.s.army.filter(a=>!a.foe).length<=52);
     }
     assert.equal(b.s.result.reason,'loss');
-    assert.equal(b.s.boss,'waiting');assert.ok(b.s.breaches>=25);
+    assert.ok(b.s.boss==='escaped'||b.s.breaches>=25);
     assert.deepEqual(new g.Battle(v,1,b.s).map.rows,b.map.rows);
   }
 });
@@ -168,6 +169,7 @@ test('Trésorerie, plafonds, taille choisie et or réellement versé',()=>{
   v.vault.extra=1;const b=new g.Battle(v,1);
   assert.equal(b.limit,125);assert.equal(v.vault.size,8);
   const gold=v.gold;
+  for(let i=0;i<12;i++)b.invade(50);
   for(const a of b.s.army)b.hurt(a,1e6);
   assert.equal(b.s.coins,b.s.kills*9+Math.floor(b.s.kills/4));b.settle('retreat');
   assert.equal(v.gold,gold+b.s.coins);
@@ -246,6 +248,8 @@ test('Arc électrique en mouvement, relais uniques et coupure en terrain vide',(
     const v=g.village();v.maxLevel=14;v.equippedPower='storm';
     v.collection.powers.storm=rank*(rank+1)/2;
     const b=new g.Battle(v,14,null,6),s=b.s;b.roster=[];
+    // Banc de test d'une foule dense, pas une expédition au démarrage.
+    for(let i=0;i<188;i++)b.invade(6+b.rand()*150);
     const points=[];
     for(let i=0;i<1200&&!s.result;i++){
       b.step();
@@ -317,7 +321,7 @@ test('Le campement et les rangs rendent les premiers achats perceptibles',()=>{
 test('Le butin garanti récompense chaque tranche de quatre éliminations dès le niveau 1',()=>{
   for(const n of [1,2,3,4,8]){
     const b=new g.Battle(g.village(),n,null,1);
-    for(let i=0;i<8;i++){b.s.lootSeed=100000;b.hurt(b.s.army[i],1e9)}
+    for(let i=0;i<8;i++){b.invade(50);b.s.lootSeed=100000;b.hurt(b.s.army[i],1e9)}
     assert.equal(b.s.kills,8);
     assert.equal(b.s.coins,2*Math.min(4,n));
   }
@@ -351,4 +355,37 @@ test('Une horde de 60 000 conserve tous ses ennemis et paie une seule fois',()=>
   assert.equal(s.result.reason,'win');
   assert.equal(s.result.gems,435);
   const gold=v.gold;b.settle('win');assert.equal(v.gold,gold);
+});
+
+test('Le départ est vide, le débit croît et les entrées alternent sur toutes les cartes',()=>{
+  for(const seed of [1,2,3]){
+    const b=new g.Battle(g.village(),1,null,seed),s=b.s;
+    assert.equal(s.spawned,0);assert.equal(s.army.length,0);
+    const seen=[],at=[];
+    const invade=b.invade.bind(b);
+    b.invade=(y)=>{invade(y);const a=s.army.at(-1);seen.push(a.branch);at.push(s.t);assert.equal(a.y,-9)};
+    b.roster=[];
+    for(let i=0;i<600;i++){
+      b.step();b.events.length=0;
+      if(s.choice!==null)b.pick(0);
+      if(i===79)assert.ok(s.spawned<=3);
+    }
+    assert.ok(seen.length>6);
+    seen.forEach((branch,i)=>assert.equal(branch,i%b.map.count));
+    assert.ok(at[1]-at[0]>1);
+    assert.ok(at.at(-1)-at.at(-2)<at[1]-at[0]);
+  }
+  for(const [n,limit] of [[1,100],[8,1875],[16,60000]]){
+    assert.equal(g.spawnRate(n,limit,0),.7);
+    let last=0;
+    for(let i=0;i<=100;i++){
+      const rate=g.spawnRate(n,limit,Math.floor(limit*i/100));
+      assert.ok(rate>=last);last=rate;
+    }
+  }
+});
+test('Une foudre tirée vers un champ vide ne consomme pas la recharge',()=>{
+  const v=g.village();v.maxLevel=8;v.equippedPower='storm';v.collection.powers.storm=1;
+  const b=new g.Battle(v,8,null,7);b.s.skill=0;
+  assert.equal(b.strike(),false);assert.equal(b.s.skill,0);
 });

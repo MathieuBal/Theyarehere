@@ -39,6 +39,12 @@ const Siege = (() => {
   const total=(n,v)=>Math.min(60000,Math.round(Math.min(40000,100*1.52**(n-1))*(1+(v?.vault.extra||0)*.25)));
   // Les grandes hordes restent finies : accélérer leur arrivée sans augmenter le plafond simultané.
   const hordePressure=limit=>1+.5*clamp(Math.log10(Math.max(1000,limit)/1000)/Math.log10(60),0,1);
+  // Débit global monotone, indépendant du nombre d'entrées et des achats du joueur.
+  const spawnRate=(n,limit,spawned)=>{
+    const progress=clamp(spawned/limit,0,1);
+    const opening=clamp(spawned/Math.min(limit,240),0,1);
+    return .7+(20*(1+.12*Math.min(n-1,12))*hordePressure(limit)-.7)*(.75*opening**.75+.25*progress**.75);
+  };
   const speeds=limit=>limit>=10000?[1,2,4,8]:limit>=1000?[1,2,4]:[1,2];
   const dropRate=v=>50+5*v.vault.chance;
   const vaultLimits={chance:10,value:8,size:8};
@@ -256,8 +262,7 @@ const Siege = (() => {
       this.damageScale=1.24**difficulty;
       if(!saved){
         this.roster.forEach((k,i)=>{this.s.timers[k]=i*.85});
-        // La colonne est déjà visible à l'arrivée, les défenseurs arrivent depuis la porte.
-        for(let i=0;i<Math.min(188,94*this.map.count,Math.floor(this.limit*.75));i++)this.invade(6+this.rand()*150);
+        // Aucun ennemi préchargé : toutes les créatures entrent par les sorties de la carte.
       }
     }
     rand(){const s=this.s;return (s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0)/4294967296}
@@ -465,12 +470,12 @@ const Siege = (() => {
         else {friend++;if(a.k==='hero')hero=true}
       }
       this.bias=clamp(imbalance/10,-1,1);
-      const fraction=s.spawned/this.limit;
-      const pressure=(11.5+fraction*4+Math.sin(s.t*.58)*6)*(1+.12*Math.min(this.n-1,12))*hordePressure(this.limit);
+      const pressure=spawnRate(this.n,this.limit,s.spawned);
       s.next=Math.max(-.08,s.next-dt);
       while(s.next<=0&&s.spawned<this.limit&&foe<420){
         this.invade();foe++;s.next+=1/pressure;
       }
+      if(foe>=420)s.next=Math.max(0,s.next);
       for(const k of this.roster){
         s.timers[k]-=dt;
         if(s.timers[k]<=0){
@@ -751,6 +756,6 @@ const Siege = (() => {
       }
     }
   }
-  return {hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
+  return {spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;
