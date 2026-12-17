@@ -109,6 +109,27 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     await q.tap('#reset');await q.tap('#cancel');assert.ok(await q.evaluate(()=>v.prestige===1));
     await q.tap('#reset');await q.tap('#confirm');await q.reload();await q.waitForFunction(()=>writable);
     assert.ok(await q.evaluate(()=>v.gold===0&&v.prestige===0&&!v.equippedPower&&v.levels.blade===1));
+    // Geste : achat sauvegardé, contact tactile et mouvement réel sur Canvas.
+    await q.evaluate(()=>{v.gold=100;show('village')});
+    await q.tap('#gestureHall');await q.tap('[data-gesture=built]');await q.tap('[data-gesture=impact]');await q.tap('#cancel');
+    await q.reload();await q.waitForFunction(()=>writable);
+    assert.deepEqual(await q.evaluate(()=>[v.gesture.built,v.gesture.impact,v.gold]),[true,1,30]);
+    await q.tap('#launch');
+    const target=await q.evaluate(()=>{
+      battle.s.next=999;battle.s.timers.blade=999;battle.s.army=[];
+      battle.add('mob',0,120);battle.s.spawned=1;
+      const a=battle.s.army[0];a.speed=0;a.hp=a.max=100;
+      const rect=$('battle').getBoundingClientRect(),scale=Math.min(rect.width/Siege.W,rect.height/battle.height);
+      return {x:rect.left+(rect.width-Siege.W*scale)/2+a.x*scale,y:rect.top+(rect.height-battle.height*scale)/2+a.y*scale};
+    });
+    const touch=await ctx.newCDPSession(q);
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:target.x-20,y:target.y}]});
+    for(let i=1;i<=8;i++)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:target.x-20+5*i,y:target.y}]});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await q.waitForFunction(()=>battle.s.swipeHits>0);
+    assert.ok(await q.evaluate(()=>battle.s.swipeDamage>0&&battle.s.army[0].hp<100));
+    await q.tap('#pause');await q.reload();await q.waitForFunction(()=>writable);
+    assert.ok(await q.evaluate(()=>paused&&battle.s.swipeHits>0&&v.gesture.impact===1));
     assert.deepEqual(errors,[]);
     console.log('Migration, achats, équipement, pause, reprise, choix et règlement OK');
   }finally{await browser.close()}

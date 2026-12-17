@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.10.3
+# They Are Here · Valbrume 0.11.0
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -167,3 +167,20 @@ Suite au retour joueur, les achats d'équipement en or sont supprimés. Le Sanct
 ## Version 0.10.3 — Équilibrage transversal, première passe
 
 Sur une campagne déterministe (cartes 100 + 10 × niveau + tentative, auto, construction des bâtiments accessibles et achat des améliorations les moins chères), trois stratégies de la version 0.10.2 restent bloquées au niveau 5 après 12 tentatives. Une modification de prix seule ne suffit pas. Les Lames ne changent pas ; les Piquiers passent à 0,19/s, 34 PV, 17 dégâts ; les Alchimistes à 0,19/s, 20 PV, 16 dégâts ; les Arbalétriers à 0,22/s, 23 PV, 30 dégâts ; les Gardiens à 0,20/s, 110 PV, 22 dégâts. Les surcoûts des rangs militaires avancés deviennent 1,04 par rang au-delà de 8 et 1,06 au-delà de 15. À partir du niveau 5, la croissance des PV ennemis reçoit un facteur 0,90 par unité de difficulté au-delà de 3, celle des dégâts un facteur 0,94. Les effectifs et le débit restent inchangés. La première campagne de comparaison franchit les niveaux 1 à 5 en 3, 2, 3, 5 et 7 tentatives ; au niveau 6 elle reste en échec après 12 essais, mais atteint 829 éliminations au dernier essai. Ce résultat n'est pas une validation complète. Les anciennes batailles conservent leurs statistiques militaires et ennemies précédentes via balanceVersion. Correction du plafond de renforts manuels à 760 agents, compatible avec la limite de 800 et les 700 ennemis simultanés. Aucune modification des coffres, des gemmes ou des ressources détenues. Le test du rythme de campagne au-delà du niveau 5 reste prioritaire.
+
+
+## Version 0.11.0 — Geste du joueur et Autel du Geste
+
+Le joueur peut toucher ou balayer directement la horde dès la première nouvelle expédition, sans carte, gemme, charge de renfort ni recharge globale bloquante. Les collisions suivent les segments du doigt, ne touchent que les ennemis visibles avant la porte et sont traitées à 40 pas/s. Le débit de dégâts est borné par une réserve technique de deux coups équivalents, renouvelée continûment ; les coups partiels permettent de poursuivre le geste, avec une protection de 0,55 s par cible. Les Colosses reçoivent 65 % des dégâts du geste. Aucun geste automatique : le mode Auto continue de gérer l’armée et le pouvoir. Le bilan distingue les impacts, les dégâts et les éliminations attribués au joueur.
+
+Attaque de départ : 2,4 dégâts, rayon 7 et 3 coups équivalents/s. Au village, l’Autel du Geste coûte 35 or et donne immédiatement 2,8 dégâts, rayon 8, 3,2 coups/s. Trois rangs indépendants : impact ×1,22 (20 rangs, 35 or initial), amplitude +1,25 (10 rangs, 45 or), cadence ×1,15 (12 rangs, 50 or). Coûts ×1,36 par rang. L’autel et ses rangs repartent à zéro au prestige comme les bâtiments militaires. Les coffres, cartes, fusions et équipements en gemmes restent inchangés.
+
+Le tracé tactile est animé en temps réel, avec une traînée, des impacts locaux et des sons. Dans les nouvelles batailles, le bouton du pouvoir arme une visée manuelle ; un geste indique le premier relais de la Foudre, l’impact de l’Onde ou du Brasier, ou la porte pour le Rempart. Un raté ne consomme pas la recharge. Les pouvoirs gardent leurs effets, leur puissance et leurs plafonds de cibles antérieurs : la traînée persistante du Brasier et l’Onde réellement directionnelle restent le prochain chantier. Les anciennes batailles gardent leurs commandes d’origine ; lancer une nouvelle expédition pour utiliser le geste. Aucun changement de taille de horde.
+
+Comparaison sur six graines du niveau 1, cinq tentatives maximum, gestes idéalisés toutes les 0,2 s : armée auto seule 6/6 victoires en moyenne 3 tentatives ; armée améliorée + geste 6/6 en 2,5 tentatives ; investissement dans l’autel + armée initiale 6/6 en 3,33 tentatives ; investissement mixte 6/6 en 3 tentatives ; geste de base sans troupes 0/6. Ces mesures ne garantissent pas l’équilibre à tous les niveaux. Tests moteur : 74/74. Le scénario navigateur tactile a été ajouté mais n’a pas pu être exécuté localement faute de binaire Chromium.
+
+```sh
+node --test tests/*.test.cjs
+node tests/gesture-campaign.cjs
+CHROMIUM_PATH=/path/to/chromium node tests/browser.cjs
+```

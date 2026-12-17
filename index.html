@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101829">
   <title>They Are Here · Valbrume</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=0103">
+  <link rel="stylesheet" href="style.css?v=0110">
 </head>
 <body>
   <main>
@@ -36,7 +36,7 @@
         <div class="meter"><i id="horde"></i><em></em><em></em></div>
       </div>
       <div id="field">
-        <canvas id="battle" width="800" height="1020" aria-label="Champ de bataille. Touchez la horde pour viser si la foudre est équipée."></canvas>
+        <canvas id="battle" width="800" height="1020" aria-label="Champ de bataille. Touchez ou balayez la horde pour attaquer. Sélectionnez un pouvoir pour le viser."></canvas>
         <div class="line hp"><i id="health"></i><strong id="pc"></strong></div>
       </div>
       <section id="orders">
@@ -46,15 +46,15 @@
           <div id="reserve"></div>
           <button id="enchant"></button>
         </div>
-        <div id="hint"></div>
+        <div id="gestureStatus" hidden></div><div id="hint"></div>
       </section>
     </section>
     <aside id="toast" role="status" hidden></aside>
     <div id="modal" hidden><div id="box" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div></div>
   </main>
-  <script src="engine.js?v=0103"></script>
-  <script src="world.js?v=0103"></script>
-  <script src="icons.js?v=0103"></script>
-  <script src="app.js?v=0103"></script>
+  <script src="engine.js?v=0110"></script>
+  <script src="world.js?v=0110"></script>
+  <script src="icons.js?v=0110"></script>
+  <script src="app.js?v=0110"></script>
 </body>
 </html>

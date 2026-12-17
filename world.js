@@ -159,9 +159,9 @@ const World=(()=>{
     }
     // Le premier plan se développe avec les quartiers réellement construits.
     for(const a of [[72,166,35],[120,170,34],[247,175,35],[404,199,45],[449,189,37]])house(...a,R()>.34?'#ad4939':'#386279');
-    const plots=[['blade',90,230,48,'#386279'],['pike',141,201,43,'#426b94'],['bomb',267,229,44,'#ab6441'],['bow',56,194,43,'#537954'],['ward',433,240,52,'#685c91'],['vault',350,225,43,'#ad843d']];
+    const plots=[['blade',90,230,48,'#386279'],['pike',141,201,43,'#426b94'],['bomb',267,229,44,'#ab6441'],['bow',56,194,43,'#537954'],['ward',433,240,52,'#685c91'],['vault',350,225,43,'#ad843d'],['gesture',320,192,34,'#7565a8']];
     for(const [k,x,y,size,color] of plots){
-      const lv=k==='vault'?Number(!!village?.vault.built):village?.levels[k]||0;
+      const lv=k==='vault'?Number(!!village?.vault.built):k==='gesture'?(village?.gesture?.built?1+village.gesture.impact+village.gesture.width+village.gesture.tempo:0):village?.levels[k]||0;
       if(!lv){disk(x,y,size*.48,'#252d39',.32);box(x-9,y-4,18,2,'#787066');continue}
       const tier=Math.min(3,1+Math.floor((lv-1)/6));
       house(x,y,size+(tier-1)*7,color);
@@ -485,7 +485,7 @@ const World=(()=>{
   function battlefield(canvas,b){
     const H=b.height;
     const {bg,lights}=landscape(b),ctx=canvas.getContext('2d',{alpha:false});
-    const marks=sheet(W,H),stains=brush(marks),fx=[];
+    const marks=sheet(W,H),stains=brush(marks),fx=[],trail=[];
     const halo=sheet(56,56);brush(halo).glow(28,28,28,'#ffaf4699','#ffad4000');
     // Le fond est indépendant de la simulation. Les positions sont interpolées
     // entre les deux derniers pas, même à 60, 90 ou 120 Hz.
@@ -498,6 +498,10 @@ const World=(()=>{
       const rect=canvas.getBoundingClientRect(),v=viewport(rect.width,rect.height);
       return {x:(clientX-rect.left-v.x)/v.scale,y:(clientY-rect.top-v.y)/v.scale};
     }
+    function trace(a,z,color){
+      trail.push({a,z,color,t:performance.now()});if(trail.length>90)trail.shift();
+    }
+    function clearTrail(){trail.length=0}
     function paint(alpha){
       const s=b.s,t=s.t;
       const width=Math.max(1,Math.round(canvas.clientWidth*2)),height=Math.max(1,Math.round(canvas.clientHeight*2));
@@ -564,6 +568,9 @@ const World=(()=>{
           ctx.lineWidth=5;ctx.strokeStyle='#408eff88';ctx.stroke();
           ctx.lineWidth=1.6;ctx.strokeStyle='#efffff';
           ctx.fillRect(f.tx-1.5,f.ty-1.5,3,3);
+        }else if(f.type==='swipeHit'){
+          ctx.lineWidth=1.6;ctx.arc(f.x,f.y,f.size*(.6+q*.7),0,Math.PI*2);
+          for(let j=0;j<4;j++){const a=j*Math.PI/2+.5,r=f.size*(.5+q);ctx.moveTo(f.x+Math.cos(a)*r,f.y+Math.sin(a)*r);ctx.lineTo(f.x+Math.cos(a)*(r+4),f.y+Math.sin(a)*(r+4))}
         }else if(f.type==='cut')ctx.arc(f.x,f.y,f.size,-2+q*4,q*4);
         else if(f.type==='line'){ctx.moveTo(f.x,f.y);ctx.lineTo(f.tx,f.ty)}
         else if(f.type==='fall'){
@@ -574,7 +581,18 @@ const World=(()=>{
         }
         ctx.stroke();
       }
-      ctx.globalAlpha=1;
+      // La traînée repose sur le temps réel, pas la vitesse de simulation.
+      // Les segments restent exactement alignés sur le geste même au dézoom.
+      const now=performance.now();ctx.lineCap='round';ctx.lineJoin='round';
+      for(let i=trail.length-1;i>=0;i--){
+        const f=trail[i],q=(now-f.t)/190;
+        if(q>=1){trail.splice(i,1);continue}
+        ctx.globalAlpha=(1-q)*.25;ctx.strokeStyle=f.color;ctx.lineWidth=12*(1-q)+2;
+        ctx.beginPath();ctx.moveTo(f.a.x,f.a.y);ctx.lineTo(f.z.x,f.z.y);ctx.stroke();
+        ctx.globalAlpha=(1-q)*.9;ctx.lineWidth=2.2*(1-q)+.5;ctx.strokeStyle='#e7fbff';ctx.stroke();
+        if(f.a.x===f.z.x&&f.a.y===f.z.y){ctx.beginPath();ctx.arc(f.z.x,f.z.y,5+q*7,0,Math.PI*2);ctx.stroke()}
+      }
+      ctx.lineCap='butt';ctx.lineJoin='miter';ctx.globalAlpha=1;
     }
     let falls=0;
     function consume(events){
@@ -587,12 +605,12 @@ const World=(()=>{
           }
           stains.disk(f.x,f.y,f.size+2,'#30193255',.67);
         }
-        f.life=f.type==='arc' ? .26:f.type==='fall' ? 0.36:f.type==='line'||f.type==='cut' ? 0.17:.48;
+        f.life=f.type==='swipeHit' ? .23:f.type==='arc' ? .26:f.type==='fall' ? 0.36:f.type==='line'||f.type==='cut' ? 0.17:.48;
         f.t=b.s.t;
         if(fx.length<190)fx.push(f);
       }
     }
-    return {paint,consume,point};
+    return {paint,consume,point,trace,clearTrail};
   }
   return {panorama,battlefield,sprite};
 })();

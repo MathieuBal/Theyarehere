@@ -13,11 +13,11 @@ const bar=(id,p)=>$(id).style.transform='scaleX('+clamp(p,0,1)+')';
 let v=Siege.village(),battle=null,view=null,paused=false,speed=1,tab='village',message='',audio,toastTimer;
 let prev=0,acc=0,hudAt=0,saveAt=0,panAt=0;
 let pan=World.panorama($('village'),v),panKey='';
-let missionPage=0;
+let missionPage=0,pointer=null,aiming=false;
 const portraits=new Map();
 const unitArt=k=>{if(!portraits.has(k))portraits.set(k,World.sprite(k,false,0).toDataURL());return '<img class="unitPortrait" alt="" src="'+portraits.get(k)+'">'};
 const unitStats=s=>'<div class="unitStats"><span><b>'+fmt(s.hit)+'</b><small>DGT</small></span><span><b>'+fmt(s.hp)+'</b><small>PV</small></span><span><b>'+rate(s.rate)+'</b><small>/s</small></span></div>';
-const villageKey=()=>JSON.stringify([v.vault.built,...keys.map(k=>v.levels[k]?Math.min(3,1+Math.floor((v.levels[k]-1)/6)):0)]);
+const villageKey=()=>JSON.stringify([v.vault.built,v.gesture?.built,v.gesture?.impact,v.gesture?.width,v.gesture?.tempo,...keys.map(k=>v.levels[k]?Math.min(3,1+Math.floor((v.levels[k]-1)/6)):0)]);
 function refreshPan(){const key=villageKey();if(key!==panKey){panKey=key;pan=World.panorama($('village'),v);panAt=0}}
 const main=document.querySelector('main');
 const tabs={village:['Le village','Village','village'],missions:['Expéditions','Expéditions','map'],collection:['Sanctuaire','Sanctuaire','heroes']};
@@ -34,7 +34,11 @@ function valid(data){
   if(u.equippedHero&&!Object.hasOwn(heroes,u.equippedHero)||u.equippedPower&&!Object.hasOwn(powers,u.equippedPower))return false;
   if(u.vault?.gem!==undefined&&(!num(u.vault.gem)||u.vault.gem>10))return false;
   if(u.gear!==undefined&&(!u.gear||typeof u.gear!=='object'||!Object.entries(u.gear).every(([k,r])=>Object.hasOwn(heroes,k)&&r&&typeof r==='object'&&Object.entries(r).every(([slot,rank])=>Object.hasOwn(Siege.gearSlots,slot)&&num(rank)&&rank<=5))))return false;
+  if(u.gesture!==undefined&&(!u.gesture||typeof u.gesture.built!=='boolean'||!Object.keys(Siege.gestureLimits).every(k=>num(u.gesture[k])&&u.gesture[k]<=Siege.gestureLimits[k]&&(u.gesture.built||u.gesture[k]===0))))return false;
   if(!s)return true;
+  if(s.swipeVersion!==undefined&&![0,1].includes(s.swipeVersion))return false;
+  if(s.swipeCredit!==undefined&&(!Number.isFinite(s.swipeCredit)||s.swipeCredit<0||s.swipeCredit>2))return false;
+  if(s.swipeHits!==undefined&&!num(s.swipeHits)||s.swipeKills!==undefined&&(!num(s.swipeKills)||s.swipeKills>s.kills)||s.swipeDamage!==undefined&&(!Number.isFinite(s.swipeDamage)||s.swipeDamage<0))return false;
   if(data.version===3&&(!num(s.limit)||!s.limit))return false;
   if(s.limit&&(!num(s.spawned)||s.spawned>s.limit||s.kills+s.breaches>s.spawned||
      !['waiting','active','down','escaped'].includes(s.boss)))return false;
@@ -123,7 +127,7 @@ function restore(){
     revision=data?.revision||0;
     writable=true;
     if(data?.v?.levels?.blade&&data.v.collection){
-      v={...v,...data.v,vault:{...v.vault,...data.v.vault}};speed=[1,2,4,8].includes(data.speed)?data.speed:1;
+      v={...v,...data.v,vault:{...v.vault,...data.v.vault},gesture:{...v.gesture,...data.v.gesture}};speed=[1,2,4,8].includes(data.speed)?data.speed:1;
       if(data.s?.army&&!data.s.limit&&!data.s.result){
         v.gold+=data.s.coins||0;
         show('village');toast('Ancienne expédition terminée · Or récupéré');return;
@@ -172,7 +176,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.10.3',
+  modal('Options','Valbrume · 0.11.0',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -216,7 +220,7 @@ $('nav').innerHTML=Object.entries(tabs).map(([k,t])=>'<button data-tab="'+k+'">'
 $('nav').onclick=e=>{const el=e.target.closest('button');if(el){if(el.dataset.tab==='missions'&&tab!=='missions')missionPage=0;show(el.dataset.tab)}};
 function show(k,keepScroll=false){
   const pos=keepScroll?$('content').scrollTop:0;
-  tab=k;view=null;battle=null;paused=false;
+  cancelGesture();tab=k;view=null;battle=null;paused=false;
   main.classList.remove('playing');$('home').classList.toggle('sub',tab!=='village');
   closeBox();$('home').hidden=false;$('game').hidden=true;$('toast').hidden=true;
   $('title').textContent=tabs[tab][0];
@@ -234,12 +238,13 @@ function show(k,keepScroll=false){
   $('content').scrollTop=pos;panAt=0;save();
 }
 function village(){
-  const built=keys.filter(k=>v.levels[k]).length+Number(v.vault.built);
+  const built=keys.filter(k=>v.levels[k]).length+Number(v.vault.built)+Number(v.gesture?.built);
+  const gs=Siege.gestureStats(v);
   const open=keys.filter((k,i)=>!v.levels[k]&&i<v.maxLevel);
   const income=Siege.incomeReference(v);
-  let html='<div class="villageOverview"><div><small>Campagne</small><strong>Niv. '+v.maxLevel+'</strong></div><div><small>Quartiers</small><strong>'+built+' / 6</strong></div><button id="legacy">★ '+v.stars+'<small>Prestige</small></button></div>';
+  let html='<div class="villageOverview"><div><small>Campagne</small><strong>Niv. '+v.maxLevel+'</strong></div><div><small>Quartiers</small><strong>'+built+' / 7</strong></div><button id="legacy">★ '+v.stars+'<small>Prestige</small></button></div>';
   if(open.length)html+='<p class="notice">'+open.map(k=>troops[k].building).join(', ')+' · Construction disponible</p>';
-  html+=heading('Quartier militaire',''+(built-Number(v.vault.built))+' / 5')+'<div class="districts">';
+  html+=heading('Quartier militaire',''+(built-Number(v.vault.built)-Number(v.gesture?.built))+' / 5')+'<div class="districts">';
   for(const [i,k] of keys.entries()){
     const u=troops[k],lv=v.levels[k],cost=quote(v,k),locked=!lv&&i>=v.maxLevel,st=stats(k,v);
     html+='<button id="build-'+k+'" class="district '+(locked?'locked':lv?'owned':'available')+'" '+(locked?'disabled':'')+'><span class="districtTop">'+unitArt(k)+'<span><b>'+u.building+'</b><small>'+u.name+'</small></span></span>'+
@@ -248,8 +253,10 @@ function village(){
   }
   html+='</div>'+heading('Quartier économique','Trésorerie')+
     '<button id="vault" class="card building vaultCard">'+art('gold')+'<span class="info"><b>Trésorerie</b><small>'+(v.vault.built?Siege.dropRate(v)+' % de chance · +'+(25*v.vault.value)+' % de valeur':'Améliorer les revenus et la taille de horde')+'</small><small>Référence : '+fmt(income)+' or / horde complète</small></span><span class="cost">'+(v.vault.built?'Gérer ›':currency(30))+'</span></button>';
+  html+=heading('Quartier des arcanes','Geste du joueur')+
+    '<button id="gestureHall" class="card building gestureCard">'+art('gesture')+'<span class="info"><b>Autel du Geste</b><small>'+rate(gs.damage)+' DGT · '+rate(gs.tempo)+' coups/s (soutenus)</small><small>'+(v.gesture.built?'Portée '+rate(gs.radius)+' · 3 spécialisations':'Balayage gratuit · renforcer ta propre attaque')+'</small></span><span class="cost">'+(v.gesture.built?'Gérer ›':currency(Siege.gestureCost(v,'built')))+'</span></button>';
   $('content').innerHTML=html;
-  $('legacy').onclick=prestige;$('vault').onclick=vaultMenu;
+  $('legacy').onclick=prestige;$('vault').onclick=vaultMenu;$('gestureHall').onclick=gestureMenu;
   for(const k of keys)$('build-'+k).onclick=()=>purchase(k);
   $('depart').innerHTML='<div class="launchInfo"><div><small>Prochaine expédition</small><b>'+place(v.maxLevel)+'</b></div><span>'+fmt(Siege.total(v.maxLevel,v))+' ennemis</span></div><button class="action" id="launch">'+icon('swords')+'Défendre le village <span>Niv. '+v.maxLevel+'</span></button>';
   $('launch').onclick=()=>start(v.maxLevel);
@@ -290,6 +297,26 @@ function vaultMenu(){
     $('less').onclick=()=>{t.extra=Math.max(0,t.extra-1);save();vaultMenu()};
     $('more').onclick=()=>{t.extra=Math.min(t.size,t.extra+1);save();vaultMenu()};
   }
+}
+function gestureMenu(){
+  const g=v.gesture,st=Siege.gestureStats(v);
+  let html='<div class="line trainingHead">'+art('gesture')+'<span>Attaque du joueur<small>'+fmt(v.gold)+' or disponible</small></span></div>'+
+    '<div class="unitStats"><span><b>'+rate(st.damage)+'</b><small>DGT</small></span><span><b>'+rate(st.radius)+'</b><small>Portée</small></span><span><b>'+rate(st.tempo)+'</b><small>Coups/s</small></span></div>'+
+    '<p>Touche ou balaie les ennemis à volonté. Ton geste reste gratuit ; sa puissance soutenue est répartie entre les cibles touchées. La même créature doit se rétablir brièvement avant un nouvel impact.</p>';
+  if(!g.built){
+    const cost=Siege.gestureCost(v,'built');
+    html+='<p>La construction renforce déjà ton attaque (2,4 → 2,8 dégâts, 7 → 8 de portée, 3 → 3,2 coups/s), puis ouvre trois spécialisations. L’or investi ici ne renforce pas tes troupes ni ta trésorerie.</p><button class="action" data-gesture="built" '+(v.gold<cost?'disabled':'')+'>Construire '+currency(cost)+'</button>';
+  }else{
+    for(const [k,name,prop] of [['impact','Impact','damage'],['width','Amplitude','radius'],['tempo','Cadence','tempo']]){
+      const cost=Siege.gestureCost(v,k),max=g[k]>=Siege.gestureLimits[k],next=Siege.gestureStats(v,k)[prop];
+      html+='<button class="training" data-gesture="'+k+'" '+(max||cost>v.gold?'disabled':'')+'><span>'+name+' · Rang '+g[k]+'<small>'+rate(st[prop])+(max?'':' → '+rate(next))+'</small><span class="trainingMeta">'+Math.round(100*cost/Math.max(1,Siege.incomeReference(v)))+' % du revenu de référence</span></span>'+(max?'Max.':currency(cost))+'</button>';
+    }
+  }
+  modal('Autel du Geste','Quartier des arcanes',html+'<button id="cancel">Retour au village</button>');
+  $('cancel').onclick=closeBox;
+  for(const btn of $('box').querySelectorAll('[data-gesture]'))btn.onclick=()=>{
+    if(Siege.improveGesture(v,btn.dataset.gesture)){closeBox();show('village',true);gestureMenu();tone(790,.2)}
+  };
 }
 function purchase(k){
   const t=troops[k],lv=v.levels[k],before=stats(k,v),r=Siege.ranks(v,k);
@@ -387,7 +414,7 @@ function heroEquipment(){
 }
 function start(n,saved){
   if(n<1||n>v.maxLevel)return;
-  closeBox();main.classList.add('playing');$('toast').hidden=true;
+  cancelGesture();closeBox();main.classList.add('playing');$('toast').hidden=true;
   $('game').hidden=false;$('home').hidden=true;
   battle=new Battle(v,n,saved,1+Math.floor(Math.random()*2147483646));view=World.battlefield($('battle'),battle);
   $('level').textContent='Niveau '+n;$('place').textContent=place(n,!battle.s.mapVersion);
@@ -401,6 +428,7 @@ function start(n,saved){
     return '<button class="squad" data-unit="'+k+'" aria-label="Appeler '+u.pack+' '+u.name+' pour une charge">'+unitArt(k)+'<b>'+u.name+'<small>Niv. '+v.levels[k]+' · '+u.role+'</small></b><span class="pack">+'+u.pack+'</span><span class="progress"><i id="progress-'+k+'"></i></span></button>';
   }).join('');
   $('reserve').innerHTML='Charges <div class="charges">'+[0,1,2].slice(0,battle.reserve).map(i=>'<span><i id="bar-'+i+'"></i></span>').join('')+'</div>';
+  $('gestureStatus').hidden=!battle.s.swipeVersion;
   $('enchant').hidden=!battle.pl;
   if(battle.pl)$('enchant').innerHTML=icon(v.equippedPower)+'<span id="spellName"></span>';
   paused=false;acc=0;prev=performance.now();saveAt=prev+8000;
@@ -424,8 +452,15 @@ function hud(){
   for(let i=0;i<battle.reserve;i++)$('bar-'+i).style.height=clamp(s.energy-i,0,1)*100+'%';
   for(const el of $('troops').children)el.disabled=s.energy<1;
   if(battle.pl){
-    $('enchant').disabled=s.skill>0||(v.equippedPower==='repair'&&s.hp>=100);
-    set($('spellName'),powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':''));
+    const ready=s.skill<=0&&(v.equippedPower!=='repair'||s.hp<100);
+    if(!ready&&aiming)cancelGesture();
+    $('enchant').disabled=!ready;
+    $('enchant').classList.toggle('aiming',aiming);$('enchant').setAttribute('aria-pressed',String(aiming));
+    set($('spellName'),(aiming?'Annuler · ':'')+powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':battle.s.swipeVersion&&!aiming?' · Viser':''));
+  }
+  if(battle.s.swipeVersion){
+    set($('gestureStatus'),s.swipeHits?'Geste · '+fmt(Math.round(s.swipeDamage))+' dégâts · '+s.swipeKills+' élim.':'Geste · '+rate(battle.gestureSpec.damage)+' dégâts par coup');
+    if(aiming){set($('hint'),v.equippedPower==='repair'?'Vise devant la porte.':v.equippedPower==='storm'?'Trace depuis le premier ennemi.':'Trace vers le groupe à toucher.');return}
   }
   if(boss){
     const percent=Math.floor(100*(boss.max-boss.hp)/boss.max);
@@ -437,6 +472,7 @@ function hud(){
     set($('hint'),s.hordeMode?'Derniers ennemis : tiens la porte !':'Le Colosse approche. Prépare tes renforts !');
     return;
   }
+  if(s.swipeVersion){set($('hint'),s.auto?'Balaie la horde · tes renforts restent automatiques.':s.energy<1?'Balaie la horde · renfort dans '+Math.ceil((1-s.energy)*(battle.perk('bolt')?4:8))+' s':'Balaie la horde ou appelle des renforts.');return}
   set($('hint'),s.auto?'Renforts et tactiques automatiques.':s.energy<1?'Prochaine charge dans '+Math.ceil((1-s.energy)*(battle.perk('bolt')?4:8))+' s · L’armée avance seule.':battle.pl&&v.equippedPower==='storm'?'Touche la horde pour viser la foudre.':'Touche une unité pour appeler son groupe.');
 }
 $('troops').onclick=e=>{
@@ -453,30 +489,80 @@ $('auto').onclick=()=>{
   battle.s.auto=v.auto=!v.auto;hud();save();
   toast(v.auto?'La défense est automatisée.':'Tu commandes les renforts et les tactiques.');
 };
-$('enchant').onclick=()=>{if(!paused&&battle.power()){tone(310,.5);hud()}};
+$('enchant').onclick=()=>{
+  if(paused||!battle)return;
+  if(!battle.s.swipeVersion){if(battle.power()){tone(310,.5);hud()}return}
+  if(aiming){cancelGesture();hud();return}
+  if(battle.s.skill>0)return;
+  aiming=true;battle.manualAim=true;hud();
+};
 function zap(x,y){
   if(paused||!battle)return;
   if(!battle.pl||v.equippedPower!=='storm')return;
   if(battle.strike(x,y)){tone(128,.32,'triangle',.09);hud()}
   else toast(battle.s.skill>0?'Foudre en recharge':'Vise un groupe de la horde.');
 }
-$('battle').onpointerdown=e=>{
-  if(!battle||!view)return;
-  const {x,y}=view.point(e.clientX,e.clientY);
-  if(x>=0&&x<=Siege.W&&y>=0&&y<=battle.height)zap(x,y);
+const field=$('battle');
+function cancelGesture(){
+  const id=pointer?.id;pointer=null;aiming=false;
+  if(id!=null&&field.hasPointerCapture?.(id))field.releasePointerCapture(id);
+  if(battle){battle.clearSwipe();battle.manualAim=false}
+  view?.clearTrail();
+}
+const inside=p=>p&&p.x>=0&&p.x<=Siege.W&&p.y>=0&&p.y<=battle.height;
+const spellColors={storm:'#a5eaff',wave:'#84d9ff',fire:'#ffac61',repair:'#91ffc0'};
+field.onpointerdown=e=>{
+  if(paused||!battle||!view||battle.s.result||battle.s.choice!==null||pointer||e.isPrimary===false||e.button!==0)return;
+  const p=view.point(e.clientX,e.clientY);
+  if(!inside(p))return;
+  if(!battle.s.swipeVersion){zap(p.x,p.y);return}
+  e.preventDefault();field.setPointerCapture?.(e.pointerId);
+  pointer={id:e.pointerId,start:p,last:p,moved:false,spell:aiming?v.equippedPower:null};
+  view.trace(p,p,pointer.spell?spellColors[pointer.spell]:'#c5f5ff');
 };
+function dragPoint(e){
+  if(!pointer||e.pointerId!==pointer.id||paused||!battle||!view)return;
+  const p=view.point(e.clientX,e.clientY);
+  if(!inside(p)){pointer.last=null;return}
+  const a=pointer.last;
+  if(!a){pointer.last=p;pointer.moved=true;return}
+  if(Math.hypot(p.x-a.x,p.y-a.y)<1.5)return;
+  pointer.moved=true;pointer.last=p;
+  view.trace(a,p,pointer.spell?spellColors[pointer.spell]:'#c5f5ff');
+  if(!pointer.spell)battle.queueSwipe(a,p);
+}
+field.onpointermove=e=>{
+  if(!pointer||pointer.id!==e.pointerId)return;
+  e.preventDefault();
+  const events=e.getCoalescedEvents?.();
+  for(const ev of events?.length?events:[e])dragPoint(ev);
+};
+field.onpointerup=e=>{
+  if(!pointer||pointer.id!==e.pointerId)return;
+  dragPoint(e);
+  const p=view.point(e.clientX,e.clientY),g=pointer;pointer=null;
+  if(field.hasPointerCapture?.(e.pointerId))field.releasePointerCapture(e.pointerId);
+  if(!inside(p)||paused)return;
+  if(g.spell){
+    const dest=g.spell==='storm'?g.start:p;
+    if(battle.power(dest.x,dest.y)){aiming=false;battle.manualAim=false;tone(310,.22,'triangle',.06);hud()}
+    else toast(g.spell==='repair'?'Vise la porte endommagée.':'Vise un groupe d’ennemis.');
+  }else if(!g.moved){battle.queueSwipe(p,p)}
+};
+field.onpointercancel=e=>{if(pointer?.id===e.pointerId)cancelGesture()};
+field.onlostpointercapture=e=>{if(pointer?.id===e.pointerId)cancelGesture()};
 function resume(){closeBox();paused=false;acc=0;prev=performance.now();hud()}
 function pause(){
   if(!battle||paused||battle.s.result||battle.s.choice!==null)return;
-  paused=true;save();
-  modal('En pause',place(battle.n,!battle.s.mapVersion),'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Le mode auto gère les Lames, les pouvoirs équipés et les choix tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
+  cancelGesture();paused=true;save();
+  modal('En pause',place(battle.n,!battle.s.mapVersion),'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Balaie ou touche la horde pour l’attaquer directement dans les nouvelles expéditions. Les pouvoirs équipés se visent avec leur bouton. Le mode auto conserve les renforts et les tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
   $('resume').onclick=resume;
   $('audio').onclick=()=>{v.sound=!v.sound;set($('audio'),v.sound?'Couper le son':'Activer le son');save()};
   $('quit').onclick=()=>{battle.settle('retreat');closeBox();show('village')};
 }
 $('pause').onclick=pause;
 function offer(){
-  const s=battle.s;paused=true;
+  const s=battle.s;cancelGesture();paused=true;
   modal('Choisis un avantage','Conseil de guerre · '+(s.choice+1)+' / 2',
     '<p>Actif jusqu’à la fin de cette expédition.</p><div class="picks">'+choices[s.choice].map((c,i)=>'<button data-pick="'+i+'">'+icon(c.icon)+'<b>'+c.name+'</b><small>'+c.desc+'</small><span>Choisir</span></button>').join('')+'</div>');
   for(const el of $('box').querySelectorAll('[data-pick]'))el.onclick=()=>{
@@ -484,12 +570,12 @@ function offer(){
   };
 }
 function result(){
-  paused=true;const {n,s}=battle,win=s.result.reason==='win',k=keys[n];
+  cancelGesture();paused=true;const {n,s}=battle,win=s.result.reason==='win',k=keys[n];
   const d=s.duel;
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
   const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n,!s.mapVersion),
-    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
+    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   $('backVillage').onclick=()=>{closeBox();show('village')};
   $('next').onclick=()=>start(win?n+1:n);
   tone(win?830:133,.6,'triangle',.08);
@@ -525,6 +611,7 @@ function frame(t){
     for(const e of battle.events){
       if(e.type==='boss'){toast(battle.s.hordeMode?'Colosse dans la horde · Brèche : 20 PC':'Colosse · S’il passe, la porte tombe !');tone(102,.5,'triangle',.12)}
       else if(e.type==='breach')tone(95,.12,'triangle');
+      else if(e.type==='swipeHit'&&e.x%3<1)tone(430,.045,'triangle',.018);
       else if(e.type==='cut'&&e.x%8<1)tone(350,.044,'triangle',.018);
     }
     view.consume(battle.events);battle.events.length=0;

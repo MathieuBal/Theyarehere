@@ -48,6 +48,32 @@ const Siege = (() => {
     {count:3,fork:245,bend:28,cycle:410,shape:0}
   ];
   const mapProfile=n=>n<=6?null:profiles[(n-7)%profiles.length];
+  // Le geste de base est gratuit. L'autel est un investissement militaire distinct.
+  const gesture=()=>({built:false,impact:0,width:0,tempo:0});
+  const gestureLimits={impact:20,width:10,tempo:12};
+  function gestureCost(v,k){
+    if(k==='built')return 35;
+    if(!Object.hasOwn(gestureLimits,k))return Infinity;
+    return Math.round(({impact:35,width:45,tempo:50})[k]*1.36**(v.gesture?.[k]||0));
+  }
+  function gestureStats(v,preview){
+    const g=v.gesture||gesture(),rank=k=>clamp((g.built?g[k]||0:0)+(preview===k?1:0),0,gestureLimits[k]);
+    return {damage:(g.built?2.8:2.4)*1.22**rank('impact'),radius:(g.built?8:7)+1.25*rank('width'),tempo:(g.built?3.2:3)*1.15**rank('tempo')};
+  }
+  function improveGesture(v,k){
+    if(k!=='built'&&!Object.hasOwn(gestureLimits,k))return false;
+    const g=v.gesture||gesture(),cost=gestureCost(v,k);
+    if(k==='built'?g.built:!g.built||g[k]>=gestureLimits[k])return false;
+    if(v.gold<cost)return false;
+    v.gesture=g;v.gold-=cost;
+    if(k==='built')g.built=true;else g[k]++;
+    return true;
+  }
+  function segmentDistance(x,y,p,q){
+    const dx=q.x-p.x,dy=q.y-p.y,len=dx*dx+dy*dy;
+    const t=len?clamp(((x-p.x)*dx+(y-p.y)*dy)/len,0,1):0;
+    return {d:(x-p.x-t*dx)**2+(y-p.y-t*dy)**2,t};
+  }
   const treasury=()=>({built:false,chance:0,value:0,size:0,extra:0,gem:0});
   const total=(n,v)=>Math.min(60000,Math.round(Math.min(40000,100*2**(n-1))*(1+(v?.vault.extra||0)*.25)));
   // Les grandes hordes restent finies : accélérer leur arrivée sans augmenter le plafond simultané.
@@ -88,7 +114,7 @@ const Siege = (() => {
     return {lv,need:lv+1,part:count-lv*(lv+1)/2};
   }
   function village() {
-    return {vault:treasury(),training:{},prestige:0,stars:0,legacy:{income:0,armor:0,force:0,tempo:0},fallen:0,gold:0,gems:0,levels:{blade:1},maxLevel:1,records:{},collection:{heroes:{},powers:{}},
+    return {vault:treasury(),gesture:gesture(),training:{},prestige:0,stars:0,legacy:{income:0,armor:0,force:0,tempo:0},fallen:0,gold:0,gems:0,levels:{blade:1},maxLevel:1,records:{},collection:{heroes:{},powers:{}},
       equippedHero:null,equippedPower:null,gear:{},auto:false,sound:true};
   }
   function reward(v){
@@ -100,7 +126,7 @@ const Siege = (() => {
     if(!gain)return false;
     const seedGold=restartGold(v);
     v.stars+=gain;v.prestige++;v.fallen=0;
-    v.gold=seedGold;v.vault=treasury();v.training={};v.levels={blade:1};v.maxLevel=1;
+    v.gold=seedGold;v.vault=treasury();v.gesture=gesture();v.training={};v.levels={blade:1};v.maxLevel=1;
     for(const n of Object.keys(v.records))v.records[n]={claimed:v.records[n].claimed||{}};
     return true;
   }
@@ -314,6 +340,11 @@ const Siege = (() => {
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
         fires:[],result:null,auto:v.auto};
       this.s.hordeMode??=!saved;
+      this.s.swipeVersion??=saved?0:1;
+      this.gestureSpec=gestureStats(v);
+      this.s.swipeCredit??=2;
+      this.s.swipeHits??=0;this.s.swipeKills??=0;this.s.swipeDamage??=0;
+      this.swipeSegments=[];this.manualAim=false;
       this.s.balanceVersion=balanceVersion;
       this.s.collectionVersion=collectionVersion;
       this.s.gemRate??=saved?Math.min(.0015,12/(saved.limit||total(n,v))):gemChance(total(n,v),v.vault.gem||0);
@@ -379,6 +410,45 @@ const Siege = (() => {
       this.s.energy-=1;
       for(let i=0;i<troops[k].pack;i++)this.add(k,this.s.id%this.map.count,this.gate+this.rand()*12);
       this.emit('ring',200,this.gate,49,'#63ffea');return true;
+    }
+    // Les événements tactiles sont regroupés jusqu'au prochain pas fixe.
+    // Les crédits internes bornent les dégâts dans le temps, sans recharge
+    // bloquante ni bouton : un contact peut infliger une fraction de coup.
+    queueSwipe(p,q){
+      if(!this.s.swipeVersion||this.s.result||this.s.choice!==null||this.swipeSegments.length>=32)return false;
+      const valid=pt=>pt&&Number.isFinite(pt.x)&&Number.isFinite(pt.y)&&pt.x>=0&&pt.x<=W&&pt.y>=0&&pt.y<=this.height;
+      if(!valid(p)||!valid(q))return false;
+      this.swipeSegments.push([{x:p.x,y:p.y},{x:q.x,y:q.y}]);
+      return true;
+    }
+    clearSwipe(){this.swipeSegments.length=0}
+    applySwipe(dt){
+      const s=this.s,spec=this.gestureSpec;
+      if(!s.swipeVersion)return;
+      s.swipeCredit=Math.min(2,s.swipeCredit+dt*spec.tempo);
+      if(!this.swipeSegments.length)return;
+      const segments=this.swipeSegments.splice(0);
+      if(s.swipeCredit<.025)return;
+      const targets=[];
+      for(const a of s.army){
+        if(!a.foe||a.hp<=0||a.y<0||a.y>this.gate||(a.swipedUntil||0)>s.t)continue;
+        const r=spec.radius+a.r*.45;
+        for(let i=0;i<segments.length;i++){
+          const [p,q]=segments[i],m=segmentDistance(a.x,a.y,p,q);
+          if(m.d<=r*r){targets.push({a,order:i+m.t,d:m.d});break}
+        }
+      }
+      targets.sort((a,b)=>a.order-b.order||a.d-b.d||a.a.id-b.a.id);
+      for(const {a} of targets){
+        if(s.swipeCredit<.025)break;
+        const part=Math.min(1,s.swipeCredit),damage=spec.damage*part*(a.k==='boss'?.65:1);
+        s.swipeCredit=Math.max(0,s.swipeCredit-part);
+        a.swipedUntil=s.t+.55;
+        s.swipeHits++;s.swipeDamage+=Math.min(a.hp,damage);
+        this.hurt(a,damage);
+        if(a.hp<=0)s.swipeKills++;
+        this.emit('swipeHit',a.x,a.y,a.r+3,'#b9edff');
+      }
     }
     hurt(a,dmg){
       if(a.hp<=0)return;
@@ -490,15 +560,16 @@ const Siege = (() => {
       return powers[key].cd/(1+Math.max(0,this.pl-4)*.18);
     }
     heal(){return Math.min(60,6+4*(this.pl-1))}
-    power(){
+    power(x,y){
       const s=this.s,k=this.v.equippedPower;
       if(s.result||s.choice!==null||!k||!this.pl||s.skill>0)return false;
-      if(k==='storm')return this.strike();
+      if(k==='storm')return this.strike(x,y);
       if(k==='repair'){
-        if(s.hp>=100)return false;
+        if(s.hp>=100||x!=null&&(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(y-this.gate)>65||Math.abs(x-200)>95))return false;
         s.hp=Math.min(100,s.hp+this.heal());this.emit('ring',200,this.gate,80,'#66ffad');
       }else{
-        const f=this.focus();if(!f)return false;
+        const f=x==null?this.focus():Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=W&&y>=0&&y<=this.gate?{x,y}:null;if(!f)return false;
+        if(x!=null&&!this.areaTargets(f.x,f.y,(k==='wave'?26:22)+3*(this.pl-1),true,1).length)return false;
         if(k==='wave')this.burst(f.x,f.y,26+3*(this.pl-1),4*this.magic,'#81ceff',.25+.04*(this.pl-1),arcLimit(this.pl));
         else s.fires.push({x:f.x,y:f.y,time:4,tick:0});
       }
@@ -593,7 +664,7 @@ const Siege = (() => {
         if(f.time<=0)s.fires.splice(i,1);
       }
       if(s.auto){
-        if(s.skill<=0&&this.pl&&(this.v.equippedPower!=='repair'||s.hp<=100-this.heal()))this.power();
+        if(!this.manualAim&&s.skill<=0&&this.pl&&(this.v.equippedPower!=='repair'||s.hp<=100-this.heal()))this.power();
         if(s.energy>=1&&friend<18){
           const f=this.focus();
           if(f&&f.y>this.line+40)this.pack('blade');
@@ -827,7 +898,7 @@ const Siege = (() => {
     step() {
       const dt=DT,s=this.s;
       if(s.result||s.choice!==null)return;
-      s.t+=dt;this.produce(dt);this.neighbors();
+      s.t+=dt;this.produce(dt);this.applySwipe(dt);this.neighbors();
       this.hits.length=0;
       for(const a of s.army)if(a.hp>0){
         a.cd-=dt;a.special-=dt;
@@ -854,6 +925,6 @@ const Siege = (() => {
       }
     }
   }
-  return {openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

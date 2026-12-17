@@ -16,6 +16,7 @@ function icon(id){
     pause:'M6 4h7v24H6zm13 0h7v24h-7z',
     close:'M3 7l4-4 9 9 9-9 4 4-9 9 9 9-4 4-9-9-9 9-4-4 9-9z',
     heart:'M2 7h3V4h8v3h6V4h8v3h3v11h-4v4h-4v4h-4v3h-4v-3h-4v-4H6v-4H2z',
+    gesture:'M2 25h5L25 3h5v5L10 28H2zm9-5 3 3L29 8V5h-3zM2 10h3v3h3v3H5v3H2v-3h-2v-3h2zM22 22h3v3h5v3h-5v4h-3v-4h-4v-3h4z',
     storm:'M15 1h13l-9 12h9L8 32l5-13H4z',
     wave:'M1 17h5v-5h5V7h6V4h10v4h-7v5h6v4h4v9h-7v-4h-5v4H8v-4H1z',
     fire:'M14 1h4v5h4v5h3v4h3v10h-4v4H8v-4H4V14h4V8h3v8h3z',
