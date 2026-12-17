@@ -499,9 +499,33 @@ const World=(()=>{
       }
     };
   }
-  function battlefield(canvas,b){
+  function battlefield(canvas,b,options={}){
     const H=b.height;
-    const {bg,lights}=landscape(b),ctx=canvas.getContext('2d',{alpha:false});
+    const {bg,lights}=landscape(b),baseCtx=canvas.getContext('2d',{alpha:false});
+    let ctx=baseCtx,gpu=null,gpuCanvas=null,overlay=null,overlayCtx=null,disposed=false;
+    const parent=canvas.parentNode;
+    function layer(){
+      const c=document.createElement('canvas');
+      Object.assign(c.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',display:'block'});
+      c.setAttribute('aria-hidden','true');return c;
+    }
+    function releaseLayers(){
+      gpuCanvas?.removeEventListener('webglcontextlost',lost);
+      gpu?.dispose();gpu=null;gpuCanvas?.remove();overlay?.remove();
+      gpuCanvas=overlay=overlayCtx=null;ctx=baseCtx;
+    }
+    function lost(){if(!disposed){releaseLayers();paint(1)}}
+    if(options.renderer!=='canvas'&&parent&&typeof HordeGPU!=='undefined'){
+      try{
+        gpuCanvas=layer();gpu=HordeGPU.create(gpuCanvas,sprite,b.links.length);
+        if(gpu){
+          overlay=layer();overlayCtx=overlay.getContext('2d');
+          parent.insertBefore(gpuCanvas,canvas.nextSibling);
+          parent.insertBefore(overlay,gpuCanvas.nextSibling);
+          gpuCanvas.addEventListener('webglcontextlost',lost);
+        }else releaseLayers();
+      }catch(error){releaseLayers()}
+    }
     const marks=sheet(W,H),stains=brush(marks),fx=[],trail=[];
     const halo=sheet(56,56);brush(halo).glow(28,28,28,'#ffaf4699','#ffad4000');
     // Le fond est indépendant de la simulation. Les positions sont interpolées
@@ -530,6 +554,7 @@ const World=(()=>{
       ctx.globalAlpha=1;ctx.lineCap='butt';ctx.lineJoin='miter';
     }
     function paint(alpha){
+      if(disposed)return;ctx=baseCtx;
       const s=b.s,t=s.t,realNow=performance.now();
       const width=Math.max(1,Math.round(canvas.clientWidth*quality.scale)),height=Math.max(1,Math.round(canvas.clientHeight*quality.scale));
       if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
@@ -572,8 +597,23 @@ const World=(()=>{
         const a=s.army[i],row=(a.y|0)+48;
         links[i]=rows[row];rows[row]=i;
       }
+      let gpuDrawn=false;
+      if(gpu?.active){
+        try{
+          gpu.begin();
+          for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i])gpu.add(s.army[i]);
+          gpuDrawn=gpu.draw(width,height,v,alpha,t);
+        }catch(error){gpuDrawn=false}
+      }
+      if(gpuDrawn){
+        if(overlay.width!==width||overlay.height!==height){overlay.width=width;overlay.height=height}
+        ctx=overlayCtx;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,width,height);
+        ctx.setTransform(v.scale,0,0,v.scale,v.x,v.y);ctx.imageSmoothingEnabled=false;
+      }else if(gpuCanvas){releaseLayers()}
       for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i]){
-        const a=s.army[i],x=a.px+(a.x-a.px)*alpha,y=a.py+(a.y-a.py)*alpha;
+        const a=s.army[i];
+        if(gpuDrawn&&a.guard<=0&&a.k!=='hero'&&a.k!=='boss')continue;
+        const x=a.px+(a.x-a.px)*alpha,y=a.py+(a.y-a.py)*alpha;
         const motion=Math.min(1,(Math.abs(a.vx)+Math.abs(a.vy))/40);
         const bob=Math.sin(t*16+a.id*5)*motion, swing=Math.sin(a.swing*17)*(a.foe?1:-1)*2;
         const r=a.r*(a.foe?1.95:2.15);
@@ -581,7 +621,7 @@ const World=(()=>{
           ctx.lineWidth=1.5;ctx.strokeStyle=a.k==='hero'?'#ffdd72':'#93ffd3';
           ctx.beginPath();ctx.arc(x,y,r*.84,0,7);ctx.stroke();
         }
-        ctx.drawImage(sprite(a.k,a.flash>0,bob>0?1:0,a.swing>0),x-r,y-r+bob*.87+swing,r*2,r*2);
+        if(!gpuDrawn)ctx.drawImage(sprite(a.k,a.flash>0,bob>0?1:0,a.swing>0),x-r,y-r+bob*.87+swing,r*2,r*2);
         if(a.k==='boss'&&a.special<1&&y>b.line-24){
           ctx.strokeStyle='#ff9f62';ctx.lineWidth=2;ctx.beginPath();
           ctx.arc(x,y,54,0,Math.PI*2);ctx.stroke();
@@ -685,7 +725,11 @@ const World=(()=>{
         }
       }
     }
-    return {paint,consume,point,trace,clearTrail,setPreview,quality};
+    return {paint,consume,point,trace,clearTrail,setPreview,quality,
+      get backend(){return gpu?.active?'WebGL 2':'Canvas 2D'},
+      get spriteCount(){return gpu?.active?gpu.count:b.s.army.length},
+      dispose(){if(!disposed){disposed=true;releaseLayers()}}
+    };
   }
   return {panorama,battlefield,sprite,qualityController};
 })();

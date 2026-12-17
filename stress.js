@@ -2,12 +2,13 @@
 'use strict';
 const Stress=(()=>{
   const g=typeof module!=='undefined'?require('./engine.js'):Siege;
-  const levels=[500,900,1500,2000,3000,5000,7500,10000];
-  function create(count,seed=193,packed=false,fineGrid=true){
+  const levels=[500,900,1500,2000,3000,5000,7500,10000,15000,25000,50000];
+  function create(count,seed=193,packed=false,grid=true){
     if(!levels.includes(count))throw new RangeError('Effectif de test inconnu');
     const v=g.village();v.maxLevel=13;
-    const battle=new g.Battle(v,13,null,seed,{capacity:count+256,fineGrid});
+    const battle=new g.Battle(v,13,null,seed,{capacity:count+256,fineGrid:grid===true||grid==='fine',crowdGrid:grid==='crowd'});
     const s=battle.s,rand=g.rng(seed);
+    battle.limit=s.limit=Math.max(battle.limit,count+1000);
     s.hp=1e9;s.next=1e9;s.crowdCap=count;s.perks=['rush','fury'];
     battle.roster=[];
     const min=packed?battle.map.throat-180:8,max=packed?battle.map.throat+80:battle.gate-60;

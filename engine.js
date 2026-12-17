@@ -378,13 +378,15 @@ const Siege = (() => {
       this.valor=1.18**(this.hl-1)*1.25**Math.max(0,this.hl-3);
       const densityVersion=saved?saved.densityVersion??0:1;
       // Quadrillage expérimental fin : même rayon physique, moins de voisins hors rayon.
-      this.cellSize=options.fineGrid?10:CELL;
+      this.crowdGrid=!saved&&!!options.crowdGrid;
+      this.cellSize=options.fineGrid||this.crowdGrid?10:CELL;
       this.cols=Math.ceil(W/this.cellSize)+4;
-      this.rowPad=options.fineGrid?7:5;
+      this.rowPad=this.cellSize===10?7:5;
       this.head=new Int32Array(this.cols*(Math.ceil(this.height/this.cellSize)+this.rowPad+5));
       // Capacité de laboratoire isolée : la campagne et ses sauvegardes gardent leur plafond.
-      const capacity=!saved&&Number.isInteger(options.capacity)?clamp(options.capacity,MAX_AGENTS,16384):densityVersion?MAX_AGENTS:800;
+      const capacity=!saved&&Number.isInteger(options.capacity)?clamp(options.capacity,MAX_AGENTS,65536):densityVersion?MAX_AGENTS:800;
       this.links=new Int32Array(capacity);
+      if(this.crowdGrid)this.mass=new Float64Array(this.head.length*6);
       this.hits=[];this.events=[];
       this.s=saved||{n,mapSeed,t:0,seed:n*75371,id:0,hp:100,kills:0,breaches:0,coins:0,
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
@@ -825,6 +827,7 @@ const Siege = (() => {
     // Une paire de voisins n'est évaluée qu'une fois. La pression latérale
     // se transmet dans la file et le contact ralentit ceux qui suivent.
     neighbors() {
+      if(this.crowdGrid)return this.crowdNeighbors();
       const army=this.s.army,head=this.head,links=this.links,cs=this.cellSize,cols=this.cols,pad=this.rowPad,span=20/cs;
       head.fill(-1);
       for(let i=0;i<army.length;i++){
@@ -862,6 +865,74 @@ const Siege = (() => {
           }
         }
         links[i]=head[c];head[c]=i;
+      }
+    }
+    // Laboratoire de très grandes hordes : le champ de foule résume uniquement
+    // les cellules très chargées entre monstres. Les contacts adverses, PV,
+    // attaques et cibles restent individuels. Aucun changement de la campagne.
+    crowdNeighbors(){
+      const army=this.s.army,head=this.head,links=this.links,mass=this.mass,cs=this.cellSize,cols=this.cols,pad=this.rowPad,span=20/cs;
+      head.fill(-1);mass.fill(0);
+      const exactLimit=army.length>20000?2:army.length>10000?4:8;
+      for(let i=0;i<army.length;i++){
+        const a=army[i];if(a.hp<=0)continue;
+        a.ax=0;a.ay=0;a.block=0;a.to=-1;a.dist=Infinity;a.flow=0;a.flowX=0;a.density=0;a.gx=0;a.gy=0;
+        const c=(Math.floor(a.y/cs)+pad)*cols+Math.floor(a.x/cs)+2;
+        links[i]=head[c];head[c]=i;
+        if(a.foe){const m=c*6;mass[m]++;mass[m+1]+=a.x;mass[m+2]+=a.y;mass[m+3]+=a.vx;mass[m+4]+=a.vy;mass[m+5]+=a.r}
+      }
+      // Impulsion locale, individuelle dans les cases peu chargées.
+      function force(a,dx,dy,d2,r,count,vx,vy,aggregate){
+        if(d2>400)return;
+        const w=1-d2/400,amount=w*count;
+        a.density+=amount;a.flow+=amount*vy;a.flowX+=amount*vx;
+        const local=w*w*(aggregate?Math.min(count,8):count);
+        a.gx-=dx*local;a.gy-=dy*local;
+        const rest=a.r+r+1;
+        if(d2>=rest*rest)return;
+        const d=Math.sqrt(d2)||.001,overlap=rest-d;
+        const f=15*overlap/d*(aggregate?Math.min(count,8):count)*(a.r>8?.48:1);
+        a.ax-=dx*f;a.ay-=dy*f;
+        if(dy>0)a.block=Math.max(a.block,Math.min(.86,overlap*.28)*dy/d);
+      }
+      for(let i=0;i<army.length;i++){
+        const a=army[i];if(a.hp<=0)continue;
+        const c=(Math.floor(a.y/cs)+pad)*cols+Math.floor(a.x/cs)+2;
+        for(let cy=c-cols*span;cy<=c+cols*span;cy+=cols)for(let cx=cy-span;cx<=cy+span;cx++){
+          if(a.foe){
+            const m=cx*6,count=mass[m],self=cx===c?1:0,n=count-self;
+            if(n<=0)continue;
+            if(count<=exactLimit){
+              for(let j=head[cx];j!==-1;j=links[j]){
+                const b=army[j];if(j===i||!b.foe)continue;
+                const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+                force(a,dx,dy,d2,b.r,1,b.vx,b.vy,false);
+              }
+            }else{
+              let dx=(mass[m+1]-self*a.x)/n-a.x,dy=(mass[m+2]-self*a.y)/n-a.y;
+              // Centre de pression exactement confondu : déviation stable et déterministe.
+              if(dx*dx+dy*dy<.0001){const angle=a.id*2.399963;dx=Math.cos(angle)*.01;dy=Math.sin(angle)*.01}
+              force(a,dx,dy,dx*dx+dy*dy,(mass[m+5]-self*a.r)/n,n,(mass[m+3]-self*a.vx)/n,(mass[m+4]-self*a.vy)/n,true);
+            }
+          }else{
+            // Les ennemis ne parcourent plus toutes les paires entre eux.
+            // Chaque allié effectue néanmoins tous ses vrais contacts.
+            for(let j=head[cx];j!==-1;j=links[j]){
+              const b=army[j];if(j===i||(!b.foe&&j>=i))continue;
+              const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2>400)continue;
+              const same=!b.foe;
+              if(!same){
+                if(a.dist>d2||(a.dist===d2&&j>a.to)){a.to=j;a.dist=d2}
+                if(b.dist>d2||(b.dist===d2&&i>b.to)){b.to=i;b.dist=d2}
+              }
+              const rest=a.r+b.r+(same?1:1.6);if(d2>=rest*rest)continue;
+              const d=Math.sqrt(d2)||.001,overlap=rest-d,f=(same?15:24)*overlap/d;
+              const x=dx*f,y=dy*f,wa=a.r>8?.48:1,wb=b.r>8?.48:1;
+              a.ax-=x*wa;a.ay-=y*wa;b.ax+=x*wb;b.ay+=y*wb;
+              if(same){const aft=dy<0?a:b;aft.block=Math.max(aft.block,Math.min(.86,overlap*.28)*Math.abs(dy)/d)}
+            }
+          }
+        }
       }
     }
     aim(a){

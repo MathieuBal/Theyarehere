@@ -6,16 +6,18 @@
   <meta name="theme-color" content="#101829">
   <title>Valbrume · Test de charge</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="performance.css?v=0121">
+  <link rel="stylesheet" href="performance.css?v=0130">
 </head>
 <body>
   <main>
     <header><a href="./">← Village</a><h1>Test de charge</h1></header>
-    <p>Le vrai moteur, sans sauvegarde ni ressources réelles. Chaque ennemi est simulé individuellement.</p>
+    <p>Le vrai moteur, sans sauvegarde ni ressources réelles. Chaque ennemi garde ses PV, sa position et ses attaques. Les collisions de foule peuvent être approximées en mode expérimental.</p>
     <form id="controls">
-      <label>Ennemis <select id="count"><option>500</option><option>900</option><option>1500</option><option selected>2000</option><option>3000</option><option>5000</option><option>7500</option><option>10000</option></select></label>
+      <label>Ennemis <select id="count"><option>500</option><option>900</option><option>1500</option><option selected>2000</option><option>3000</option><option>5000</option><option>7500</option><option>10000</option><option>15000</option><option>25000</option><option>50000</option></select></label>
       <label>Formation <select id="formation"><option value="flow">Répartie</option><option value="packed">Bouchon dense</option></select></label>
-      <label>Grille <select id="grid"><option value="fine">Fine (expérimentale)</option><option value="coarse">Actuelle</option></select></label>
+      <label>Grille <select id="grid"><option value="crowd">Foule (expérimentale)</option><option value="fine">Fine exacte</option><option value="coarse">Actuelle exacte</option></select></label>
+      <label>Moteur graphique <select id="renderer"><option value="auto">WebGL 2 (auto)</option><option value="canvas">Canvas 2D</option></select></label>
+      <label>Mesure <select id="workload"><option value="full">Combat complet</option><option value="render">Rendu seul</option></select></label>
       <div class="actions"><button id="start" type="submit">Démarrer · 12 s</button><button id="stop" type="button" disabled>Arrêter</button></div>
     </form>
     <div id="field"><canvas id="canvas" aria-label="Champ de test. Balayez pour attaquer les ennemis."></canvas><div id="status" role="status">Prêt.</div></div>
@@ -26,9 +28,11 @@
       <div><dt>Rendu CPU (p95)</dt><dd id="render">—</dd></div>
       <div><dt>Vitesse simulation</dt><dd id="rate">—</dd></div>
       <div><dt>Résolution</dt><dd id="quality">—</dd></div>
+      <div><dt>Moteur utilisé</dt><dd id="backend">—</dd></div>
+      <div><dt>Sprites soumis</dt><dd id="sprites">—</dd></div>
     </dl>
-    <p id="notes">Le rendu CPU ne mesure pas directement le GPU. Les FPS et la vitesse indiquent si l’appareil tient la cadence. Tu peux balayer la horde pendant le test.</p>
+    <p id="notes">Le rendu CPU ne mesure pas directement le GPU. Les FPS et la vitesse indiquent si l’appareil tient la cadence. Le mode « rendu seul » anime les sprites sans collisions ni déplacements, pour comparer les moteurs graphiques à effectif identique. Les tests à 15 000+ imposent le modèle de foule expérimental en combat complet. Tu peux balayer pendant le combat complet.</p>
   </main>
-  <script src="engine.js?v=0121"></script><script src="world.js?v=0121"></script><script src="stress.js?v=0121"></script><script src="performance.js?v=0121"></script>
+  <script src="engine.js?v=0130"></script><script src="gpu.js?v=0130"></script><script src="world.js?v=0130"></script><script src="stress.js?v=0130"></script><script src="performance.js?v=0130"></script>
 </body>
 </html>

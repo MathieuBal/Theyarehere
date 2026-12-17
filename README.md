@@ -229,3 +229,35 @@ node --test tests/*.test.cjs
 node tests/stress.cjs 900 2000 5000 10000
 GRID=coarse node tests/stress.cjs 900 2000 5000 10000
 ```
+
+
+### 0.13.0 — Transition GPU et simulation de masse
+
+La campagne utilise désormais WebGL 2 si disponible : un atlas de 80 sprites (10 types × 8 variantes), un buffer d'instances ordonné par profondeur, et un dessin instancié pour tous les pions. Interpolation, oscillation, pose, flash et choix de variante sont calculés dans le shader. Le terrain et les effets tactiles restent sur leurs couches Canvas 2D ; le canvas d'entrée reste identique. Un échec de création, de dessin ou une perte du contexte revient automatiquement au rendu Canvas 2D. Les couches et buffers sont libérés à la sortie d'un combat ou lors d'une nouvelle mesure. Pour imposer Canvas, ouvrir le jeu avec `?renderer=canvas`.
+
+La campagne conserve ses collisions exactes, plafonds, économie et sauvegardes. Dans le laboratoire, le modèle de foule expérimental regroupe les interactions entre monstres des cellules très denses en un champ de pression local. Chaque créature conserve sa position, ses PV, son mouvement et ses attaques : aucune entité visuelle factice. Les interactions avec les alliés et le ciblage restent individuels. Seules les collisions entre monstres d'une cellule dense sont approximées ; il faudra vérifier la qualité de l'écoulement et l'équilibrage avant de l'utiliser en campagne.
+
+Le laboratoire accepte maintenant jusqu'à 50 000 ennemis et 32 alliés, avec sélection du moteur Canvas/WebGL, de la grille exacte ou approximative, et du mode combat complet ou rendu seul. Le mode rendu seul garde les positions fixes et anime les sprites pour isoler le coût graphique. En combat complet, 15 000+ impose le modèle de foule. L'effectif effectivement soumis et le moteur réellement actif sont affichés. Pas d'accès aux sauvegardes.
+
+Banc CPU Node local, une réalisation par configuration avec 70 pas dont 17 de chauffe. Ces mesures n'incluent ni le rendu, ni Safari, ni le matériel du joueur.
+
+| Effectif initial | Formation | Modèle | Médiane (ms) | p95 (ms) |
+| --- | --- | --- | ---: | ---: |
+| 10 000 | Répartie | grille fine exacte | 30,08 | 41,00 |
+| 10 000 | Répartie | champ de foule | 21,86 | 37,77 |
+| 10 000 | Bouchon | grille fine exacte | 74,09 | 109,29 |
+| 10 000 | Bouchon | champ de foule | 7,44 | 8,29 |
+| 25 000 | Répartie | champ de foule | 20,31 | 27,74 |
+| 25 000 | Bouchon | champ de foule | 18,18 | 23,85 |
+| 50 000 | Répartie | champ de foule | 41,58 | 55,10 |
+| 50 000 | Bouchon | champ de foule | 38,05 | 48,20 |
+
+Tests : 94 assertions de test automatisées (suite Node), dont une vérification d'un seul lot de 50 032 instances sur API GPU simulée, intégration des couches/repli et conservation des compteurs. Les shaders réels ont compilé et dessiné deux instances dans un contexte EGL/OpenGL ES 3 local : vérification pixel par pixel de l'atlas, des variantes et des coordonnées. La suite navigateur WebGL a été préparée, mais aucun binaire Chromium utilisable n'est installé localement. Pas de mesure de FPS réelle sur téléphone à ce stade. Prochaines étapes : mesures Safari, simulation en thread de fond, cartes/caméra plus amples et réglages du champ de foule.
+
+```sh
+node --test tests/*.test.cjs
+python tests/shaders.py
+GRID=fine STEPS=70 node tests/stress.cjs 10000
+GRID=crowd STEPS=70 node tests/stress.cjs 10000 25000 50000
+SWIFTSHADER=1 node tests/gpu-browser.cjs
+```
