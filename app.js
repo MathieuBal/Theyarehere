@@ -184,7 +184,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.12.0',
+  modal('Options','Valbrume · 0.12.1',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -624,7 +624,7 @@ function frame(t){
     return;
   }
   if(paused)return;
-  const elapsed=clamp((t-prev)/1000,0,.12);prev=t;
+  const elapsed=clamp((t-prev)/1000,0,.12);view.quality.sample(t-prev);prev=t;
   // Ne jamais rattraper une longue dette de simulation au détriment du tactile.
   acc=Math.min(.25,acc+elapsed*speed);
   const s=battle.s,deadline=performance.now()+9;

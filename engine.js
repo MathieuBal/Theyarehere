@@ -357,10 +357,9 @@ const Siege = (() => {
     for(let k=0;k<field.length;k++)if(!Number.isFinite(costs[k]))field[k]=NaN;
     return field;
   }
-  const CELL=20, COL=24, SIZE=COL*34;
-  const cell=(x,y)=>(Math.floor(y/CELL)+5)*COL+Math.floor(x/CELL)+2;
+  const CELL=20;
   class Battle {
-    constructor(v,n,saved,mapSeed=0) {
+    constructor(v,n,saved,mapSeed=0,options={}) {
       mapSeed=saved?saved.mapSeed||0:mapSeed;
       this.v=v;this.n=n;this.map=terrain(n,mapSeed,saved?saved.mapExtra??0:mapExtra(n),saved?saved.mapVersion??0:1);
       this.gate=this.map.gate;this.height=this.map.height;
@@ -378,7 +377,14 @@ const Siege = (() => {
       this.magic=2.4*1.25**(this.pl-1)*1.22**Math.max(0,this.pl-3);
       this.valor=1.18**(this.hl-1)*1.25**Math.max(0,this.hl-3);
       const densityVersion=saved?saved.densityVersion??0:1;
-      this.head=new Int32Array(COL*(Math.ceil(this.height/CELL)+9));this.links=new Int32Array(densityVersion?MAX_AGENTS:800);
+      // Quadrillage expérimental fin : même rayon physique, moins de voisins hors rayon.
+      this.cellSize=options.fineGrid?10:CELL;
+      this.cols=Math.ceil(W/this.cellSize)+4;
+      this.rowPad=options.fineGrid?7:5;
+      this.head=new Int32Array(this.cols*(Math.ceil(this.height/this.cellSize)+this.rowPad+5));
+      // Capacité de laboratoire isolée : la campagne et ses sauvegardes gardent leur plafond.
+      const capacity=!saved&&Number.isInteger(options.capacity)?clamp(options.capacity,MAX_AGENTS,16384):densityVersion?MAX_AGENTS:800;
+      this.links=new Int32Array(capacity);
       this.hits=[];this.events=[];
       this.s=saved||{n,mapSeed,t:0,seed:n*75371,id:0,hp:100,kills:0,breaches:0,coins:0,
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
@@ -819,13 +825,13 @@ const Siege = (() => {
     // Une paire de voisins n'est évaluée qu'une fois. La pression latérale
     // se transmet dans la file et le contact ralentit ceux qui suivent.
     neighbors() {
-      const army=this.s.army,head=this.head,links=this.links;
+      const army=this.s.army,head=this.head,links=this.links,cs=this.cellSize,cols=this.cols,pad=this.rowPad,span=20/cs;
       head.fill(-1);
       for(let i=0;i<army.length;i++){
         const a=army[i];if(a.hp<=0)continue;
         a.ax=0;a.ay=0;a.block=0;a.to=-1;a.dist=Infinity;a.flow=0;a.flowX=0;a.density=0;a.gx=0;a.gy=0;
-        const c=cell(a.x,a.y);
-        for(let cy=c-COL;cy<=c+COL;cy+=COL)for(let cx=cy-1;cx<=cy+1;cx++){
+        const c=(Math.floor(a.y/cs)+pad)*cols+Math.floor(a.x/cs)+2;
+        for(let cy=c-cols*span;cy<=c+cols*span;cy+=cols)for(let cx=cy-span;cx<=cy+span;cx++){
           for(let j=head[cx];j!==-1;j=links[j]){
             const b=army[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
             if(d2>400)continue;
@@ -861,8 +867,8 @@ const Siege = (() => {
     aim(a){
       let best=a.to,d2=a.dist;
       if(a.range>19&&d2>400&&a.cd<.2){
-        const c=cell(a.x,a.y),steps=Math.ceil(a.range/CELL);
-        for(let row=c-COL*steps;row<=c+COL*steps;row+=COL)for(let col=row-steps;col<=row+steps;col++){
+        const cs=this.cellSize,cols=this.cols,c=(Math.floor(a.y/cs)+this.rowPad)*cols+Math.floor(a.x/cs)+2,steps=Math.ceil(a.range/cs);
+        for(let row=c-cols*steps;row<=c+cols*steps;row+=cols)for(let col=row-steps;col<=row+steps;col++){
           if(col<0||col>=this.head.length)continue;
           for(let i=this.head[col];i!==-1;i=this.links[i]){
             const b=this.s.army[i];

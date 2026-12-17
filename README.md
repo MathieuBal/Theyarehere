@@ -204,3 +204,28 @@ Tests moteur : 84/84. Banc de charge déterministe de 50 s sans troupes, porte n
 node --test tests/*.test.cjs
 node tests/density.cjs
 ```
+
+### 0.12.1 — Laboratoire des grandes hordes
+
+Le jeu conserve son plafond de 900 ennemis en campagne. Le laboratoire autonome `performance.html` simule 500 à 10 000 ennemis réels plus 32 défenseurs, sur une formation répartie ou dense et avec une grille spatiale de 20 ou 10 unités. Aucune sauvegarde de jeu n'est lue ni écrite. Le test mesure images par seconde, pas moteur p95, coût CPU du rendu p95, cadence réelle de simulation et résolution. Les paramètres de laboratoire n'altèrent pas la campagne.
+
+Le moteur graphique conserve tous les agents visibles et utilise une résolution adaptative avec hystérésis (×2, ×1,5, ×1, ×0,75) et allège seulement les particules décoratives. Le cache des sprites utilise huit variantes directement indexées. Dans le laboratoire, le quadrillage plus fin réduit les comparaisons inutiles tout en conservant le rayon physique de 20 ; il reste expérimental.
+
+Banc CPU Node local, une réalisation par configuration, 100 pas mesurés après 30 de chauffe :
+
+| Effectif initial | Formation | Médiane grille 20 (ms) | Médiane grille 10 (ms) | p95 grille 10 (ms) |
+| --- | --- | ---: | ---: | ---: |
+| 900 | Répartie | 1,19 | 0,75 | 2,84 |
+| 2 000 | Répartie | 2,28 | 1,72 | 3,79 |
+| 5 000 | Répartie | 9,72 | 7,29 | 9,74 |
+| 5 000 | Dense | 16,24 | 14,39 | 17,50 |
+| 10 000 | Répartie | 30,21 | 25,86 | 40,71 |
+| 10 000 | Dense | 71,22 | 64,31 | 87,85 |
+
+Les effectifs diminuent naturellement pendant les combats/brèches ; ils ne sont pas maintenus artificiellement. Les invariants de comptage et de capacité sont validés, mais ces chiffres ne mesurent ni le GPU ni les performances de l'iPhone. Les collisions très denses restent le point limitant ; une carte plus ample, un rendu GPU par lots et une approximation locale contrôlée des forces de foule sont les prochains axes. La suite comprend également un test de soumission de chaque sprite avec un contexte Canvas simulé, y compris au niveau de qualité le plus bas.
+
+```sh
+node --test tests/*.test.cjs
+node tests/stress.cjs 900 2000 5000 10000
+GRID=coarse node tests/stress.cjs 900 2000 5000 10000
+```

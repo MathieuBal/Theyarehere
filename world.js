@@ -372,10 +372,12 @@ const World=(()=>{
 
   // Pions ronds vus du dessus : une bille commune, un couvre-chef distinct.
   // Les accessoires indiquent la classe, sans changer l'encombrement physique.
-  const sprites=new Map();
+  const sprites=Object.create(null);
   function sprite(k,flash,step,attack=false){
-    const id=[k,Number(flash),step,Number(attack)].join(':');
-    if(sprites.has(id))return sprites.get(id);
+    // Accès direct à 8 variantes, sans tableau ni chaîne recréés à chaque agent.
+    const cache=sprites[k]||(sprites[k]=[]);
+    const id=(flash?4:0)+(step?2:0)+(attack?1:0);
+    if(cache[id])return cache[id];
     const sprite=sheet(40,40),{box,poly,disk,c}=brush(sprite);
     const foe=['mob','imp','brute','boss'].includes(k),ink='#111426';
     const palette={
@@ -480,7 +482,22 @@ const World=(()=>{
     }
     c.restore();
     if(flash){c.globalCompositeOperation='source-atop';box(-20,-20,40,40,'#fff9d399')}
-    sprites.set(id,sprite);return sprite;
+    cache[id]=sprite;return sprite;
+  }
+  // Ajustement purement visuel, avec hystérésis : aucun agent n'est supprimé.
+  function qualityController(){
+    const scales=[2,1.5,1,.75];let tier=0,slow=0,fast=0;
+    return {
+      get tier(){return tier},get scale(){return scales[tier]},
+      sample(ms){
+        if(!Number.isFinite(ms)||ms<2||ms>250)return;
+        if(ms>23){slow++;fast=0}
+        else if(ms<17.5){fast++;slow=Math.max(0,slow-1)}
+        else{slow=Math.max(0,slow-1);fast=0}
+        if(slow>=24&&tier<scales.length-1){tier++;slow=fast=0}
+        if(fast>=240&&tier>0){tier--;slow=fast=0}
+      }
+    };
   }
   function battlefield(canvas,b){
     const H=b.height;
@@ -489,7 +506,7 @@ const World=(()=>{
     const halo=sheet(56,56);brush(halo).glow(28,28,28,'#ffaf4699','#ffad4000');
     // Le fond est indépendant de la simulation. Les positions sont interpolées
     // entre les deux derniers pas, même à 60, 90 ou 120 Hz.
-    const rows=new Int16Array(H+80),links=new Int16Array(b.links.length);
+    const rows=new Int32Array(H+80),links=new Int32Array(b.links.length),quality=qualityController();
     let preview=null;
     function viewport(width,height){
       const scale=Math.min(width/W,height/H);
@@ -514,7 +531,7 @@ const World=(()=>{
     }
     function paint(alpha){
       const s=b.s,t=s.t,realNow=performance.now();
-      const width=Math.max(1,Math.round(canvas.clientWidth*2)),height=Math.max(1,Math.round(canvas.clientHeight*2));
+      const width=Math.max(1,Math.round(canvas.clientWidth*quality.scale)),height=Math.max(1,Math.round(canvas.clientHeight*quality.scale));
       if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
       const v=viewport(canvas.width,canvas.height);
       ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0f1a2e';ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -526,7 +543,7 @@ const World=(()=>{
         ctx.fillStyle='#ff7024';ctx.fillRect(x-3,y-6-f,6,7+f);
         ctx.fillStyle='#fff4a8';ctx.fillRect(x-2,y-4-f,4,5+f);ctx.fillRect(x+f,y-9-f,2,3);
       }
-      for(let i=0;i<38;i++){
+      for(let i=0;i<(quality.tier>=2?12:38);i++){
         const x=(i*93+Math.sin(t+i)*4)%400,y=H-(i*71+t*(4+i%6))%H;
         ctx.fillStyle=i%3?'#ffeaaa9c':'#a7ffff88';ctx.fillRect(x,y,1.4,1.4);
       }
@@ -536,7 +553,7 @@ const World=(()=>{
           strokePath(f.path,f.radius,'#f85f28',.26*fade);
           strokePath(f.path,f.radius*.76,'#ffb447',.20*fade);
           strokePath(f.path,Math.max(1,f.radius*.12),'#ffe3a2',.52*fade);
-          const count=Math.min(34,Math.max(8,Math.ceil(f.length/5)));
+          const count=Math.min(quality.tier>=2?12:34,Math.max(8,Math.ceil(f.length/5)));
           for(let i=0;i<count;i++){
             const p=Siege.pathPoint(f.path,f.length*i/Math.max(1,count-1)),j=Math.sin(i*13.8+t*4),k=Math.cos(i*8.6+t*3);
             const x=p.x+j*f.radius*.65,y=p.y+k*f.radius*.65,d=9+4*Math.sin(i*2.7+t*7);
@@ -547,7 +564,7 @@ const World=(()=>{
           ctx.globalAlpha=1;
         }else{
           ctx.fillStyle='#ff752a55';ctx.beginPath();ctx.arc(f.x,f.y,22+3*(b.pl-1),0,7);ctx.fill();
-          for(let i=0;i<23;i++)ctx.drawImage(halo,f.x+Math.sin(i*12)*i*2-16,f.y+Math.cos(i*13+t)*i*2-16,32,32);
+          for(let i=0;i<(quality.tier>=2?8:23);i++)ctx.drawImage(halo,f.x+Math.sin(i*12)*i*2-16,f.y+Math.cos(i*13+t)*i*2-16,32,32);
         }
       }
       rows.fill(-1);
@@ -668,7 +685,8 @@ const World=(()=>{
         }
       }
     }
-    return {paint,consume,point,trace,clearTrail,setPreview};
+    return {paint,consume,point,trace,clearTrail,setPreview,quality};
   }
-  return {panorama,battlefield,sprite};
+  return {panorama,battlefield,sprite,qualityController};
 })();
+if(typeof module!=='undefined')module.exports=World;
