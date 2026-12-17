@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.9.8
+# They Are Here · Valbrume 0.10.1
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -155,3 +155,7 @@ Retour joueur : impression de ne rencontrer que trois cartes. Étendre les biome
 ## Version 0.9.8 — Douze zones de campagne
 
 Les douze zones disposent de thèmes visuels propres, avec des palettes et éléments de décor adaptés : forêts, brumes, arbres morts, marais, braises, tombes, ruines, cristaux et neige. Les six zones avancées possèdent des familles de parcours à 1, 2 ou 3 entrées, avec amplitude, courbure et point de convergence distincts. Les six premiers niveaux conservent leur géométrie équilibrée, les graines continuent de varier les tracés ; les zones se répètent après douze niveaux. Une version de carte est enregistrée pour conserver les anciens tracés en cours de partie. Les effectifs, la taille de carte, les vitesses, la monnaie et les statistiques ne changent pas. Les décors supplémentaires sont hors parcours et n'introduisent pas de nouvelles collisions. Validation esthétique et équilibre des nouvelles cartes sur appareil physique à réaliser.
+
+## Version 0.10.1 — Sanctuaire, coffre et équipement
+
+Une branche gemmes dans la Trésorerie commence à zéro et progresse de 0,02 point de pourcentage par rang (10 rangs, maximum nominal 0,20 %). Prix initial 100 or, multiplié par 1,75 à chaque rang. Le taux effectif est min(0,002, 20/effectif) × rang/10, soit au plus 20 gemmes en espérance à rang 10 si tous les ennemis sont tués. Les défis uniques restent inchangés. Les anciennes batailles gardent leur ancien taux de gemmes et leurs règles d'activation des cartes. Les deux onglets de collection sont réunis dans le Sanctuaire : coffre à 120 gemmes accessible dès le niveau 2, 50 % héros (3 possibilités équiprobables), 50 % pouvoir (4 possibilités équiprobables), doublons et fusion conservés. Une carte est obtenue à chaque ouverture ; le premier exemplaire de chaque catégorie est équipé automatiquement. Équipement indépendant du héros sélectionné : arme +12 % de dégâts de base/rang, armure +12 % de PV/rang, relique +8 % de cadence de compétence/rang, cinq rangs par pièce, achats en or. Les équipements restent attachés au héros et sont conservés au prestige, les cartes et équipements se réactivent au niveau 2. La prime historique de 60 gemmes au niveau 7 reste inchangée. Barèmes provisoires, à valider en campagne et sur mobile.

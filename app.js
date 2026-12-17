@@ -20,7 +20,7 @@ const unitStats=s=>'<div class="unitStats"><span><b>'+fmt(s.hit)+'</b><small>DGT
 const villageKey=()=>JSON.stringify([v.vault.built,...keys.map(k=>v.levels[k]?Math.min(3,1+Math.floor((v.levels[k]-1)/6)):0)]);
 function refreshPan(){const key=villageKey();if(key!==panKey){panKey=key;pan=World.panorama($('village'),v);panAt=0}}
 const main=document.querySelector('main');
-const tabs={village:['Le village','Village','village'],missions:['Expéditions','Expéditions','map'],heroes:['Les héros','Héros','heroes'],powers:['Grimoire','Pouvoirs','powers']};
+const tabs={village:['Le village','Village','village'],missions:['Expéditions','Expéditions','map'],collection:['Sanctuaire','Sanctuaire','heroes']};
 
 const prior='theyarehere-valbrume-v2',backup=STORE+'-backup';
 let writable=false,expected=null,revision=0,releaseLock,blocked=false;
@@ -32,12 +32,16 @@ function valid(data){
   if(!Object.entries(u.levels).every(([k,n])=>keys.includes(k)&&num(n)))return false;
   if(u.vault&&!['chance','size','value','extra'].every(k=>num(u.vault[k])&&u.vault[k]<=10))return false;
   if(u.equippedHero&&!Object.hasOwn(heroes,u.equippedHero)||u.equippedPower&&!Object.hasOwn(powers,u.equippedPower))return false;
+  if(u.vault?.gem!==undefined&&(!num(u.vault.gem)||u.vault.gem>10))return false;
+  if(u.gear!==undefined&&(!u.gear||typeof u.gear!=='object'||!Object.entries(u.gear).every(([k,r])=>Object.hasOwn(heroes,k)&&r&&typeof r==='object'&&Object.entries(r).every(([slot,rank])=>Object.hasOwn(Siege.gearSlots,slot)&&num(rank)&&rank<=5))))return false;
   if(!s)return true;
   if(data.version===3&&(!num(s.limit)||!s.limit))return false;
   if(s.limit&&(!num(s.spawned)||s.spawned>s.limit||s.kills+s.breaches>s.spawned||
      !['waiting','active','down','escaped'].includes(s.boss)))return false;
   if(s.boss==='active'&&!s.army?.some?.(a=>a.k==='boss'))return false;
   if(s.hordeMode!==undefined&&typeof s.hordeMode!=='boolean')return false;
+  if(s.collectionVersion!==undefined&&![0,1].includes(s.collectionVersion))return false;
+  if(s.gemRate!==undefined&&(!Number.isFinite(s.gemRate)||s.gemRate<0||s.gemRate>.002))return false;
   if(s.gemLoot!==undefined&&(!num(s.gemLoot)||s.gemLoot>s.kills))return false;
   if(s.gemSeed!==undefined&&(!num(s.gemSeed)||s.gemSeed>4294967295))return false;
   if(s.economyVersion!==undefined&&![0,1].includes(s.economyVersion))return false;
@@ -118,7 +122,7 @@ function restore(){
     revision=data?.revision||0;
     writable=true;
     if(data?.v?.levels?.blade&&data.v.collection){
-      v={...v,...data.v};speed=[1,2,4,8].includes(data.speed)?data.speed:1;
+      v={...v,...data.v,vault:{...v.vault,...data.v.vault}};speed=[1,2,4,8].includes(data.speed)?data.speed:1;
       if(data.s?.army&&!data.s.limit&&!data.s.result){
         v.gold+=data.s.coins||0;
         show('village');toast('Ancienne expédition terminée · Or récupéré');return;
@@ -128,7 +132,7 @@ function restore(){
         if(!data.s.result&&data.s.choice===null)pause();
         return;
       }
-      show(Object.hasOwn(tabs,data.tab)?data.tab:'village');return;
+      show(['heroes','powers'].includes(data.tab)?'collection':Object.hasOwn(tabs,data.tab)?data.tab:'village');return;
     }
     raw=localStorage.getItem(legacy);const old=JSON.parse(raw);
     if(raw!==null&&(!old?.levels?.blade||!old.collection))return recover(raw);
@@ -167,7 +171,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.9.8',
+  modal('Options','Valbrume · 0.10.1',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -197,7 +201,7 @@ function prestige(){
 }
 function confirmReset(keep){
   modal(keep?'Repartir au niveau 1 ?':'Tout effacer ?',keep?'Prestige':'Réinitialisation complète',
-    '<p>'+(keep?'Tu remplaces ton or actuel par '+Siege.restartGold(v)+' or de départ. Tu perds les bâtiments et leurs améliorations. Tu gardes tes gemmes, tes cartes et tes bonus permanents. Tes cartes et leurs fusions se réactivent au niveau 8. Les défis déjà payés le restent.':'Cette action efface la progression de ce navigateur, y compris les gemmes, les héros, les pouvoirs et le prestige. Elle est irréversible.')+
+    '<p>'+(keep?'Tu remplaces ton or actuel par '+Siege.restartGold(v)+' or de départ. Tu perds les bâtiments et leurs améliorations. Tu gardes tes gemmes, tes cartes et tes bonus permanents. Tes cartes, fusions et équipements sont conservés et se réactivent au niveau 2. Les défis déjà payés le restent.':'Cette action efface la progression de ce navigateur, y compris les gemmes, les héros, les pouvoirs et le prestige. Elle est irréversible.')+
     '</p><button id="cancel">Annuler</button><button class="danger" id="confirm">'+(keep?'Confirmer le prestige':'Effacer toute ma progression')+'</button>');
   $('cancel').onclick=keep?prestige:options;
   $('confirm').onclick=()=>{
@@ -265,11 +269,14 @@ function vaultMenu(){
     html+='<p>Chaque créature vaincue a 50 % de chances de donner 1 or brut. Les éliminations donnent aussi un bonus garanti. La trésorerie améliore la probabilité, la valeur (+25 % par rang) et la taille de horde. Les revenus des très grandes hordes progressent moins vite à partir du niveau 6.</p>'+
       '<button class="action" data-vault="built" '+(v.gold<30?'disabled':'')+'>Construire '+currency(30)+'</button>';
   }else{
-    for(const [key,name,unit,base,step] of [['chance','Chance de butin',' %',50,5],['value','Valeur du butin',' %',100,25],['size','Horde maximale',' %',100,25]]){
-      const price=Siege.vaultCost(v,key),rank=t[key],max=rank===Siege.vaultLimits[key],amount=base+rank*step;
+    for(const [key,name,unit,base,step] of [['chance','Chance de butin',' %',50,5],['value','Valeur du butin',' %',100,25],['size','Horde maximale',' %',100,25],['gem','Butin en gemmes',' %',0,.02]]){
+      const price=Siege.vaultCost(v,key),rank=t[key]||0,max=rank===Siege.vaultLimits[key],amount=base+rank*step;
+      const display=x=>Number(x.toFixed(3)).toLocaleString('fr-FR')+unit;
       html+='<button class="training" data-vault="'+key+'" '+(max||price>v.gold?'disabled':'')+'><span>'+name+' · Rang '+rank+
-        '<small>'+amount+unit+(max?'':' → '+(amount+step)+unit)+'</small></span>'+(max?'Max.':currency(price))+'</button>';
+        '<small>'+display(amount)+(max?'':' → '+display(amount+step))+'</small></span>'+(max?'Max.':currency(price))+'</button>';
     }
+    const limit=Siege.total(v.maxLevel,v),chance=Siege.gemChance(limit,t.gem||0);
+    html+='<p>Gemmes : '+(chance*100).toLocaleString('fr-FR',{maximumFractionDigits:4})+' % par ennemi au niveau actuel · '+(limit*chance).toLocaleString('fr-FR',{maximumFractionDigits:2})+' en moyenne pour une horde entièrement éliminée. Le taux de base est réduit sur les très grandes hordes.</p>';
     html+='<p>Revenu estimé si toute la horde est tuée : <b>'+fmt(Siege.incomeReference(v))+' or</b> (hors victoire). Coefficient de revenu : '+Math.round(Siege.incomeScale(v.maxLevel)*100)+' %. Les fractions d’or sont cumulées pendant la bataille.</p><p>Niveau '+v.maxLevel+' · '+fmt(Siege.total(v.maxLevel,v))+' créatures. Vitesse ×4 dès 1 000 créatures, ×8 dès 10 000.</p>';
     if(t.size)html+='<div class="line between"><button id="less" aria-label="Réduire la horde" '+(!t.extra?'disabled':'')+'>−</button><b>Taille · '+(100+t.extra*25)+' %</b><button id="more" aria-label="Agrandir la horde" '+(t.extra>=t.size?'disabled':'')+'>+</button></div>';
   }
@@ -326,29 +333,43 @@ function missions(){
   for(let n=low;n<=high;n++)$('mission-'+n).onclick=()=>start(n);
   if(lastPage){$('recent').onclick=()=>{missionPage--;missions();$('content').scrollTop=0};$('older').onclick=()=>{missionPage++;missions();$('content').scrollTop=0}}
 }
-function collection(kind){
-  const isHero=kind==='heroes',pool=isHero?heroes:powers,slot=isHero?'equippedHero':'equippedPower';
-  let html=heading(isHero?'Compagnons':'Sorts',Object.keys(v.collection[kind]).length+' / '+Object.keys(pool));
+function collection(){
   const locked=v.maxLevel<Siege.gate;
-  html+='<p class="copy">'+(locked?'Niveau 8 requis · Campagne '+v.maxLevel+' / 8. Héros et pouvoirs puisent dans les mêmes gemmes. Tes cartes restent en réserve.':'Chaque tirage donne une carte aléatoire. Seuls les doublons de la même carte permettent une fusion.')+'</p>';
-  for(const [k,item] of Object.entries(pool)){
-    const {level,spare,need}=Siege.card(v,kind,k),active=!locked&&v[slot]===k;
-    html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+(k==='repair'?'':' Jusqu’à '+Siege.arcLimit(level||1)+(k==='fire'?' cibles par pulsation.':k==='iron'?' alliés par soin.':isHero?' cibles par compétence.':' cibles.'))+'</small>'+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
-    if(level&&level<13&&!locked&&spare>=need){
-      html+='<button class="action draw" data-fuse="'+k+'">Fusionner · '+item.name+' · '+need+' doublons → niv. '+(level+1)+'</button>';
+  let html='<div class="chestPanel"><div class="chestSymbol" aria-hidden="true">✦</div><h3>Coffre du sanctuaire</h3><p>Une carte aléatoire : 50 % héros, 50 % pouvoir.</p><button id="draw" class="action" '+(locked||v.gems<Siege.drawCost?'disabled':'')+'>Ouvrir le coffre '+currency(Siege.drawCost,'gem')+'</button><small>'+(locked?'Accessible au niveau '+Siege.gate:'Solde : '+fmt(v.gems)+' gemmes')+'</small></div>';
+  for(const kind of ['heroes','powers']){
+    const isHero=kind==='heroes',pool=isHero?heroes:powers,slot=isHero?'equippedHero':'equippedPower';
+    html+=heading(isHero?'Héros':'Pouvoirs',Object.keys(v.collection[kind]).length+' / '+Object.keys(pool));
+    for(const [k,item] of Object.entries(pool)){
+      const {level,spare,need}=Siege.card(v,kind,k),active=!locked&&v[slot]===k;
+      html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+(k==='repair'?'':' · '+Siege.arcLimit(level||1)+' cibles max.')+'</small>'+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
+      if(isHero&&active)html+='<button id="heroGear" class="gearButton">Équipement du héros ›</button>';
+      if(level&&level<13&&!locked&&spare>=need)html+='<button class="action draw" data-kind="'+kind+'" data-fuse="'+k+'">Fusionner · '+item.name+' → niv. '+(level+1)+'</button>';
     }
   }
-  html+='<button id="draw" class="action draw" '+(locked||v.gems<Siege.drawCost?'disabled':'')+'>Invoquer '+(isHero?'un héros':'un pouvoir')+' '+currency(Siege.drawCost,'gem')+'</button><p class="copy">Une chance sur '+(isHero?'trois':'quatre')+' par carte. Les défis uniques et le butin rare des créatures donnent des gemmes. Les invocations sont disponibles au niveau 8.</p>';
   $('content').innerHTML=html;
-  for(let k in pool)if($('equip-'+k))$('equip-'+k).onclick=()=>{v[slot]=v[slot]===k?null:k;show(kind,true)};
-  for(const button of $('content').querySelectorAll('[data-fuse]'))button.onclick=()=>{
-    if(Siege.fuse(v,kind,button.dataset.fuse)){show(kind,true);tone(720,.2)}
-  };
+  for(const [kind,pool,slot] of [['heroes',heroes,'equippedHero'],['powers',powers,'equippedPower']]){
+    for(const k in pool)if($('equip-'+k))$('equip-'+k).onclick=()=>{v[slot]=v[slot]===k?null:k;show('collection',true)};
+  }
+  if($('heroGear'))$('heroGear').onclick=heroEquipment;
+  for(const btn of $('content').querySelectorAll('[data-fuse]'))btn.onclick=()=>{if(Siege.fuse(v,btn.dataset.kind,btn.dataset.fuse)){show('collection',true);tone(720,.2)}};
   $('draw').onclick=()=>{
-    const k=Siege.draw(v,kind);if(!k)return;
-    const count=v.collection[kind][k];show(kind,true);
-    toast(pool[k].name+' · '+(count===1?'Découverte':'Doublon · '+Siege.card(v,kind,k).spare+' en réserve')+(v[slot]===k?' · Équipé':''));tone(870,.4);
+    const loot=Siege.openChest(v);if(!loot)return;
+    const pool=loot.kind==='heroes'?heroes:powers,k=loot.key,first=v.collection[loot.kind][k]===1;
+    show('collection',true);
+    modal(first?'Nouvelle carte !':'Doublon obtenu','Coffre ouvert','<div class="chestReveal">'+art(k)+'<h3>'+pool[k].name+'</h3><p>'+ (loot.kind==='heroes'?'Héros':'Pouvoir')+' · '+(first?'Découverte':'Doublon conservé pour fusion')+'</p></div><button class="action" id="closeLoot">Continuer</button>');
+    $('closeLoot').onclick=closeBox;tone(870,.4);
   };
+}
+function heroEquipment(){
+  const k=v.equippedHero;if(!k||!heroes[k]||v.maxLevel<Siege.gate)return;
+  let html='<div class="line trainingHead">'+art(k)+'<span>'+heroes[k].name+'<small>'+fmt(v.gold)+' or disponible</small></span></div><p>Équipement propre à ce héros, conservé au prestige. Chaque pièce dispose de cinq rangs.</p>';
+  for(const [slot,name] of Object.entries(Siege.gearSlots)){
+    const rank=Siege.gearRank(v,k,slot),cost=Siege.gearCost(v,k,slot),step=slot==='relic'?8:12,desc=slot==='weapon'?'Dégâts':slot==='armor'?'Points de vie':'Cadence de compétence';
+    html+='<button class="training" data-gear="'+slot+'" '+(rank>=5||v.gold<cost?'disabled':'')+'><span>'+name+' · Rang '+rank+' / 5<small>'+desc+' : +'+rank*step+' %'+(rank<5?' → +'+(rank+1)*step+' %':'')+'</small></span>'+(rank>=5?'Max.':currency(cost))+'</button>';
+  }
+  modal('Équipement','Sanctuaire',html+'<button id="cancel">Retour</button>');
+  $('cancel').onclick=closeBox;
+  for(const btn of $('box').querySelectorAll('[data-gear]'))btn.onclick=()=>{if(Siege.upgradeGear(v,k,btn.dataset.gear)){wallet();save();heroEquipment();tone(790,.2)}};
 }
 function start(n,saved){
   if(n<1||n>v.maxLevel)return;

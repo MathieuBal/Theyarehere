@@ -29,7 +29,7 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       await p.setViewportSize({width,height});
       await p.waitForTimeout(140);
       await shot('village-'+width);
-      for(const tab of ['missions','heroes','powers','village']){
+      for(const tab of ['missions','collection','village']){
         await p.tap('[data-tab='+tab+']');
         assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
         assert.equal(await p.evaluate(()=>$('content').scrollWidth<=$('content').clientWidth),true);
@@ -61,18 +61,17 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     await q.reload();await q.waitForFunction(()=>writable);
     assert.equal(await q.evaluate(()=>v.gold),752);
     await q.tap('#build-pike');await q.tap('#buy');
-    await q.tap('[data-tab=heroes]');assert.ok(await q.isDisabled('#draw'));
-    await q.evaluate(()=>{v.maxLevel=8;show('heroes')});
-    await q.tap('#draw');
-    await q.tap('[data-tab=powers]');await q.tap('#draw');
+    await q.tap('[data-tab=collection]');assert.ok(await q.isEnabled('#draw'));
+    await q.tap('#draw');await q.tap('#closeLoot');
     await q.evaluate(()=>{
-      v.gems=600;
-      for(let i=0;i<3;i++)Siege.draw(v,'powers',()=>0);
-      show('powers');
+      v.maxLevel=8;v.gems=1000;
+      Siege.openChest(v,()=>0);for(let i=0;i<3;i++)Siege.draw(v,'powers',()=>0);
+      show('collection');
     });
     await q.tap('[data-fuse=storm]');await q.reload();await q.waitForFunction(()=>writable);
-    assert.equal(await q.evaluate(()=>Siege.card(v,'powers','storm').level),2);
-    await q.tap('[data-tab=missions]');await q.tap('#mission-1');
+    assert.ok(await q.evaluate(()=>Siege.card(v,'powers','storm').level>=2));
+    await q.tap('#heroGear');await q.tap('[data-gear=armor]');await q.tap('#cancel');
+    await q.tap('[data-tab=missions]');await q.tap('#older');await q.tap('#mission-1');
     assert.ok(await q.evaluate(()=>battle.roster.length===2&&!!v.equippedHero&&!!v.equippedPower));
     await q.tap('#speed');await q.tap('#pause');await q.reload();await q.waitForFunction(()=>writable);
     assert.ok(await q.evaluate(()=>paused&&speed===2&&battle.s.n===1));

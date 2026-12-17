@@ -47,7 +47,7 @@ const Siege = (() => {
     {count:3,fork:245,bend:28,cycle:410,shape:0}
   ];
   const mapProfile=n=>n<=6?null:profiles[(n-7)%profiles.length];
-  const treasury=()=>({built:false,chance:0,value:0,size:0,extra:0});
+  const treasury=()=>({built:false,chance:0,value:0,size:0,extra:0,gem:0});
   const total=(n,v)=>Math.min(60000,Math.round(Math.min(40000,100*2**(n-1))*(1+(v?.vault.extra||0)*.25)));
   // Les grandes hordes restent finies : accélérer leur arrivée sans augmenter le plafond simultané.
   const hordePressure=limit=>1+.5*clamp(Math.log10(Math.max(1000,limit)/1000)/Math.log10(60),0,1);
@@ -58,7 +58,7 @@ const Siege = (() => {
     return .7+(20*(1+(legacy ? .12 : .25)*Math.min(n-1,12))*hordePressure(limit)-.7)*(.75*opening**.75+.25*progress**.75);
   };
   const speeds=limit=>limit>=10000?[1,2,4,8]:limit>=1000?[1,2,4]:[1,2];
-  const gemChance=limit=>Math.min(.0015,12/limit);
+  const gemChance=(limit,rank=0)=>Math.min(.002,20/limit)*clamp(rank,0,10)/10;
   const eliteCount=(n,limit)=>n<7||limit<1000?0:Math.min(4,1+Math.floor((n-7)/2));
   const eliteAt=(n,limit,i)=>{const count=eliteCount(n,limit);return Array.from({length:count},(_,j)=>Math.floor(limit*(.35+.45*j/Math.max(1,count-1)))).includes(i)};
   const challenges=[['kill10','Éliminer 10 % de la horde',5,.1],['kill25','Éliminer 25 % de la horde',5,.25],['kill50','Éliminer 50 % de la horde',10,.5],['kill75','Éliminer 75 % de la horde',10,.75],['first','Première victoire',10],['clean','Victoire sans brèche',15],['basic','Victoire sans héros ni pouvoir',20]];
@@ -67,10 +67,10 @@ const Siege = (() => {
   const lootValue=v=>1+.25*v.vault.value;
   // Revenu théorique à élimination complète, hors victoire et primes uniques.
   const incomeReference=(v,n=v.maxLevel)=>Math.round(total(n,v)*(incomeScale(n)*(dropRate(v)/100*lootValue(v)+Math.min(4,n)/4)+(v.legacy?.income||0)/4));
-  const vaultLimits={chance:10,value:8,size:8};
+  const vaultLimits={chance:10,value:8,size:8,gem:10};
   function vaultCost(v,k){
     if(k==='built')return 30;
-    return Math.round(({chance:45,value:85,size:25})[k]*1.75**v.vault[k]);
+    return Math.round(({chance:45,value:85,size:25,gem:100})[k]*1.75**(v.vault[k]||0));
   }
   function improve(v,k){
     const t=v.vault;
@@ -79,7 +79,7 @@ const Siege = (() => {
     if(v.gold<cost)return false;
     v.gold-=cost;
     if(k==='built')t.built=true;
-    else {t[k]++;if(k==='size')t.extra=t.size}
+    else {t[k]=(t[k]||0)+1;if(k==='size')t.extra=t.size}
     return true;
   }
   function tier(count=0) {
@@ -88,7 +88,7 @@ const Siege = (() => {
   }
   function village() {
     return {vault:treasury(),training:{},prestige:0,stars:0,legacy:{income:0,armor:0,force:0,tempo:0},fallen:0,gold:0,gems:0,levels:{blade:1},maxLevel:1,records:{},collection:{heroes:{},powers:{}},
-      equippedHero:null,equippedPower:null,auto:false,sound:true};
+      equippedHero:null,equippedPower:null,gear:{},auto:false,sound:true};
   }
   function reward(v){
     return Math.max(v.maxLevel-1,v.fallen>=3?1:0);
@@ -133,7 +133,15 @@ const Siege = (() => {
     v.levels[k]=(v.levels[k]||0)+1;
     return true;
   }
-  const gate=8,drawCost=200;
+  const gate=2,drawCost=120;
+  const gearSlots={weapon:'Arme',armor:'Armure',relic:'Relique'};
+  const gearRank=(v,k,slot)=>v.gear?.[k]?.[slot]||0;
+  const gearCost=(v,k,slot)=>Math.round(({weapon:180,armor:150,relic:220})[slot]*1.8**gearRank(v,k,slot));
+  function upgradeGear(v,k,slot){
+    if(v.maxLevel<gate||v.equippedHero!==k||!v.collection.heroes[k]||!Object.hasOwn(gearSlots,slot)||gearRank(v,k,slot)>=5)return false;
+    const cost=gearCost(v,k,slot);if(v.gold<cost)return false;
+    v.gold-=cost;v.gear??={};v.gear[k]??={};v.gear[k][slot]=gearRank(v,k,slot)+1;return true;
+  }
   // Le stock inclut la carte de départ et tous les doublons obtenus.
   // Les rangs acquis avant la fusion manuelle sont conservés.
   const arcLimit=level=>[0,5,6,7,9,11,14,17,20,24,28,32,36,40][Math.min(13,level)];
@@ -159,6 +167,11 @@ const Siege = (() => {
     const slot=kind==='heroes'?'equippedHero':'equippedPower';
     if(!v[slot])v[slot]=k;
     return k;
+  }
+  function openChest(v,random=Math.random){
+    if(v.maxLevel<gate||v.gems<drawCost)return;
+    const kind=random()<.5?'heroes':'powers';
+    const key=draw(v,kind,random);return key?{kind,key}:undefined;
   }
   const bossBonus=v=>Math.min(1.2,ranks(v,'blade').hit*balance.bladeBonus);
   function stats(k,v,preview){
@@ -279,8 +292,11 @@ const Siege = (() => {
       for(const k of this.roster)this.spec[k]=stats(k,v);
 
       this.reserve=v.maxLevel>=5?3:v.maxLevel>=3?2:1;
-      this.hl=card(v,'heroes',v.equippedHero).active;
-      this.pl=card(v,'powers',v.equippedPower).active;
+      const collectionVersion=saved?saved.collectionVersion??0:1;
+      const unlocked=v.maxLevel>=(collectionVersion?gate:8);
+      this.hl=unlocked?card(v,'heroes',v.equippedHero).level:0;
+      this.pl=unlocked?card(v,'powers',v.equippedPower).level:0;
+      this.heroGear=Object.fromEntries(Object.keys(gearSlots).map(k=>[k,collectionVersion?gearRank(v,v.equippedHero,k):0]));
       this.magic=2.4*1.25**(this.pl-1)*1.22**Math.max(0,this.pl-3);
       this.valor=1.18**(this.hl-1)*1.25**Math.max(0,this.hl-3);
       this.head=new Int32Array(COL*(Math.ceil(this.height/CELL)+9));this.links=new Int32Array(800);
@@ -289,6 +305,8 @@ const Siege = (() => {
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
         fires:[],result:null,auto:v.auto};
       this.s.hordeMode??=!saved;
+      this.s.collectionVersion=collectionVersion;
+      this.s.gemRate??=saved?Math.min(.0015,12/(saved.limit||total(n,v))):gemChance(total(n,v),v.vault.gem||0);
       this.s.economyVersion??=saved?0:1;
       this.s.goldRemainder??=0;
       this.s.vaultRemainder??=0;
@@ -327,8 +345,8 @@ const Siege = (() => {
       const amp=this.healthScale, r=boss?14:heavy?6.6:swift?3.5:foe?4.5:hero?8.7:k==='ward'?6.5:5.2;
       const lane=(this.rand()-.5)*1.66;
       const x=row.x+lane*(row.r-r);
-      const hp=foe?(boss?(s.hordeMode?260:balance.bossHP):heavy?29:swift?6:9)*amp:hero?Math.round(t.hp*.43*this.valor):t.hp;
-      const hit=foe?(boss?23:heavy?8:4)*this.damageScale:hero?Math.round(t.hit*.45*this.valor):t.hit;
+      const hp=foe?(boss?(s.hordeMode?260:balance.bossHP):heavy?29:swift?6:9)*amp:hero?Math.round(t.hp*.43*this.valor*(1+.12*this.heroGear.armor)):t.hp;
+      const hit=foe?(boss?23:heavy?8:4)*this.damageScale:hero?Math.round(t.hit*.45*this.valor*(1+.12*this.heroGear.weapon)):t.hit;
       const range=foe?(boss?25:heavy?15:11):hero?(this.v.equippedHero==='ash'?58:21):troops[k].range;
       const speed=(foe?(boss?31:heavy?22:swift?46:28):k==='ward'?46:hero?60:57)*(.91+.19*this.rand())*(foe&&!boss?s.mobSpeedScale:1);
       s.army.push({id:s.id++,k,foe,branch,x,y,px:x,py:y,r,lane,vx:0,vy:foe?speed:-speed,speed,
@@ -365,7 +383,7 @@ const Siege = (() => {
           s.kills++;
           if(s.hordeMode){
             s.gemSeed=(Math.imul(s.gemSeed,1664525)+1013904223)>>>0;
-            if(s.gemSeed/4294967296<gemChance(this.limit)){s.gemLoot++;this.emit('coin',a.x,a.y,3,'#b99aff')}
+            if(s.gemSeed/4294967296<s.gemRate){s.gemLoot++;this.emit('coin',a.x,a.y,3,'#b99aff')}
           }
           let gold=s.kills%4===0?Math.min(4,this.n):0;
           // Tirage indépendant des trajectoires et de la composition de la horde.
@@ -489,13 +507,13 @@ const Siege = (() => {
       rec.claimed??={};rec.tries++;rec.last=s.hp;rec.kills=s.kills;
       let gems=0;
       // Une seule prime de passage, conservée avec les défis au prestige.
-      if(win&&this.n===gate-1&&!rec.claimed.entry){rec.claimed.entry=true;gems+=60}
+      if(win&&this.n===7&&!rec.claimed.entry){rec.claimed.entry=true;gems+=60}
       if(s.hordeMode){
         gems+=s.gemLoot;
         if(reason!=='retreat')for(const [id,,value,fraction] of challenges){
           if(!rec.claimed[id]&&(fraction?s.kills>=Math.ceil(this.limit*fraction):id==='first'&&win)){rec.claimed[id]=true;gems+=value}
         }
-      }else if(this.n>=gate&&reason!=='retreat')gems+=Math.floor(s.kills/150);
+      }else if(this.n>=8&&reason!=='retreat')gems+=Math.floor(s.kills/150);
       if(win){
         if(!s.breaches&&!rec.claimed.clean){gems+=15;rec.claimed.clean=true}
         if(!this.hl&&!this.pl&&!rec.claimed.basic){gems+=20;rec.claimed.basic=true}
@@ -666,7 +684,7 @@ const Siege = (() => {
           }
           if(hero)this.emit('ring',a.x,a.y,r,'#62ffd2');
         }else this.burst(b.x,b.y,(id==='ash'?28:23)+3*(this.hl-1),a.hit*1.25,id==='ash'?'#ff9755':'#fff79d',.2,arcLimit(this.hl));
-        if(hero)a.special=heroes[id].cd;
+        if(hero)a.special=heroes[id].cd/(1+.08*this.heroGear.relic);
       }
     }
     move(a,dt,contact) {
@@ -826,6 +844,6 @@ const Siege = (() => {
       }
     }
   }
-  return {incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {openChest,gearSlots,gearRank,gearCost,upgradeGear,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

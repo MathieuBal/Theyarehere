@@ -66,7 +66,7 @@ test('Victoire, défis uniques, achat et collection',()=>{
   assert.equal(g.draw(v,'heroes',()=>0),'watch');
   assert.equal(g.draw(v,'powers',()=>.5),'fire');
   assert.equal(v.equippedHero,'watch');assert.equal(v.equippedPower,'fire');
-  assert.equal(v.gems,20);assert.equal(g.tier(6).lv,3);
+  assert.equal(v.gems,180);assert.equal(g.tier(6).lv,3);
   assert.equal(play(new g.Battle(v,2)).reason,'win');
   assert.equal(v.records[2].claimed.basic,undefined);
 });
@@ -226,9 +226,9 @@ test('Des achats successifs permettent une victoire entamée puis une défense p
   assert.equal(v.records[1].claimed.clean,true);
 });
 test('Choix tardif, doublons identiques et fusion volontaire, y compris après prestige',()=>{
-  const v=g.village();v.gems=200;v.maxLevel=7;
+  const v=g.village();v.gems=200;v.maxLevel=1;
   assert.equal(g.draw(v,'heroes'),undefined);assert.equal(g.draw(v,'powers'),undefined);
-  assert.equal(v.gems,200);v.maxLevel=8;
+  assert.equal(v.gems,200);v.maxLevel=2;
   const loot=()=>g.draw(v,'powers',()=>0);
   assert.equal(loot(),'storm');assert.equal(g.draw(v,'heroes'),undefined);
   v.gems=1400;loot();g.draw(v,'powers',()=>.5);
@@ -514,8 +514,8 @@ test('Les Colosses arrivent au milieu de la horde et comptent comme ennemis ordi
 });
 test('Butin rare sauvegardé, défis uniques, seuils et retraite',()=>{
   const v=current.village(),b=new current.Battle(v,1,null,99),s=b.s;
-  assert.equal(current.gemChance(100),.0015);
-  assert.equal(current.gemChance(60000)*60000,12);
+  assert.equal(current.gemChance(100),0);
+  assert.equal(current.gemChance(60000,10)*60000,20);
   for(let i=0;i<50;i++){b.invade(50);b.hurt(s.army.at(-1),1e9)}
   s.gemLoot=2;
   const saved=JSON.parse(JSON.stringify(s)),copy=new current.Battle(v,1,saved);
@@ -578,4 +578,42 @@ test('Douze biomes distincts, nouvelles familles de cartes et reprise détermini
   const v=current.village(),b=new current.Battle(v,9,null,123),old=JSON.parse(JSON.stringify(b.s));
   delete old.mapVersion;
   assert.deepEqual(new current.Battle(v,9,old).map.rows,current.terrain(9,123,current.mapExtra(9),0).rows);
+});
+
+test('Trésorerie des gemmes : départ zéro, rangs et taux verrouillé pour une bataille',()=>{
+  const v=current.village();v.gold=1e7;
+  assert.equal(current.gemChance(100,v.vault.gem),0);
+  assert.equal(current.improve(v,'gem'),false);
+  assert.ok(current.improve(v,'built'));assert.ok(current.improve(v,'gem'));
+  assert.ok(Math.abs(current.gemChance(100,v.vault.gem)-.0002)<1e-12);
+  for(let i=1;i<10;i++)assert.ok(current.improve(v,'gem'));
+  assert.equal(current.improve(v,'gem'),false);
+  assert.equal(current.gemChance(100,v.vault.gem),.002);
+  const b=new current.Battle(v,1);assert.equal(b.s.gemRate,.002);
+  assert.equal(new current.Battle(v,1,JSON.parse(JSON.stringify(b.s))).s.gemRate,.002);
+  const old=JSON.parse(JSON.stringify(b.s));delete old.gemRate;
+  assert.equal(new current.Battle(v,1,old).s.gemRate,.0015);
+});
+test('Coffre commun : catégorie aléatoire, prix unique, fusion et sélection',()=>{
+  const v=current.village();v.gems=360;
+  assert.equal(current.openChest(v,()=>0),undefined);
+  v.maxLevel=2;assert.deepEqual(current.openChest(v,()=>0),{kind:'heroes',key:'watch'});
+  assert.deepEqual(current.openChest(v,()=>.99),{kind:'powers',key:'repair'});
+  assert.equal(v.equippedHero,'watch');assert.equal(v.equippedPower,'repair');
+  assert.equal(v.gems,120);assert.ok(current.openChest(v,()=>0));
+  assert.equal(v.collection.heroes.watch,2);assert.equal(v.gems,0);
+  assert.equal(current.openChest(v,()=>0),undefined);
+});
+test('Équipement par héros, effets réels et conservation au prestige',()=>{
+  const v=current.village();v.maxLevel=2;v.gems=120;v.gold=10000;
+  current.openChest(v,()=>0);
+  const before=new current.Battle(v,2);before.add('hero',0,50);
+  for(const slot of ['weapon','armor','relic'])assert.ok(current.upgradeGear(v,'watch',slot));
+  assert.equal(current.upgradeGear(v,'iron','weapon'),false);
+  const after=new current.Battle(v,2);after.add('hero',0,50);
+  assert.ok(after.s.army[0].hit>before.s.army[0].hit);
+  assert.ok(after.s.army[0].hp>before.s.army[0].hp);
+  assert.equal(after.heroGear.relic,1);
+  assert.ok(current.ascend(v));assert.equal(current.gearRank(v,'watch','armor'),1);
+  assert.equal(new current.Battle(v,1).hl,0);
 });

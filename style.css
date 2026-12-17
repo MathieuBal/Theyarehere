@@ -224,3 +224,6 @@ button.building:disabled{background:#19243a;color:#afbdd3}
 @media(orientation:landscape) and (max-height:539px){#vista.compact{height:auto}#depart{grid-column:1;grid-row:4}}
 @media(max-height:730px) and (orientation:portrait){#home:not(.sub) #vista{height:18dvh}.district{min-height:112px}.launchInfo{margin-bottom:5px}.launchInfo small{font-size:10px}}
 @media(max-width:365px){.district{padding:7px}.districtTop b{font-size:12px}.districtTop small{font-size:10px}.districtTop .unitPortrait{width:33px;height:33px}.districtFoot{font-size:10px}}
+
+/* Sanctuaire : un coffre commun, une collection et un équipement autonome. */
+nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 12px;text-align:center;border:1px solid #9a8159;border-radius:12px;background:radial-gradient(ellipse at 50% 0%,#674a364f,transparent 70%),#1c293f}.chestPanel h3{color:#f5d89d}.chestPanel p{color:#c6d3e2;font-size:12px;margin:6px 0 12px}.chestPanel .action{width:100%;margin-bottom:8px}.chestSymbol{font-size:38px;color:#ffdc91;line-height:1;text-shadow:0 0 15px #e4ad55}.gearButton{width:100%;margin:-2px 0 9px;color:#e5ca9c;font-size:13px}.chestReveal{display:grid;justify-items:center;gap:8px}.chestReveal .art{width:78px;height:78px}.chestReveal .art .icon{width:62px;height:62px}
