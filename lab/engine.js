@@ -1,0 +1,1152 @@
+/* They Are Here · simulation indépendante du rendu et de l'horloge du navigateur. */
+'use strict';
+const Siege = (() => {
+  const W=400, H=510, GATE=474, DT=1/40;
+  const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+  const mix=(a,b,t)=>a+(b-a)*t;
+  function rng(seed) {
+    return ()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+  }
+  const balance={bossHP:825,bruteShare:.10,duel:45,milestone:12,bladeBonus:.115};
+  const troops={
+    blade:{name:'Lames',building:'Campement',role:'Mêlée rapide',rate:.25,hp:34,hit:10,range:14,period:.56,cost:0,price:30,pack:1},
+    pike:{name:'Piquiers',building:'Caserne',role:'Frappe deux cibles',rate:.19,hp:34,hit:17,range:24,period:.76,cost:365,price:175,pack:2},
+    bomb:{name:'Alchimistes',building:'Atelier',role:'Explosion de zone',rate:.19,hp:20,hit:16,range:58,period:1.65,cost:810,price:275,pack:2},
+    bow:{name:'Arbalétriers',building:'Archerie',role:'Tir perforant',rate:.22,hp:23,hit:30,range:83,period:1.05,cost:1540,price:410,pack:2},
+    ward:{name:'Gardiens',building:'Bastion',role:'Protège les alliés',rate:.20,hp:110,hit:22,range:17,period:.83,cost:2700,price:575,pack:2}
+  };
+  const keys=Object.keys(troops);
+  const previousTroops={blade:troops.blade,pike:{...troops.pike,rate:.16,hp:26,hit:15},bomb:{...troops.bomb,rate:.17,hp:15,hit:12},bow:{...troops.bow,rate:.2,hp:17,hit:25},ward:{...troops.ward,rate:.18,hp:90,hit:18}};
+  const heroes={
+    watch:{name:'Le Veilleur',desc:'Toutes les 6 s, une lame de lumière balaie le front.',hp:145,hit:28,cd:6},
+    iron:{name:'La Sentinelle',desc:'Toutes les 5 s, soigne et protège les alliés proches.',hp:235,hit:20,cd:5},
+    ash:{name:'Cendre',desc:'Toutes les 7 s, embrase un groupe à distance.',hp:95,hit:40,cd:7}
+  };
+  const powers={
+    storm:{name:'Foudre',desc:'Trace le départ et la direction de l’arc. Il ricoche sur de vrais relais ; un trou dans le flux le coupe.',cd:18},
+    wave:{name:'Onde',desc:'Balaie le front : une onde parcourt ton tracé et repousse les créatures vers l’amont.',cd:14},
+    fire:{name:'Brasier',desc:'Dessine une traînée enflammée pendant 4 s. Un toucher pose un foyer circulaire.',cd:20},
+    repair:{name:'Rempart',desc:'Trace devant la porte pour restaurer ses PC et créer un bouclier temporaire.',cd:23}
+  };
+  const choices=[
+    [{id:'rush',name:'Relève',icon:'blade',desc:'+20 % de troupes invoquées par seconde.'},
+     {id:'armor',name:'Cuirasse',icon:'ward',desc:'L’armée subit 20 % de dégâts en moins.'}],
+    [{id:'fury',name:'Ferveur',icon:'fire',desc:'Toutes les troupes frappent 25 % plus vite.'},
+     {id:'bolt',name:'Réserves',icon:'storm',desc:'Les renforts se rechargent deux fois plus vite.'}]
+  ];
+  const places=['Les Deux Pins','La Serpentine','Trois Rivières','Le Col des brumes','La Combe rouge','Le Val englouti'];
+  const regions=[...places,'Les Gorges de cendre','La Chaussée des morts','Les Trois Sanctuaires','Le Canyon d’obsidienne','Les Landes gelées','Les Ruines du royaume'];
+  const place=(n,legacy=false)=>(legacy?places:regions)[(n-1)%(legacy?places.length:regions.length)];
+  // Les six premières zones conservent leurs tracés équilibrés ; les six suivantes
+  // disposent de familles propres, avec des variantes déterministes par graine.
+  const profiles=[
+    {count:2,fork:230,bend:64,cycle:280,shape:.24},
+    {count:1,fork:245,bend:23,cycle:430,shape:0},
+    {count:3,fork:220,bend:40,cycle:350,shape:.12},
+    {count:2,fork:252,bend:55,cycle:260,shape:.32},
+    {count:1,fork:236,bend:48,cycle:320,shape:.20},
+    {count:3,fork:245,bend:28,cycle:410,shape:0}
+  ];
+  const mapProfile=n=>n<=6?null:profiles[(n-7)%profiles.length];
+  // Le geste de base est gratuit. L'autel est un investissement militaire distinct.
+  const gesture=()=>({built:false,impact:0,width:0,tempo:0});
+  const gestureLimits={impact:20,width:10,tempo:12};
+  function gestureCost(v,k){
+    if(k==='built')return 35;
+    if(!Object.hasOwn(gestureLimits,k))return Infinity;
+    return Math.round(({impact:35,width:45,tempo:50})[k]*1.36**(v.gesture?.[k]||0));
+  }
+  function gestureStats(v,preview){
+    const g=v.gesture||gesture(),rank=k=>clamp((g.built?g[k]||0:0)+(preview===k?1:0),0,gestureLimits[k]);
+    return {damage:(g.built?2.8:2.4)*1.22**rank('impact'),radius:(g.built?8:7)+1.25*rank('width'),tempo:(g.built?3.2:3)*1.15**rank('tempo')};
+  }
+  function improveGesture(v,k){
+    if(k!=='built'&&!Object.hasOwn(gestureLimits,k))return false;
+    const g=v.gesture||gesture(),cost=gestureCost(v,k);
+    if(k==='built'?g.built:!g.built||g[k]>=gestureLimits[k])return false;
+    if(v.gold<cost)return false;
+    v.gesture=g;v.gold-=cost;
+    if(k==='built')g.built=true;else g[k]++;
+    return true;
+  }
+  function segmentDistance(x,y,p,q){
+    const dx=q.x-p.x,dy=q.y-p.y,len=dx*dx+dy*dy;
+    const t=len?clamp(((x-p.x)*dx+(y-p.y)*dy)/len,0,1):0;
+    return {d:(x-p.x-t*dx)**2+(y-p.y-t*dy)**2,t};
+  }
+  // Longueur indépendante de la fréquence des événements et du zoom.
+  const stormLimit=rank=>[0,5,6,7,9,12,16,22,30,40,52,66,80,96][clamp(rank,0,13)];
+  const spellLength=(k,rank)=>k==='storm'?Math.min(520,60+36*(rank-1)):k==='repair'?Math.min(120,54+5*(rank-1)):Math.min(180,(k==='fire'?42:48)+10*(rank-1));
+  function spellPath(raw,k,rank,height){
+    if(!Array.isArray(raw)||!raw.length||raw.length>192||!Object.hasOwn(powers,k)||!rank)return null;
+    const max=spellLength(k,rank),path=[];let length=0;
+    for(const p of raw){
+      if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>W||p.y<0||p.y>height)return null;
+      if(!path.length){path.push({x:p.x,y:p.y});continue}
+      const q=path.at(-1),d=Math.hypot(p.x-q.x,p.y-q.y);
+      if(d<1)continue;
+      const take=Math.min(d,max-length);
+      if(take<=0)break;
+      path.push({x:mix(q.x,p.x,take/d),y:mix(q.y,p.y,take/d)});
+      length+=take;if(length>=max||path.length>=192)break;
+    }
+    return {path,length};
+  }
+  function pathPoint(path,length){
+    let rest=length;
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],z=path[i],d=Math.hypot(z.x-a.x,z.y-a.y);
+      if(rest<=d||i===path.length-1)return {x:mix(a.x,z.x,clamp(rest/d,0,1)),y:mix(a.y,z.y,clamp(rest/d,0,1)),dx:(z.x-a.x)/d,dy:(z.y-a.y)/d};
+      rest-=d;
+    }
+    return {...path[0],dx:0,dy:-1};
+  }
+  function pathDistance(a,path){
+    if(path.length===1)return {d:(a.x-path[0].x)**2+(a.y-path[0].y)**2,along:0,dx:0,dy:-1};
+    let best={d:Infinity,along:0},along=0;
+    for(let i=1;i<path.length;i++){
+      const p=path[i-1],q=path[i],len=Math.hypot(q.x-p.x,q.y-p.y);
+      const m=segmentDistance(a.x,a.y,p,q);
+      if(!len){if(m.d<best.d)best={d:m.d,along,dx:0,dy:-1};continue}
+      if(m.d<best.d)best={d:m.d,along:along+m.t*len,dx:(q.x-p.x)/len,dy:(q.y-p.y)/len};
+      along+=len;
+    }
+    return best;
+  }
+  const treasury=()=>({built:false,chance:0,value:0,size:0,extra:0,gem:0});
+  const total=(n,v)=>Math.min(60000,Math.round(Math.min(40000,100*2**(n-1))*(1+(v?.vault.extra||0)*.25)));
+  // Les grandes hordes restent finies : accélérer leur arrivée sans augmenter le plafond simultané.
+  const hordePressure=limit=>1+.5*clamp(Math.log10(Math.max(1000,limit)/1000)/Math.log10(60),0,1);
+  // Débit global monotone, indépendant du nombre d'entrées et des achats du joueur.
+  const spawnRate=(n,limit,spawned,legacy=false)=>{
+    const progress=clamp(spawned/limit,0,1);
+    const opening=clamp(spawned/Math.min(limit,240),0,1);
+    return .7+(20*(1+(legacy ? .12 : .25)*Math.min(n-1,12))*hordePressure(limit)-.7)*(.75*opening**.75+.25*progress**.75);
+  };
+  const speeds=limit=>limit>=10000?[1,2,4,8]:limit>=1000?[1,2,4]:[1,2];
+  const gemChance=(limit,rank=0)=>Math.min(.002,20/limit)*clamp(rank,0,10)/10;
+  const eliteCount=(n,limit)=>n<7||limit<1000?0:Math.min(4,1+Math.floor((n-7)/2));
+  const eliteAt=(n,limit,i)=>{const count=eliteCount(n,limit);return Array.from({length:count},(_,j)=>Math.floor(limit*(.35+.45*j/Math.max(1,count-1)))).includes(i)};
+  const challenges=[['kill10','Éliminer 10 % de la horde',5,.1],['kill25','Éliminer 25 % de la horde',5,.25],['kill50','Éliminer 50 % de la horde',10,.5],['kill75','Éliminer 75 % de la horde',10,.75],['first','Première victoire',10],['clean','Victoire sans brèche',15],['basic','Victoire sans héros ni pouvoir',20]];
+  const dropRate=v=>50+5*v.vault.chance;
+  const incomeScale=n=>Math.min(1,Math.sqrt(1600/Math.min(40000,100*2**(n-1))));
+  const lootValue=v=>1+.25*v.vault.value;
+  // Revenu théorique à élimination complète, hors victoire et primes uniques.
+  const incomeReference=(v,n=v.maxLevel)=>Math.round(total(n,v)*(incomeScale(n)*(dropRate(v)/100*lootValue(v)+Math.min(4,n)/4)+(v.legacy?.income||0)/4));
+  const vaultLimits={chance:10,value:8,size:8,gem:10};
+  function vaultCost(v,k){
+    if(k==='built')return 30;
+    return Math.round(({chance:45,value:85,size:25,gem:100})[k]*1.75**(v.vault[k]||0));
+  }
+  function improve(v,k){
+    const t=v.vault;
+    if(k==='built'?t.built:!t.built||!Object.hasOwn(vaultLimits,k)||t[k]>=vaultLimits[k])return false;
+    const cost=vaultCost(v,k);
+    if(v.gold<cost)return false;
+    v.gold-=cost;
+    if(k==='built')t.built=true;
+    else {t[k]=(t[k]||0)+1;if(k==='size')t.extra=t.size}
+    return true;
+  }
+  function tier(count=0) {
+    const lv=Math.floor((Math.sqrt(1+8*count)-1)/2);
+    return {lv,need:lv+1,part:count-lv*(lv+1)/2};
+  }
+  function village() {
+    return {vault:treasury(),gesture:gesture(),training:{},prestige:0,stars:0,legacy:{income:0,armor:0,force:0,tempo:0},fallen:0,gold:0,gems:0,levels:{blade:1},maxLevel:1,records:{},collection:{heroes:{},powers:{}},
+      equippedHero:null,equippedPower:null,gear:{},auto:false,sound:true};
+  }
+  function reward(v){
+    return Math.max(v.maxLevel-1,v.fallen>=3?1:0);
+  }
+  const restartGold=v=>Math.min(150,30*reward(v));
+  function ascend(v){
+    const gain=reward(v);
+    if(!gain)return false;
+    const seedGold=restartGold(v);
+    v.stars+=gain;v.prestige++;v.fallen=0;
+    v.gold=seedGold;v.vault=treasury();v.gesture=gesture();v.training={};v.levels={blade:1};v.maxLevel=1;
+    for(const n of Object.keys(v.records))v.records[n]={claimed:v.records[n].claimed||{}};
+    return true;
+  }
+  function invest(v,k){
+    if(!['income','armor','force','tempo'].includes(k))return false;
+    const rank=v.legacy?.[k]||0;
+    if(v.stars<rank+1)return false;
+    v.legacy??={};v.legacy[k]=rank+1;v.stars-=rank+1;return true;
+  }
+  function ranks(v,k){
+    // Les niveaux antérieurs à la spécialisation sont conservés.
+    const rank=Math.max(0,(v.levels[k]||1)-1);
+    return v.training[k]||{hit:rank,hp:rank,rate:rank};
+  }
+  function quote(v,k,stat){
+    if(!v.levels[k])return Math.round(troops[k].cost*(1+.1*Math.max(0,keys.indexOf(k)-1)));
+    const r=ranks(v,k);
+    const rank=stat?r[stat]:Math.min(r.hit,r.hp,r.rate);
+    return Math.floor(troops[k].price*(k==='blade'?1.22:1.27)**rank*1.04**Math.max(0,rank-8)*1.06**Math.max(0,rank-15));
+  }
+  function build(v,k,stat){
+    if(!keys.includes(k)||(!v.levels[k]&&v.maxLevel<=keys.indexOf(k)))return false;
+    if(v.levels[k]&&!['rate','hit','hp'].includes(stat))return false;
+    const cost=quote(v,k,stat);
+    if(v.gold<cost)return false;
+    v.gold-=cost;
+    if(v.levels[k]){
+      v.training[k]={...ranks(v,k)};
+      v.training[k][stat]++;
+    }
+    v.levels[k]=(v.levels[k]||0)+1;
+    return true;
+  }
+  const gate=2,drawCost=120;
+  const gearSlots={weapon:'Arme',armor:'Armure',relic:'Relique'};
+  const gearRank=(v,k,slot)=>v.gear?.[k]?.[slot]||0;
+  const gearChestCost=80;
+  const gearAvailable=(v,k)=>Object.keys(gearSlots).filter(slot=>gearRank(v,k,slot)<5);
+  function openGearChest(v,random=Math.random){
+    const k=v.equippedHero;
+    if(v.maxLevel<gate||!k||!Object.hasOwn(heroes,k)||!v.collection.heroes[k]||v.gems<gearChestCost)return;
+    const pool=gearAvailable(v,k);
+    if(!pool.length)return;
+    const slot=pool[Math.floor(random()*pool.length)];
+    if(!slot)return;
+    v.gems-=gearChestCost;v.gear??={};v.gear[k]??={};
+    const rank=v.gear[k][slot]=gearRank(v,k,slot)+1;
+    return {hero:k,slot,rank};
+  }
+  // Le stock inclut la carte de départ et tous les doublons obtenus.
+  // Les rangs acquis avant la fusion manuelle sont conservés.
+  const arcLimit=level=>[0,5,6,7,9,11,14,17,20,24,28,32,36,40][Math.min(13,level)];
+  function card(v,kind,key){
+    const count=v.collection[kind][key]||0;
+    const level=v.fused?.[key]??tier(count).lv;
+    const spare=count-level*(level+1)/2;
+    return {level,spare,need:level+1,active:v.maxLevel>=gate?level:0};
+  }
+  function fuse(v,kind,key){
+    if(v.maxLevel<gate||!['heroes','powers'].includes(kind)||!Object.hasOwn(v.collection[kind],key))return false;
+    const {level,spare,need}=card(v,kind,key);
+    if(!level||level>=13||spare<need)return false;
+    v.fused??={};v.fused[key]=level+1;
+    return true;
+  }
+  function draw(v,kind,random=Math.random) {
+    if(v.maxLevel<gate||v.gems<drawCost||!['heroes','powers'].includes(kind))return;
+    const pool=Object.keys(kind==='heroes'?heroes:powers), k=pool[Math.floor(random()*pool.length)];
+    v.gems-=drawCost;
+    v.fused??={};v.fused[k]=card(v,kind,k).level||1;
+    const bag=v.collection[kind]; bag[k]=(bag[k]||0)+1;
+    const slot=kind==='heroes'?'equippedHero':'equippedPower';
+    if(!v[slot])v[slot]=k;
+    return k;
+  }
+  function openChest(v,random=Math.random){
+    if(v.maxLevel<gate||v.gems<drawCost)return;
+    const kind=random()<.5?'heroes':'powers';
+    const key=draw(v,kind,random);return key?{kind,key}:undefined;
+  }
+  const bossBonus=v=>Math.min(1.2,ranks(v,'blade').hit*balance.bladeBonus);
+  function stats(k,v,preview,legacy=false){
+    const t=(legacy?previousTroops:troops)[k],r={...ranks(v,k)};
+    if(preview)r[preview]++;
+    return {rate:t.rate*(1+r.rate*.22)*(1+.15*(v.legacy?.tempo||0)),hp:Math.round(t.hp*(1+.23*r.hp)*(1+.15*(v.legacy?.armor||0))),hit:Math.round(t.hit*(1+.25*r.hit)*(1+.15*(v.legacy?.force||0)))};
+  }
+  // Même géométrie pour le sol, la navigation et les collisions. Les jonctions
+  // sont des unions d'intervalles, sans changement brutal de repère local.
+  const mapExtra=n=>Math.min(600,60*Math.max(0,n-1));
+  // La capacité simultanée suit la longueur des grandes cartes, sans dépasser les tableaux de 800 agents.
+  const crowdCap=(n,extra)=>n<7?420:Math.min(700,Math.round(420*((GATE+extra)/GATE)**.8));
+  const MAX_AGENTS=1024,ALLY_CAP=52;
+  const denseCap=(n,extra)=>Math.min(900,crowdCap(n,extra)+35*Math.max(0,n-7));
+  // Alternance progressive de poussées et respirations sans changer le nombre total.
+  const pressurePulse=(n,spawned,t)=>1+clamp((n-3)*.10,0,.42)*clamp((spawned-100)/140,0,1)*Math.sin(t*2*Math.PI/12);
+  const crowdBoost=(n,spawned)=>1+.45*clamp((n-6)/3,0,1)*clamp(spawned/160,0,1);
+  // Compensation partielle : la distance reste significative, sans ralentir excessivement le front.
+  const mobSpeedScale=extra=>1+.35*extra/GATE;
+  function terrain(n,seed=0,extra=mapExtra(n),version=0) {
+    const H=510+extra,GATE=474+extra;
+    const originalY=y=>y<=100+extra?y*100/(100+extra):y-extra;
+    const rand=rng(9817+n*110351+Math.imul(seed,2654435761)), profile=version?mapProfile(n):null;
+    const count=profile?.count??(seed?1+(seed%3):[2,1,3,2,1,3][(n-1)%6]);
+    const sign=seed?(rand()<.5?1:-1):n%2?1:-1, randomFork=rand(),randomBend=rand();
+    const baseFork=profile?profile.fork+(randomFork-.5)*12:215+randomFork*53,fork=baseFork+extra;
+    const bend=profile?profile.bend+(randomBend-.5)*8:32+randomBend*36;
+    const throat=Math.round(fork+38);
+    const branches=[], rows=[], smooth=t=>t*t*(3-2*t);
+    const cycle=profile?profile.cycle+(rand()-.5)*24:seed?335+rand()*110:375;
+    const mid=y=>{const z=originalY(y),phase=(z-112)*Math.PI*2/cycle;
+      return 200+sign*bend*(Math.sin(phase)+(profile?.shape||0)*Math.sin(phase*2))*Math.sin(Math.PI*clamp(z/469,0,1))};
+    for(let i=0;i<count;i++) {
+      const start=count===1?145+rand()*108:66+268*i/(count-1)+rand()*12-6;
+      const varX=(rand()-.5)*53;
+      function center(y) {
+        const z=originalY(y),f=smooth(clamp((z-56)/(baseFork-56),0,1));
+        return mix(start+varX*Math.sin(z*.022),mid(y),f);
+      }
+      const arr=[];
+      for(let y=0;y<=H;y++){
+        const slope=(center(y+1)-center(y-1))*.5, x=center(y);
+        const base=mix(count===3?35:count===2?43:53,52,smooth(clamp((y-fork+40)/90,0,1)))+5*Math.sin(originalY(y)*.047+n);
+        const pinch=smooth(clamp(1-Math.abs(y-throat)/69,0,1));
+        const width=mix(base,30+2*(n%3),pinch)+9*smooth(clamp(1-Math.abs(y-throat-72)/60,0,1));
+        const r=Math.min(width*Math.sqrt(1+slope*slope*.65),x-9,W-9-x);
+        arr.push({x,slope,r,l:x-r,h:x+r,pinch});
+      }
+      for(let y=0;y<=H;y++){
+        const lo=Math.max(0,y-5),hi=Math.min(H,y+5);
+        arr[y].dr=(arr[hi].r-arr[lo].r)/(hi-lo);
+      }
+      branches.push(arr);
+    }
+    for(let y=0;y<=H;y++){
+      const row=[];
+      for(const b of branches) {
+        const prev=row.at(-1),a=b[y];
+        if(prev&&prev.h>=a.l)prev.h=Math.max(prev.h,a.h);
+        else row.push({l:a.l,h:a.h});
+      }
+      rows.push(row);
+    }
+    // Une vasque commune en amont du pont laisse deux passages autour du roc.
+    const ry=throat-60;
+    const entry=branches.reduce((sum,b)=>sum+b[ry-75].x,0)/count;
+    const axis=mix(entry,mid(throat),.55);
+    const rock={x:mix(mid(ry),axis,.68),y:ry,r:17+rand()*4};
+    for(let y=ry-55;y<=ry+55;y++){
+      const extent=74*Math.sqrt(Math.max(0,1-((y-ry)/55)**2));
+      if(!extent)continue;
+      const row=rows[y],lo=rock.x-extent,hi=rock.x+extent;
+      if(row.length===1){row[0].l=Math.min(row[0].l,lo);row[0].h=Math.max(row[0].h,hi)}
+      else if(Math.abs(y-ry)<=30)rows[y]=[{l:Math.min(lo,row[0].l),h:Math.max(hi,row.at(-1).h)}];
+    }
+    const route=routes(rows,rock,GATE);
+    return {branches,rows,count,fork,throat,rock,route,height:H,gate:GATE,extra,version,biome:version?(n-1)%regions.length:(n-1)%3};
+  }
+
+  // Distances à la porte sur une grille de 4 px. Chaque cellule regarde les
+  // sorties accessibles de la rangée suivante. Le coût est la distance réelle
+  // du segment. L'anticipation sur quatre rangées lisse les changements de cap.
+  function routes(rows,rock,gate){
+    const endRow=Math.floor((gate+2)/4);
+    const costs=new Float32Array(101*(endRow+2)).fill(Infinity);
+    const next=new Int32Array(costs.length),field=new Float32Array(costs.length);
+    const length=Array.from({length:11},(_,i)=>Math.hypot(i-5,1));
+    for(let j=endRow;j>=0;j--){
+      const y=j*4;
+      for(const row of rows[y]){
+        for(let i=Math.ceil((row.l+6)/4);i*4<row.h-6;i++){
+          const x=i*4,k=j*101+i;
+          if((x-rock.x)**2+(y-rock.y)**2<(rock.r+6)**2)continue;
+          if(j===endRow){costs[k]=Math.max(0,Math.abs(x-200)-35);continue}
+          for(let d=-5;d<=5;d++){
+            if(i+d<0||i+d>100)continue;
+            const target=k+101+d, cost=costs[target]+length[d+5];
+            if(cost>=costs[k])continue;
+            if(!rows[y+2].some(r=>x+d*2>r.l+5&&x+d*2<r.h-5))continue;
+            if((x+d*2-rock.x)**2+(y+2-rock.y)**2<(rock.r+6)**2)continue;
+            costs[k]=cost;next[k]=target;
+          }
+          let end=k;
+          for(let h=0;h<4&&next[end];h++)end=next[end];
+          if(end!==k)field[k]=(end%101-i)/(Math.floor(end/101)-j);
+          else field[k]=NaN;
+        }
+      }
+    }
+    for(let k=0;k<field.length;k++)if(!Number.isFinite(costs[k]))field[k]=NaN;
+    return field;
+  }
+  const CELL=20;
+  class Battle {
+    constructor(v,n,saved,mapSeed=0,options={}) {
+      mapSeed=saved?saved.mapSeed||0:mapSeed;
+      const extra=!saved&&options.longMap===true?1710:mapExtra(n);
+      this.v=v;this.n=n;this.map=terrain(n,mapSeed,saved?saved.mapExtra??0:extra,saved?saved.mapVersion??0:1);
+      this.gate=this.map.gate;this.height=this.map.height;
+      this.line=this.map.throat+8;
+      this.spec={};this.roster=keys.filter(k=>v.levels[k]);
+      const balanceVersion=saved?saved.balanceVersion??0:1;
+      for(const k of this.roster)this.spec[k]=stats(k,v,undefined,!balanceVersion);
+
+      this.reserve=v.maxLevel>=5?3:v.maxLevel>=3?2:1;
+      const collectionVersion=saved?saved.collectionVersion??0:1;
+      const unlocked=v.maxLevel>=(collectionVersion?gate:8);
+      this.hl=unlocked?card(v,'heroes',v.equippedHero).level:0;
+      this.pl=unlocked?card(v,'powers',v.equippedPower).level:0;
+      this.heroGear=Object.fromEntries(Object.keys(gearSlots).map(k=>[k,collectionVersion?gearRank(v,v.equippedHero,k):0]));
+      this.magic=2.4*1.25**(this.pl-1)*1.22**Math.max(0,this.pl-3);
+      this.valor=1.18**(this.hl-1)*1.25**Math.max(0,this.hl-3);
+      const densityVersion=saved?saved.densityVersion??0:1;
+      // Quadrillage expérimental fin : même rayon physique, moins de voisins hors rayon.
+      this.crowdGrid=!saved&&!!options.crowdGrid;
+      this.cellSize=options.fineGrid||this.crowdGrid?10:CELL;
+      this.cols=Math.ceil(W/this.cellSize)+4;
+      this.rowPad=this.cellSize===10?7:5;
+      this.head=new Int32Array(this.cols*(Math.ceil(this.height/this.cellSize)+this.rowPad+5));
+      // Capacité de laboratoire isolée : la campagne et ses sauvegardes gardent leur plafond.
+      const capacity=!saved&&Number.isInteger(options.capacity)?clamp(options.capacity,MAX_AGENTS,65536):densityVersion?MAX_AGENTS:800;
+      this.links=new Int32Array(capacity);
+      if(this.crowdGrid)this.mass=new Float64Array(this.head.length*6);
+      this.hits=[];this.events=[];
+      this.s=saved||{n,mapSeed,t:0,seed:n*75371,id:0,hp:100,kills:0,breaches:0,coins:0,
+        spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
+        fires:[],result:null,auto:v.auto};
+      this.s.hordeMode??=!saved;
+      this.s.swipeVersion??=saved?0:1;
+      this.s.powerVersion??=saved?0:1;
+      this.s.densityVersion=densityVersion;
+      this.s.waves??=[];
+      this.s.ward??=null;
+      this.s.powerStats??={casts:0,hits:0,damage:0,kills:0,healed:0,prevented:0};
+      this.gestureSpec=gestureStats(v);
+      this.s.swipeCredit??=2;
+      this.s.swipeHits??=0;this.s.swipeKills??=0;this.s.swipeDamage??=0;
+      this.swipeSegments=[];this.manualAim=false;
+      this.s.balanceVersion=balanceVersion;
+      this.s.collectionVersion=collectionVersion;
+      this.s.gemRate??=saved?Math.min(.0015,12/(saved.limit||total(n,v))):gemChance(total(n,v),v.vault.gem||0);
+      this.s.economyVersion??=saved?0:1;
+      this.s.goldRemainder??=0;
+      this.s.vaultRemainder??=0;
+      this.s.gemSeed??=((mapSeed^Math.imul(n+1,0x9e3779b9))>>>0);
+      this.s.gemLoot??=0;
+      this.s.mapExtra=this.map.extra;
+      this.s.mapVersion=this.map.version;
+      this.s.campaignVersion??=saved?0:1;
+      this.s.mobSpeedScale=this.s.campaignVersion?(this.s.mobSpeedScale??(saved?1:mobSpeedScale(this.map.extra))):1;
+      this.s.crowdCap=this.s.campaignVersion?(this.s.crowdCap??(saved?420:densityVersion?denseCap(n,this.map.extra):crowdCap(n,this.map.extra))):420;
+      this.s.energy=Math.min(this.reserve,this.s.energy);
+      this.limit=this.s.limit??total(n,v);
+      this.s.limit=this.limit;
+      this.s.boss??='waiting';
+      if(saved&&this.s.boss==='active')this.s.bossMax??=this.s.army.find(a=>a.k==='boss').max;
+      this.s.lootSeed??=(mapSeed^((n+1)*12137))>>>0;
+      // Au-delà du premier tour de cartes, amortir la hausse des statistiques.
+      const difficulty=n<=6?n-1:5+2*Math.log1p((n-6)/3);
+      this.healthScale=(this.s.campaignVersion?1.48:1.32)**difficulty*(1+.09*clamp(n-7,0,10))*(balanceVersion&&this.s.campaignVersion?.90**Math.max(0,difficulty-3):1);
+      this.damageScale=(this.s.campaignVersion?1.34:1.24)**difficulty*(balanceVersion&&this.s.campaignVersion?.94**Math.max(0,difficulty-3):1);
+      if(!saved){
+        this.roster.forEach((k,i)=>{this.s.timers[k]=i*.85});
+        // Aucun ennemi préchargé : toutes les créatures entrent par les sorties de la carte.
+      }
+    }
+    rand(){const s=this.s;return (s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0)/4294967296}
+    get remaining(){return this.limit-this.s.kills-this.s.breaches}
+    perk(k){return this.s.perks.includes(k)}
+    rate(k){return this.spec[k].rate*(this.perk('rush')?1.2:1)}
+    emit(type,x,y,size,color,tx=0,ty=0){if(this.events.length<220)this.events.push({type,x,y,size,color,tx,ty})}
+    add(k,branch,y) {
+      const s=this.s, boss=k==='boss',heavy=k==='brute',swift=k==='imp',hero=k==='hero';
+      const foe=boss||heavy||swift||k==='mob';
+      const t=foe?null:hero?heroes[this.v.equippedHero]:this.spec[k];
+      const row=this.map.branches[branch][Math.max(0,Math.round(y))];
+      const amp=this.healthScale, r=boss?14:heavy?6.6:swift?3.5:foe?4.5:hero?8.7:k==='ward'?6.5:5.2;
+      const lane=(this.rand()-.5)*1.66;
+      const x=row.x+lane*(row.r-r);
+      const hp=foe?(boss?(s.hordeMode?260:balance.bossHP):heavy?29:swift?6:9)*amp:hero?Math.round(t.hp*.43*this.valor*(1+.12*this.heroGear.armor)):t.hp;
+      const hit=foe?(boss?23:heavy?8:4)*this.damageScale:hero?Math.round(t.hit*.45*this.valor*(1+.12*this.heroGear.weapon)):t.hit;
+      const range=foe?(boss?25:heavy?15:11):hero?(this.v.equippedHero==='ash'?58:21):troops[k].range;
+      const speed=(foe?(boss?31:heavy?22:swift?46:28):k==='ward'?46:hero?60:57)*(.91+.19*this.rand())*(foe&&!boss?s.mobSpeedScale:1);
+      s.army.push({id:s.id++,k,foe,branch,x,y,px:x,py:y,r,lane,vx:0,vy:foe?speed:-speed,speed,
+        hp,max:hp,hit,range,cd:this.rand()*.29,flash:0,swing:0,guard:0,special:2,stun:0});
+    }
+    invade(y=-9) {
+      const s=this.s,i=s.spawned++,p=this.rand();
+      const k=s.hordeMode&&eliteAt(this.n,this.limit,i)?'boss':p<(this.n===1?balance.bruteShare:.065)+.006*Math.min(this.n,7)?'brute':p<.18?'imp':'mob';
+      this.add(k,i%this.map.count,y);
+      if(k==='boss')this.emit('boss',200,70,0,'');
+    }
+    summonBoss(){
+      const s=this.s;
+      s.chain=null;s.boss='active';s.bossMax=balance.bossHP*this.healthScale;
+      this.add('boss',Math.floor(this.rand()*this.map.count),32);
+      this.emit('boss',200,70,0,'');
+    }
+    pack(k){
+      if(this.s.result||this.s.choice!==null||!this.spec[k]||this.s.energy<1||this.s.army.length+troops[k].pack>(this.s.densityVersion?Math.min(this.s.crowdCap+ALLY_CAP+1,this.links.length-1):Math.min(760,this.links.length-1)))return false;
+      if(this.s.densityVersion&&this.s.army.filter(a=>!a.foe&&a.hp>0).length+troops[k].pack>ALLY_CAP)return false;
+      this.s.energy-=1;
+      for(let i=0;i<troops[k].pack;i++)this.add(k,this.s.id%this.map.count,this.gate+this.rand()*12);
+      this.emit('ring',200,this.gate,49,'#63ffea');return true;
+    }
+    // Les événements tactiles sont regroupés jusqu'au prochain pas fixe.
+    // Les crédits internes bornent les dégâts dans le temps, sans recharge
+    // bloquante ni bouton : un contact peut infliger une fraction de coup.
+    queueSwipe(p,q){
+      if(!this.s.swipeVersion||this.s.result||this.s.choice!==null||this.swipeSegments.length>=32)return false;
+      const valid=pt=>pt&&Number.isFinite(pt.x)&&Number.isFinite(pt.y)&&pt.x>=0&&pt.x<=W&&pt.y>=0&&pt.y<=this.height;
+      if(!valid(p)||!valid(q))return false;
+      this.swipeSegments.push([{x:p.x,y:p.y},{x:q.x,y:q.y}]);
+      return true;
+    }
+    clearSwipe(){this.swipeSegments.length=0}
+    applySwipe(dt){
+      const s=this.s,spec=this.gestureSpec;
+      if(!s.swipeVersion)return;
+      s.swipeCredit=Math.min(2,s.swipeCredit+dt*spec.tempo);
+      if(!this.swipeSegments.length)return;
+      const segments=this.swipeSegments.splice(0);
+      if(s.swipeCredit<.025)return;
+      const targets=[];
+      for(const a of s.army){
+        if(!a.foe||a.hp<=0||a.y<0||a.y>this.gate||(a.swipedUntil||0)>s.t)continue;
+        const r=spec.radius+a.r*.45;
+        for(let i=0;i<segments.length;i++){
+          const [p,q]=segments[i],m=segmentDistance(a.x,a.y,p,q);
+          if(m.d<=r*r){targets.push({a,order:i+m.t,d:m.d});break}
+        }
+      }
+      targets.sort((a,b)=>a.order-b.order||a.d-b.d||a.a.id-b.a.id);
+      for(const {a} of targets){
+        if(s.swipeCredit<.025)break;
+        const part=Math.min(1,s.swipeCredit),damage=spec.damage*part*(a.k==='boss'?.65:1);
+        s.swipeCredit=Math.max(0,s.swipeCredit-part);
+        a.swipedUntil=s.t+.55;
+        s.swipeHits++;s.swipeDamage+=Math.min(a.hp,damage);
+        this.hurt(a,damage);
+        if(a.hp<=0)s.swipeKills++;
+        this.emit('swipeHit',a.x,a.y,a.r+3,'#b9edff');
+      }
+    }
+    hurt(a,dmg){
+      if(a.hp<=0)return;
+      if(!a.foe)dmg*=(a.guard>0 ? 0.52:1)*(this.perk('armor') ? 0.8:1);
+      a.hp-=dmg;a.flash=.095;
+      if(a.hp>0)return;
+      if(a.foe){
+        const s=this.s;
+        if(a.k==='boss'&&!s.hordeMode){
+          s.boss='down';s.coins+=65+15*this.n;
+        }else{
+          s.kills++;
+          if(s.hordeMode){
+            s.gemSeed=(Math.imul(s.gemSeed,1664525)+1013904223)>>>0;
+            if(s.gemSeed/4294967296<s.gemRate){s.gemLoot++;this.emit('coin',a.x,a.y,3,'#b99aff')}
+          }
+          let gold=s.kills%4===0?Math.min(4,this.n):0;
+          // Tirage indépendant des trajectoires et de la composition de la horde.
+          s.lootSeed=(Math.imul(s.lootSeed,1664525)+1013904223)>>>0;
+          if(s.lootSeed/4294967296<dropRate(this.v)/100){
+            if(s.economyVersion){
+              s.vaultRemainder+=this.v.vault.value;
+              gold+=1+Math.floor(s.vaultRemainder/4);
+              s.vaultRemainder%=4;
+            }else gold+=1+this.v.vault.value;
+            this.emit('coin',a.x,a.y,3,'#ffcb48');
+          }
+          if(s.economyVersion){
+            const scaled=s.goldRemainder+gold*incomeScale(this.n);
+            const paid=Math.floor(scaled+1e-10);
+            s.coins+=paid;s.goldRemainder=Math.max(0,scaled-paid);
+          }else s.coins+=gold;
+          s.coins+=Math.floor(s.kills*(this.v.legacy?.income||0)/4)-Math.floor((s.kills-1)*(this.v.legacy?.income||0)/4);
+        }
+      }
+      this.emit('fall',a.x,a.y,a.r,a.foe?'#fa6e79':'#83dfff');
+    }
+    // Un sort de faible rang ne peut pas exploiter une densité arbitraire.
+    // Les cibles les plus proches du point d'impact ont la priorité.
+    areaTargets(x,y,r,foe,limit){
+      return this.s.army.filter(a=>a.foe===foe&&a.hp>0&&(a.x-x)**2+(a.y-y)**2<r*r)
+        .sort((a,b)=>((a.x-x)**2+(a.y-y)**2)-((b.x-x)**2+(b.y-y)**2)||a.id-b.id)
+        .slice(0,limit);
+    }
+    spellHurt(a,damage){
+      if(a.hp<=0)return;
+      const p=this.s.powerStats;
+      p.hits++;p.damage+=Math.min(a.hp,damage);this.hurt(a,damage);
+      if(a.hp<=0)p.kills++;
+    }
+    burst(x,y,r,damage,color,push=0,limit=Infinity,spell=false){
+      this.emit('ring',x,y,r,color);
+      for(const b of this.areaTargets(x,y,r,true,limit)){
+        if(spell)this.spellHurt(b,damage);else this.hurt(b,damage);
+        if(push&&b.k!=='boss'){b.stun=push;b.pushX=0;b.vy=-70}
+      }
+    }
+    focus(){
+      let lead=null;
+      for(const a of this.s.army)if(a.foe&&a.hp>0&&a.y>=0&&(!lead||a.y>lead.y))lead=a;
+      if(!lead)return null;
+      let x=0,y=0,c=0;
+      for(const a of this.s.army)if(a.foe&&a.hp>0&&(a.x-lead.x)**2+(a.y-lead.y+26)**2<50**2){
+        x+=a.x;y+=a.y;c++;
+      }
+      return c?{x:x/c,y:y/c}:lead;
+    }
+    strike(x,y,guide){
+      const s=this.s;
+      if(s.result||s.choice!==null||this.v.equippedPower!=='storm'||!this.pl||s.skill>0)return false;
+      if(x==null){const f=this.focus();if(!f)return false; x=f.x;y=f.y}
+      const dist=a=>(a.x-x)**2+(a.y-y)**2;
+      let first=null,best=32**2;
+      for(const a of s.army)if(a.foe&&a.hp>0&&a.y>=0&&dist(a)<best){first=a;best=dist(a)}
+      if(!first)return false;
+      s.skill=this.cooldown('storm');s.powerStats.casts++;
+      s.chain={x:first.x,y:first.y,ids:[],wait:0};
+      if(guide&&this.s.powerVersion){s.chain.guide=guide;s.chain.guideIndex=1;s.chain.limit=stormLimit(this.pl)}
+      this.emit('bolt',first.x,first.y,12,'#b3ffff');
+      this.jump(first);
+      return true;
+    }
+    conducts(from,to){
+      const {rock,rows}=this.map;
+      const steps=Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/3);
+      for(let i=1;i<steps;i++){
+        const x=mix(from.x,to.x,i/steps),y=mix(from.y,to.y,i/steps);
+        if((x-rock.x)**2+(y-rock.y)**2<rock.r**2||
+           !rows[Math.round(y)].some(r=>x>=r.l&&x<=r.h))return false;
+      }
+      return true;
+    }
+    jump(target){
+      const s=this.s,c=s.chain;
+      if(!target){
+        const radius=20+this.pl*1.6;
+        // Pendant le tracé, le relais suit le prochain point du geste.
+        // Après celui-ci, il reprend son trajet à contre-courant.
+        const guide=c.guide;
+        if(guide)while(c.guideIndex<guide.length&&Math.hypot(guide[c.guideIndex].x-c.x,guide[c.guideIndex].y-c.y)<Math.max(8,radius*.65))c.guideIndex++;
+        const waypoint=guide?.[c.guideIndex],gx=waypoint?waypoint.x-c.x:0,gy=waypoint?waypoint.y-c.y:-1,gn=Math.hypot(gx,gy)||1;
+        let best=-Infinity;
+        for(const a of s.army){
+          if(!a.foe||a.hp<=0||a.y<0||c.ids.includes(a.id))continue;
+          const up=c.y-a.y,d=Math.hypot(c.x-a.x,up);
+          if(d>radius)continue;
+          const forward=((a.x-c.x)*gx+(a.y-c.y)*gy)/gn;
+          if(forward< -6)continue;
+          const score=waypoint?forward-.36*d-.23*Math.hypot(waypoint.x-a.x,waypoint.y-a.y):up-.36*d;
+          if(score>best&&this.conducts(c,a)){target=a;best=score}
+        }
+      }
+      if(!target){s.chain=null;return}
+      this.emit('arc',c.x,c.y,1,'#93ecff',target.x,target.y);
+      c.x=target.x;c.y=target.y;c.ids.push(target.id);
+      c.wait+=Math.max(.025,.075-.004*this.pl);
+      const scale=c.limit?arcLimit(this.pl)/c.limit:1;
+      const damage=12*1.23**(this.pl-1)*scale*Math.max(.55,1-.022*(c.ids.length-1));
+      this.spellHurt(target,Math.round(damage));
+      if(c.ids.length>=(c.limit||arcLimit(this.pl)))s.chain=null;
+    }
+    cooldown(key){
+      return powers[key].cd/(1+Math.max(0,this.pl-4)*.18);
+    }
+    heal(){return Math.min(60,6+4*(this.pl-1))}
+    power(x,y){
+      const s=this.s,k=this.v.equippedPower;
+      if(s.result||s.choice!==null||!k||!this.pl||s.skill>0)return false;
+      if(k==='storm')return this.strike(x,y);
+      if(k==='repair'){
+        if(s.hp>=100||x!=null&&(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(y-this.gate)>65||Math.abs(x-200)>95))return false;
+        const heal=Math.min(100-s.hp,this.heal());s.hp+=heal;s.powerStats.healed+=heal;this.emit('ring',200,this.gate,80,'#66ffad');
+      }else{
+        const f=x==null?this.focus():Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=W&&y>=0&&y<=this.gate?{x,y}:null;if(!f)return false;
+        if(x!=null&&!this.areaTargets(f.x,f.y,(k==='wave'?26:22)+3*(this.pl-1),true,1).length)return false;
+        if(k==='wave')this.burst(f.x,f.y,26+3*(this.pl-1),4*this.magic,'#81ceff',.25+.04*(this.pl-1),arcLimit(this.pl),true);
+        else s.fires.push({x:f.x,y:f.y,time:4,tick:0});
+      }
+      s.skill=this.cooldown(k);s.powerStats.casts++;return true;
+    }
+    pathTargets(path,r,excluded=[]){
+      const ids=new Set(excluded),hits=[];
+      for(const a of this.s.army){
+        if(!a.foe||a.hp<=0||a.y<0||a.y>this.gate||ids.has(a.id))continue;
+        const m=pathDistance(a,path);
+        if(m.d<(r+a.r*.25)**2)hits.push({a,...m});
+      }
+      return hits.sort((a,b)=>a.along-b.along||a.d-b.d||a.a.id-b.a.id);
+    }
+    castGesture(raw){
+      const s=this.s,k=this.v.equippedPower;
+      if(!this.pl||s.skill>0||s.result||s.choice!==null||!k)return false;
+      if(!s.powerVersion){const p=k==='storm'?raw?.[0]:raw?.at(-1);return p?this.power(p.x,p.y):false}
+      const traced=spellPath(raw,k,this.pl,this.height);
+      if(!traced)return false;
+      const {path,length}=traced,first=path[0];
+      if(k==='storm')return this.strike(first.x,first.y,path);
+      if(k==='repair'){
+        // Le bouclier n'est créé que par un geste réellement placé devant la porte.
+        if(s.ward||!path.some(p=>Math.abs(p.y-this.gate)<60&&Math.abs(p.x-200)<85))return false;
+        const heal=Math.min(100-s.hp,this.heal());s.hp+=heal;s.powerStats.healed+=heal;
+        s.ward={time:2.5+.2*(this.pl-1),hp:Math.min(24,3+2*(this.pl-1))};
+        this.emit('ring',200,this.gate,65,'#89ffb7');
+      }else if(k==='fire'){
+        const radius=length<5?22+3*(this.pl-1):12+1.6*(this.pl-1);
+        // Il est permis de poser du feu dans un passage avant que la horde n'arrive.
+        const onRoad=path.some(p=>p.y<=this.gate&&this.map.rows[Math.round(p.y)]?.some(r=>p.x>=r.l&&p.x<=r.h)&&(p.x-this.map.rock.x)**2+(p.y-this.map.rock.y)**2>this.map.rock.r**2);
+        // Un trait peut aussi traverser une voie étroite entre deux échantillons.
+        const intersects=onRoad||Array.from({length:Math.ceil(length/5)+1},(_,i)=>pathPoint(path,Math.min(length,i*5))).some(p=>p.y<=this.gate&&this.map.rows[Math.round(p.y)]?.some(r=>p.x>=r.l&&p.x<=r.h)&&(p.x-this.map.rock.x)**2+(p.y-this.map.rock.y)**2>this.map.rock.r**2);
+        if(!intersects)return false;
+        s.fires.push({x:first.x,y:first.y,path,length,radius,time:4,tick:0});
+        this.emit('ring',first.x,first.y,radius,'#ffc075');
+      }else if(k==='wave'){
+        const radius=length<5?26+3*(this.pl-1):18+2*(this.pl-1);
+        if(!this.pathTargets(path,radius).length)return false;
+        s.waves.push({path,length,radius,travel:0,ids:[],time:0});
+      }else return false;
+      s.skill=this.cooldown(k);s.powerStats.casts++;return true;
+    }
+    advancePowers(dt){
+      const s=this.s;
+      if(s.ward){s.ward.time-=dt;if(s.ward.time<=0||s.ward.hp<=0)s.ward=null}
+      for(let i=s.waves.length-1;i>=0;i--){
+        const w=s.waves[i],old=w.travel;
+        w.travel=Math.min(w.length,old+210*dt);w.time+=dt;
+        const from=pathPoint(w.path,old),to=pathPoint(w.path,w.travel);
+        // Le segment d'impact avance réellement le long du tracé.
+        for(const hit of this.pathTargets([from,to],w.radius,w.ids)){
+          if(w.ids.length>=arcLimit(this.pl))break;
+          const a=hit.a;w.ids.push(a.id);this.spellHurt(a,4*this.magic);
+          if(a.hp>0&&a.k!=='boss'){
+            a.stun=Math.max(a.stun,.25+.04*(this.pl-1));
+            a.pushX=to.dx*38;a.vx=a.pushX;a.vy=-56;
+          }
+          this.emit('waveHit',a.x,a.y,a.r+5,'#b1ebff');
+        }
+        if(w.travel>=w.length){
+          this.emit('ring',to.x,to.y,w.radius,'#81ceff');s.waves.splice(i,1);
+        }
+      }
+    }
+    absorbBreach(cost){
+      const s=this.s;
+      if(s.ward){const block=Math.min(s.ward.hp,cost);s.ward.hp-=block;cost-=block;s.powerStats.prevented+=block;
+        if(block)this.emit('ring',200,this.gate,40,'#91ffc0');
+        if(s.ward.hp<=0)s.ward=null;
+      }
+      s.hp=Math.max(0,s.hp-cost);
+    }
+    pick(i) {
+      const s=this.s;
+      if(s.choice===null||!choices[s.choice]?.[i])return;
+      s.perks.push(choices[s.choice][i].id);s.choice=null;
+    }
+    settle(reason){
+      const s=this.s,v=this.v;
+      if(s.result||reason==='win'&&(s.hordeMode?(this.remaining>0||s.hp<=0):s.boss!=='down'))return;
+      const win=reason==='win';
+      const rec=v.records[this.n]??={tries:0,best:-1,claimed:{}};
+      rec.claimed??={};rec.tries++;rec.last=s.hp;rec.kills=s.kills;
+      let gems=0;
+      // Une seule prime de passage, conservée avec les défis au prestige.
+      if(win&&this.n===7&&!rec.claimed.entry){rec.claimed.entry=true;gems+=60}
+      if(s.hordeMode){
+        gems+=s.gemLoot;
+        if(reason!=='retreat')for(const [id,,value,fraction] of challenges){
+          if(!rec.claimed[id]&&(fraction?s.kills>=Math.ceil(this.limit*fraction):id==='first'&&win)){rec.claimed[id]=true;gems+=value}
+        }
+      }else if(this.n>=8&&reason!=='retreat')gems+=Math.floor(s.kills/150);
+      if(win){
+        if(!s.breaches&&!rec.claimed.clean){gems+=15;rec.claimed.clean=true}
+        if(!this.hl&&!this.pl&&!rec.claimed.basic){gems+=20;rec.claimed.basic=true}
+        rec.won=true;rec.best=Math.max(rec.best,s.hp);
+        v.maxLevel=Math.max(v.maxLevel,this.n+1);
+      }
+      if(reason==='loss'){
+        v.fallen++;
+        // Une défaite avant le duel finance au moins un premier achat.
+        if(s.boss==='waiting')s.coins=Math.max(30,s.coins+20);
+      }
+      // Les paliers ne sont payés qu'une fois par niveau et par cycle.
+      if(s.hordeMode&&win)s.coins+=65+15*this.n;
+      if(!s.hordeMode&&(win||s.boss==='escaped')){
+        const max=s.bossMax||balance.bossHP*this.healthScale;
+        const pct=win?100:clamp(Math.floor(100*(max-s.bossLeft)/max),0,99);
+        const previous=rec.duel||0;
+        const stages=p=>[20,40,60,80].filter(x=>x<=p).length;
+        const bonus=Math.max(0,stages(pct)-stages(previous))*balance.milestone;
+        const defense=win?0:Math.round(balance.duel+pct*.2);
+        s.duel={pct,previous,bonus,defense};
+        s.coins+=bonus+defense;
+        rec.duel=Math.max(previous,pct);
+      }
+      rec.lastRun={map:s.mapSeed,count:this.limit,seconds:Math.round(s.t),gold:s.coins,reason,breaches:s.breaches};
+      v.gems+=gems;v.gold+=s.coins;
+      s.result={reason,gems};
+    }
+    produce(dt){
+      const s=this.s;
+      let foe=0,friend=0,hero=false;
+      let imbalance=0;this.lead=null;
+      const rock=this.map.rock;
+      for(const a of s.army)if(a.hp>0){
+        if(a.foe){
+          foe++;
+          if(!this.lead||a.y>this.lead.y)this.lead=a;
+          const d=Math.abs(a.y-rock.y);
+          if(d<40&&Math.abs(a.x-rock.x)<65)imbalance+=(a.x<rock.x?1:-1)*(1-d/40);
+        }
+        else {friend++;if(a.k==='hero')hero=true}
+      }
+      this.bias=clamp(imbalance/10,-1,1);
+      const pressure=spawnRate(this.n,this.limit,s.spawned,!s.campaignVersion)*(s.crowdCap>420?crowdBoost(this.n,s.spawned):1)*(s.densityVersion?pressurePulse(this.n,s.spawned,s.t):1);
+      const cap=s.crowdCap;
+      s.next=Math.max(-.08,s.next-dt);
+      while(s.next<=0&&s.spawned<this.limit&&foe<cap&&s.army.length<this.links.length-1){
+        this.invade();foe++;s.next+=1/pressure;
+      }
+      if(foe>=cap||s.army.length>=this.links.length-1)s.next=Math.max(0,s.next);
+      for(const k of this.roster){
+        s.timers[k]-=dt;
+        if(s.timers[k]<=0){
+          if(friend<ALLY_CAP&&s.army.length<this.links.length-1){
+            this.add(k,s.id%this.map.count,this.gate+3);friend++;
+          }
+          s.timers[k]+=1/this.rate(k);
+        }
+      }
+      if(this.hl&&!hero&&(s.hero-=dt)<=0&&s.army.length<this.links.length-1){this.add('hero',0,this.gate);s.hero=30}
+      s.skill=Math.max(0,s.skill-dt);
+      if(s.chain&&(s.chain.wait-=dt)<=0)this.jump();
+      s.energy=Math.min(this.reserve,s.energy+dt*(this.perk('bolt')?2:1)/8);
+      for(let i=s.fires.length-1;i>=0;i--){
+        const f=s.fires[i];f.time-=dt;f.tick-=dt;
+        if(f.tick<=0){
+          if(f.path){
+            const all=this.pathTargets(f.path,f.radius),limit=arcLimit(this.pl);
+            // Répartir les impacts sur la traînée, sans multiplier le plafond par segment.
+            const targets=all.length<=limit?all:Array.from({length:limit},(_,j)=>all[Math.floor((j+.5)*all.length/limit)]);
+            for(const {a} of targets){
+              this.spellHurt(a,1.2*this.magic);this.emit('fireHit',a.x,a.y,a.r+3,'#ffb85b');
+            }
+          }else this.burst(f.x,f.y,22+3*(this.pl-1),1.2*this.magic,'#ff9348',0,arcLimit(this.pl),true);
+          f.tick+=.5
+        }
+        if(f.time<=0)s.fires.splice(i,1);
+      }
+      this.advancePowers(dt);
+      if(s.auto){
+        if(!this.manualAim&&s.skill<=0&&this.pl&&(this.v.equippedPower!=='repair'||s.hp<=100-this.heal()))this.power();
+        if(s.energy>=1&&friend<18){
+          const f=this.focus();
+          if(f&&f.y>this.line+40)this.pack('blade');
+        }
+      }
+    }
+
+    // Une paire de voisins n'est évaluée qu'une fois. La pression latérale
+    // se transmet dans la file et le contact ralentit ceux qui suivent.
+    neighbors() {
+      if(this.crowdGrid)return this.crowdNeighbors();
+      const army=this.s.army,head=this.head,links=this.links,cs=this.cellSize,cols=this.cols,pad=this.rowPad,span=20/cs;
+      head.fill(-1);
+      for(let i=0;i<army.length;i++){
+        const a=army[i];if(a.hp<=0)continue;
+        a.ax=0;a.ay=0;a.block=0;a.to=-1;a.dist=Infinity;a.flow=0;a.flowX=0;a.density=0;a.gx=0;a.gy=0;
+        const c=(Math.floor(a.y/cs)+pad)*cols+Math.floor(a.x/cs)+2;
+        for(let cy=c-cols*span;cy<=c+cols*span;cy+=cols)for(let cx=cy-span;cx<=cy+span;cx++){
+          for(let j=head[cx];j!==-1;j=links[j]){
+            const b=army[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+            if(d2>400)continue;
+            const same=a.foe===b.foe;
+            if(!same){
+              if(a.dist>d2){a.to=j;a.dist=d2}
+              if(b.dist>d2){b.to=i;b.dist=d2}
+            }
+            if(same&&a.foe){
+              const weight=1-d2/400;
+              a.density+=weight;b.density+=weight;
+              a.flow+=weight*b.vy;b.flow+=weight*a.vy;
+              a.flowX+=weight*b.vx;b.flowX+=weight*a.vx;
+              // Gradient local de densité, nul pour une goutte isolée.
+              const w=weight*weight;
+              a.gx-=dx*w;a.gy-=dy*w;b.gx+=dx*w;b.gy+=dy*w;
+            }
+            const rest=a.r+b.r+(same?1:1.6);
+            if(d2>=rest*rest)continue;
+            const d=Math.sqrt(d2)||.001, overlap=rest-d;
+            const force=(same?15:24)*overlap/d;
+            const x=dx*force,y=dy*force,wa=a.r>8 ? 0.48:1,wb=b.r>8 ? 0.48:1;
+            a.ax-=x*wa;a.ay-=y*wa;b.ax+=x*wb;b.ay+=y*wb;
+            if(same){
+              const aft=(a.foe?dy:-dy)>0?a:b;
+              aft.block=Math.max(aft.block,Math.min(.86,overlap*.28)*Math.abs(dy)/d);
+            }
+          }
+        }
+        links[i]=head[c];head[c]=i;
+      }
+    }
+    // Laboratoire de très grandes hordes : le champ de foule résume uniquement
+    // les cellules très chargées entre monstres. Les contacts adverses, PV,
+    // attaques et cibles restent individuels. Aucun changement de la campagne.
+    crowdNeighbors(){
+      const army=this.s.army,head=this.head,links=this.links,mass=this.mass,cs=this.cellSize,cols=this.cols,pad=this.rowPad,span=20/cs;
+      head.fill(-1);mass.fill(0);
+      const exactLimit=army.length>20000?2:army.length>10000?4:8;
+      for(let i=0;i<army.length;i++){
+        const a=army[i];if(a.hp<=0)continue;
+        a.ax=0;a.ay=0;a.block=0;a.to=-1;a.dist=Infinity;a.flow=0;a.flowX=0;a.density=0;a.gx=0;a.gy=0;
+        const c=(Math.floor(a.y/cs)+pad)*cols+Math.floor(a.x/cs)+2;
+        links[i]=head[c];head[c]=i;
+        if(a.foe){const m=c*6;mass[m]++;mass[m+1]+=a.x;mass[m+2]+=a.y;mass[m+3]+=a.vx;mass[m+4]+=a.vy;mass[m+5]+=a.r}
+      }
+      // Impulsion locale, individuelle dans les cases peu chargées.
+      function force(a,dx,dy,d2,r,count,vx,vy,aggregate){
+        if(d2>400)return;
+        const w=1-d2/400,amount=w*count;
+        a.density+=amount;a.flow+=amount*vy;a.flowX+=amount*vx;
+        const local=w*w*(aggregate?Math.min(count,8):count);
+        a.gx-=dx*local;a.gy-=dy*local;
+        const rest=a.r+r+1;
+        if(d2>=rest*rest)return;
+        const d=Math.sqrt(d2)||.001,overlap=rest-d;
+        const f=15*overlap/d*(aggregate?Math.min(count,8):count)*(a.r>8?.48:1);
+        a.ax-=dx*f;a.ay-=dy*f;
+        if(dy>0)a.block=Math.max(a.block,Math.min(.86,overlap*.28)*dy/d);
+      }
+      for(let i=0;i<army.length;i++){
+        const a=army[i];if(a.hp<=0)continue;
+        const c=(Math.floor(a.y/cs)+pad)*cols+Math.floor(a.x/cs)+2;
+        for(let cy=c-cols*span;cy<=c+cols*span;cy+=cols)for(let cx=cy-span;cx<=cy+span;cx++){
+          if(a.foe){
+            const m=cx*6,count=mass[m],self=cx===c?1:0,n=count-self;
+            if(n<=0)continue;
+            if(count<=exactLimit){
+              for(let j=head[cx];j!==-1;j=links[j]){
+                const b=army[j];if(j===i||!b.foe)continue;
+                const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+                force(a,dx,dy,d2,b.r,1,b.vx,b.vy,false);
+              }
+            }else{
+              let dx=(mass[m+1]-self*a.x)/n-a.x,dy=(mass[m+2]-self*a.y)/n-a.y;
+              // Centre de pression exactement confondu : déviation stable et déterministe.
+              if(dx*dx+dy*dy<.0001){const angle=a.id*2.399963;dx=Math.cos(angle)*.01;dy=Math.sin(angle)*.01}
+              force(a,dx,dy,dx*dx+dy*dy,(mass[m+5]-self*a.r)/n,n,(mass[m+3]-self*a.vx)/n,(mass[m+4]-self*a.vy)/n,true);
+            }
+          }else{
+            // Les ennemis ne parcourent plus toutes les paires entre eux.
+            // Chaque allié effectue néanmoins tous ses vrais contacts.
+            for(let j=head[cx];j!==-1;j=links[j]){
+              const b=army[j];if(j===i||(!b.foe&&j>=i))continue;
+              const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2>400)continue;
+              const same=!b.foe;
+              if(!same){
+                if(a.dist>d2||(a.dist===d2&&j>a.to)){a.to=j;a.dist=d2}
+                if(b.dist>d2||(b.dist===d2&&i>b.to)){b.to=i;b.dist=d2}
+              }
+              const rest=a.r+b.r+(same?1:1.6);if(d2>=rest*rest)continue;
+              const d=Math.sqrt(d2)||.001,overlap=rest-d,f=(same?15:24)*overlap/d;
+              const x=dx*f,y=dy*f,wa=a.r>8?.48:1,wb=b.r>8?.48:1;
+              a.ax-=x*wa;a.ay-=y*wa;b.ax+=x*wb;b.ay+=y*wb;
+              if(same){const aft=dy<0?a:b;aft.block=Math.max(aft.block,Math.min(.86,overlap*.28)*Math.abs(dy)/d)}
+            }
+          }
+        }
+      }
+    }
+    aim(a){
+      let best=a.to,d2=a.dist;
+      if(a.range>19&&d2>400&&a.cd<.2){
+        const cs=this.cellSize,cols=this.cols,c=(Math.floor(a.y/cs)+this.rowPad)*cols+Math.floor(a.x/cs)+2,steps=Math.ceil(a.range/cs);
+        for(let row=c-cols*steps;row<=c+cols*steps;row+=cols)for(let col=row-steps;col<=row+steps;col++){
+          if(col<0||col>=this.head.length)continue;
+          for(let i=this.head[col];i!==-1;i=this.links[i]){
+            const b=this.s.army[i];
+            if(b.foe===a.foe)continue;
+            const dd=(b.x-a.x)**2+(b.y-a.y)**2;
+            if(dd<d2){best=i;d2=dd}
+          }
+        }
+      }
+      if(best<0)return null;
+      const b=this.s.army[best], reach=a.range+Math.max(0,b.r-5);
+      return d2<=reach*reach?b:null;
+    }
+    attack(a,b){
+      const k=a.k, s=this.s, boss=k==='boss', hero=k==='hero';
+      // Les rangs offensifs restent utiles quand un coup suffit sur un ennemi faible.
+      const rank=k==='blade'?ranks(this.v,k).hit:0;
+      const tempo=1+Math.min(1.25,rank*.08+Math.max(0,rank-4)*.16);
+      const period=a.foe?(boss?1.12:.84):hero ? .55:troops[k].period/tempo;
+      a.cd=period*(this.perk('fury')&&!a.foe ? .8:1);
+      a.swing=.18;
+      const bonus=k==='blade'&&b.k==='boss'&&!s.hordeMode?bossBonus(this.v):0;
+      this.hits.push(b,a.hit*(1+bonus));
+      if(k==='bomb'||boss){
+        const r=boss?28:23;this.emit('ring',b.x,b.y,r,boss?'#ff5368':'#ffb85b');
+        for(const other of s.army)if(other!==b&&other.foe!==a.foe&&(other.x-b.x)**2+(other.y-b.y)**2<r*r){
+          this.hits.push(other,a.hit*.64);
+        }
+      }else if(k==='bow'||k==='pike'){
+        let extra=null,dist=k==='bow'?36**2:16**2;
+        for(const other of s.army)if(other!==b&&other.foe&&other.hp>0){
+          const dx=other.x-b.x,dy=other.y-b.y,d=dx*dx+dy*dy;
+          if(d<dist&&(k==='pike'||(dy<0&&Math.abs(dx)<9))){extra=other;dist=d}
+        }
+        if(extra)this.hits.push(extra,a.hit*.85);
+        this.emit('line',a.x,a.y,1,k==='bow'?'#ffde87':'#9af6ff',(extra||b).x,(extra||b).y);
+      }else if(!a.foe)this.emit('cut',b.x,b.y,10,'#fff6b8');
+      if(k==='ward'||(hero&&a.special<=0)){
+        const id=hero?this.v.equippedHero:null;
+        if(!hero||id==='iron'){
+          const r=hero?64:26;
+          for(const ally of this.areaTargets(a.x,a.y,r,false,hero?arcLimit(this.hl):Infinity)){
+            ally.guard=hero?Math.min(2.5,.65+.16*(this.hl-1)):1;if(hero)ally.hp=Math.min(ally.max,ally.hp+5*this.valor);
+          }
+          if(hero)this.emit('ring',a.x,a.y,r,'#62ffd2');
+        }else this.burst(b.x,b.y,(id==='ash'?28:23)+3*(this.hl-1),a.hit*1.25,id==='ash'?'#ff9755':'#fff79d',.2,arcLimit(this.hl));
+        if(hero)a.special=heroes[id].cd/(1+.08*this.heroGear.relic);
+      }
+    }
+    move(a,dt,contact) {
+      const {branches,rows}=this.map, s=this.s;
+      const iy=clamp(Math.round(a.y),0,this.height);
+      const m=branches[a.branch][iy];
+      const rock=this.map.rock;
+      let vx=0,vy=0;
+      if(a.k==='boss'&&contact){
+        // Le colosse continue de marcher sous les coups.
+        vy=10;vx=vy*m.slope;
+      }else if(a.foe&&!contact&&a.stun<=0){
+        const density=clamp((a.density-.4)/3.6,0,1);
+        const speed=a.speed*(1-.45*a.block)*(1-.32*m.pinch);
+        const k=Math.round(iy/4)*101+Math.round(a.x/4);
+        const slope=this.map.route[k];
+        const guide=Number.isFinite(slope)?slope:m.slope;
+        // Liberté latérale en masse, trajet direct en solitaire.
+        const heading=mix(guide,m.slope,.32*density);
+        vy=speed/Math.hypot(1,heading);vx=vy*heading;
+        if(a.density>.1){
+          vx=mix(vx,a.flowX/a.density,.32*density);
+          vy=mix(vy,a.flow/a.density,.26*density);
+          vx+=a.gx*density*1.35;vy+=a.gy*density*.56;
+        }
+        // La pression de l'onde incidente est déviée le long de la pierre.
+        const dx=a.x-rock.x,dy=a.y-rock.y,dist=Math.hypot(dx,dy)||.01;
+        // Une surpression sur une rive est transmise au courant amont.
+        if(dy<0&&dy>-95){
+          const coupling=Math.max(0,1-Math.abs(dy+48)/47);
+          vx+=density*coupling*this.bias*32;
+        }
+        if(dist<rock.r+a.r+24&&dy<5){
+          const side=Math.sign(dx)||Math.sign(a.lane)||1;
+          const weight=clamp(1-(dist-rock.r-a.r)/24,0,1);
+          const along=speed*(1+.5*density);
+          vx=mix(vx,side*Math.max(0,-dy/dist)*along,weight);
+          vy=mix(vy,Math.abs(dx/dist)*along,weight);
+        }
+        if(a.to>=0)vx=mix(vx,(s.army[a.to].x-a.x)*2,.5);
+      }else if(!a.foe&&!contact){
+        // Intercepter la menace la plus proche de la porte, puis revenir
+        // au contact local. La position du front dépend des combattants.
+        const target=a.to>=0?s.army[a.to]:this.lead;
+        const gap=(target?target.y:this.gate)-a.y;
+        const chase=target?clamp(1-Math.abs(gap)/75,0,1):0;
+        const channel=m.x+a.lane*(m.r-a.r)*.8;
+        vy=clamp(gap*4,-a.speed,a.speed)*(1-a.block)/Math.hypot(1,m.slope);
+        const x=target?mix(channel,target.x,chase):channel;
+        vx=vy*m.slope*(1-chase)+clamp((x-a.x)*3,-44,44);
+        const dy=a.y-rock.y,dx=a.x-rock.x;
+        if(Math.abs(dy)<rock.r+34&&Math.abs(dx)<rock.r+a.r+4&&dy*vy<0){
+          vx+=(Math.sign(dx)||1)*42;
+        }
+      }
+      if(a.stun>0){vy=-56;vx+=a.pushX||0}else a.pushX=0;
+      if(a.k==='boss'){
+        a.ax*=.12;a.ay*=.06;
+        if(a.special<0&&a.y>this.line-24){
+          const angry=a.hp<a.max*.5;
+          a.special=angry?3.5:5;
+          this.emit('ring',a.x,a.y,54,'#ff5269');
+          for(const u of s.army)if(!u.foe&&(u.x-a.x)**2+(u.y-a.y)**2<54**2){
+            this.hurt(u,a.hit*.82);
+          }
+        }
+      }
+      const damp=Math.min(1,dt*15);
+      a.vx+=damp*(vx+a.ax-a.vx);a.vy+=damp*(vy+a.ay-a.vy);
+      if(a.foe&&Math.abs(a.y-rock.y)<rock.r+a.r+5){
+        const dx=a.x-rock.x,dy=a.y-rock.y,d=Math.hypot(dx,dy)||.001;
+        if(d<rock.r+a.r+3){
+          const nx=dx/d,ny=dy/d,impact=Math.max(0,-a.vx*nx-a.vy*ny);
+          const turn=impact*.82*(Math.sign(dx)||1);
+          a.vx+=impact*nx-turn*ny;a.vy+=impact*ny+turn*nx;
+        }
+      }
+      const speed2=a.vx*a.vx+a.vy*a.vy;
+      if(speed2>94**2){const f=94/Math.sqrt(speed2);a.vx*=f;a.vy*=f}
+      a.px=a.x;a.py=a.y;
+      a.y=clamp(a.y+a.vy*dt,a.foe?-39:0,this.gate+15);
+      a.x+=a.vx*dt;
+      // Une paroi oblique dévie le mouvement. Au partage des eaux on évite
+      // d'envoyer un agent d'un bord à l'autre d'un seul pas.
+      const row=rows[Math.max(0,Math.round(a.y))];
+      let best=Infinity,wall=0,edge=0;
+      for(let i=0;i<row.length;i++){
+        const w=row[i], x=clamp(a.x,w.l+a.r,w.h-a.r), gap=Math.abs(x-a.x);
+        if(gap<best){best=gap;wall=x;edge=i}
+      }
+      if(best>0){
+        const shift=clamp(wall-a.x,-2,2);
+        // Retirer la composante normale au mur, conserver la tangente.
+        const lower=rows[Math.max(0,iy-2)],upper=rows[Math.min(this.height,iy+2)];
+        if(lower.length===row.length&&upper.length===row.length&&edge>=0){
+          const side=shift>0?'l':'h',slope=(upper[edge][side]-lower[edge][side])/4;
+          const normal=(a.vx-slope*a.vy)/(1+slope*slope);
+          if(normal*shift<0){a.vx-=normal;a.vy+=normal*slope}
+        }
+        a.x+=shift;
+        if(best>2)a.y=a.py;
+      }
+      const dx=a.x-rock.x,dy=a.y-rock.y,rr=rock.r+a.r;
+      if(dx*dx+dy*dy<rr*rr){
+        const scale=rr/(Math.hypot(dx,dy)||.001);
+        a.x=rock.x+dx*scale;a.y=rock.y+dy*scale;
+      }
+      const travel=(a.x-a.px)**2+(a.y-a.py)**2;
+      if(travel>2.4**2){
+        const scale=2.4/Math.sqrt(travel);
+        a.x=a.px+(a.x-a.px)*scale;a.y=a.py+(a.y-a.py)*scale;
+      }
+      // Ne pas sauter d'une rive à l'autre au bout d'un éperon fin.
+      if(best>0){
+        const banks=rows[Math.max(0,Math.round(a.y))];
+        let outside=true;
+        for(const bank of banks)if(a.x>=bank.l&&a.x<=bank.h){outside=false;break}
+        if(outside){
+          a.x=a.px;a.y=a.py;a.vx=0;
+        }
+      }
+      if(a.foe&&a.y>=this.gate&&a.hp>0){
+        if(a.k==='boss')s.bossLeft=Math.ceil(a.hp);
+        a.hp=0;
+        if(a.k==='boss'&&!s.hordeMode){s.boss='escaped';s.hp=0}
+        else {s.breaches++;this.absorbBreach(s.hordeMode?(a.k==='boss'?20:a.k==='brute'?6:3):(a.k==='brute'?5:2))}
+        this.emit('breach',a.x,this.gate,23,'#ff7461');
+      }
+    }
+    step() {
+      const dt=DT,s=this.s;
+      if(s.result||s.choice!==null)return;
+      s.t+=dt;this.produce(dt);this.applySwipe(dt);this.neighbors();
+      this.hits.length=0;
+      for(const a of s.army)if(a.hp>0){
+        a.cd-=dt;a.special-=dt;
+        a.flash=Math.max(0,a.flash-dt);a.swing=Math.max(0,a.swing-dt);
+        a.stun=Math.max(0,a.stun-dt);a.guard=Math.max(0,a.guard-dt);
+        const b=this.aim(a);
+        a.contact=!!b;
+        if(b&&a.cd<=0&&a.stun<=0)this.attack(a,b);
+      }
+      for(let i=0;i<this.hits.length;i+=2)this.hurt(this.hits[i],this.hits[i+1]);
+      let count=0;
+      // Ne compacter qu’après les déplacements, car les cibles sont référencées par indice.
+      for(const a of s.army)if(a.hp>0)this.move(a,dt,a.contact);
+      for(const a of s.army){
+        if(a.hp>0)s.army[count++]=a;
+      }
+      s.army.length=count;
+      if(s.hp<=0)this.settle('loss');
+      else if(s.hordeMode?this.remaining<=0:s.boss==='down')this.settle('win');
+      else if(!s.hordeMode&&this.remaining<=0&&s.boss==='waiting')this.summonBoss();
+      else if(s.perks.length<2&&1-this.remaining/this.limit>=[.27,.62][s.perks.length]){
+        s.choice=s.perks.length;
+        if(s.auto)this.pick(0);
+      }
+    }
+  }
+  return {stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+})();
+if(typeof module!=='undefined')module.exports=Siege;
