@@ -5,7 +5,7 @@ const SimulationHost=(()=>{
   const stress=typeof module!=='undefined'?require('./stress.js'):Stress;
   const snapshots=typeof module!=='undefined'?require('./snapshot.js'):CrowdSnapshot;
   function create(config,io){
-    const b=stress.create(config.count,config.seed,config.packed,config.grid);
+    const b=stress.create(config.count,config.seed,config.packed,config.grid,config.longMap);
     const packer=snapshots.packer(b),pool=[packer.allocate(),packer.allocate()];
     const samples=[],pending=[];let last=0,debt=0,steps=0,missed=0,started=false,closed=false;
     const important=e=>['arc','bolt','swipeHit','waveHit','fireHit','breach','boss'].includes(e.type);

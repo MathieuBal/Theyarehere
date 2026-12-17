@@ -361,7 +361,8 @@ const Siege = (() => {
   class Battle {
     constructor(v,n,saved,mapSeed=0,options={}) {
       mapSeed=saved?saved.mapSeed||0:mapSeed;
-      this.v=v;this.n=n;this.map=terrain(n,mapSeed,saved?saved.mapExtra??0:mapExtra(n),saved?saved.mapVersion??0:1);
+      const extra=!saved&&options.longMap===true?1710:mapExtra(n);
+      this.v=v;this.n=n;this.map=terrain(n,mapSeed,saved?saved.mapExtra??0:extra,saved?saved.mapVersion??0:1);
       this.gate=this.map.gate;this.height=this.map.height;
       this.line=this.map.throat+8;
       this.spec={};this.roster=keys.filter(k=>v.levels[k]);

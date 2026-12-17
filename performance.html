@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101829">
   <title>Valbrume · Test de charge</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="performance.css?v=0130">
+  <link rel="stylesheet" href="performance.css?v=0132">
 </head>
 <body>
   <main>
@@ -19,9 +19,12 @@
       <label>Moteur graphique <select id="renderer"><option value="auto">WebGL 2 (auto)</option><option value="canvas">Canvas 2D</option></select></label>
       <label>Mesure <select id="workload"><option value="full">Combat complet</option><option value="render">Rendu seul</option></select></label>
       <label>Calcul <select id="thread"><option value="worker">Worker (expérimental)</option><option value="main">Thread principal</option></select></label>
+      <label>Terrain <select id="terrain"><option value="normal">Standard</option><option value="long">Vallée ×2</option></select></label>
       <div class="actions"><button id="start" type="submit">Démarrer · 12 s</button><button id="stop" type="button" disabled>Arrêter</button></div>
     </form>
+    <nav id="camera" aria-label="Caméra"><button type="button" data-view="all" aria-pressed="true">Carte</button><button type="button" data-view="entry">Entrée</button><button type="button" data-view="rock">Rocher</button><button type="button" data-view="gate">Porte</button></nav>
     <div id="field"><canvas id="canvas" aria-label="Champ de test. Balayez pour attaquer les ennemis."></canvas><div id="status" role="status">Prêt.</div></div>
+    <label id="pan" hidden>Position dans la vallée <input type="range" min="0" max="1000" value="500" id="position"></label>
     <dl id="metrics">
       <div><dt>Ennemis vivants</dt><dd id="alive">—</dd></div>
       <div><dt>FPS moyens</dt><dd id="fps">—</dd></div>
@@ -35,6 +38,6 @@
     </dl>
     <p id="notes">Le rendu CPU ne mesure pas directement le GPU. Les FPS et la vitesse indiquent si l’appareil tient la cadence. Le mode « rendu seul » anime les sprites sans collisions ni déplacements, pour comparer les moteurs graphiques à effectif identique. Les tests à 15 000+ imposent le modèle de foule expérimental en combat complet. Le Worker déporte les calculs ; le nombre d’instantanés sautés mesure le retard du transfert, sans perte d’ennemis. Tu peux balayer pendant le combat complet.</p>
   </main>
-  <script src="engine.js?v=0130"></script><script src="gpu.js?v=0131"></script><script src="snapshot.js?v=0131"></script><script src="world.js?v=0131"></script><script src="stress.js?v=0131"></script><script src="performance.js?v=0131"></script>
+  <script src="engine.js?v=0132"></script><script src="gpu.js?v=0132"></script><script src="snapshot.js?v=0132"></script><script src="world.js?v=0132"></script><script src="stress.js?v=0132"></script><script src="performance.js?v=0132"></script>
 </body>
 </html>

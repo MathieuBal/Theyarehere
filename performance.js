@@ -2,7 +2,7 @@
 (()=>{
   const $=id=>document.getElementById(id),canvas=$('canvas'),duration=12000;
   let run=null,pointer=null,lastPoint=null;
-  const controls=['count','formation','grid','renderer','workload','thread'];
+  const controls=['count','formation','grid','renderer','workload','thread','terrain'];
   const display=(id,value)=>{$(id).textContent=value};
   const ms=n=>n.toFixed(1)+' ms';
   function metrics(r,elapsed){
@@ -17,6 +17,19 @@
     display('activeThread',r.workload==='render'?'Rendu seul':r.thread==='worker'?'Worker':r.fallback?'Principal (repli)':'Principal');
     display('missed',r.thread==='worker'?String(r.workerStats?.missed||0):'—');
   }
+  let mode='all';
+  function applyCamera(r){
+    const b=r.battle,y=mode==='all'?null:mode==='entry'?0:mode==='rock'?b.map.rock.y:mode==='gate'?b.height:b.height*Number($('position').value)/1000;
+    if(y!=null)$('position').value=Math.round(y*1000/b.height);
+    r.view.setFocus(y);pointer=null;lastPoint=null;
+  }
+  function changeView(next){
+    mode=next;$('pan').hidden=mode==='all';
+    for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===mode));
+    if(run){applyCamera(run);run.view.paint(1);metrics(run,run.last-run.start)}
+  }
+  $('camera').onclick=e=>{if(e.target.dataset.view)changeView(e.target.dataset.view)};
+  $('position').oninput=()=>changeView('manual');
   function stopWorker(r){if(r.worker){r.worker.terminate();r.worker=null}}
   function finish(r,reason){
     if(run!==r||!r.running)return;
@@ -31,13 +44,13 @@
     // Un échec après le départ ne mélange jamais deux simulations différentes.
     if(r.battle.renderSnapshot){finish(r,'Worker interrompu · relance en mode principal');return}
     stopWorker(r);r.view.dispose();r.thread='main';r.fallback=true;
-    r.battle=Stress.create(r.count,r.config.seed,r.config.packed,r.config.grid);
+    r.battle=Stress.create(r.count,r.config.seed,r.config.packed,r.config.grid,r.config.longMap);
     r.view=World.battlefield(canvas,r.battle,{renderer:r.renderer});
-    r.view.paint(1);display('status','Repli principal · '+reason);metrics(r,0);
+    applyCamera(r);r.view.paint(1);display('status','Repli principal · '+reason);metrics(r,0);
   }
   function connect(r){
     try{
-      const worker=new Worker('simulation-worker.js?v=0131');r.worker=worker;
+      const worker=new Worker('simulation-worker.js?v=0132');r.worker=worker;
       worker.onmessage=e=>{
         if(run!==r||!r.running||r.worker!==worker)return;
         const m=e.data;
@@ -99,13 +112,13 @@
       run?.view.dispose();
       const count=Number($('count').value),workload=$('workload').value;
       if(count>10000&&workload==='full')$('grid').value='crowd';
-      const config={count,seed:193,packed:$('formation').value==='packed',grid:$('grid').value};
+      const config={count,seed:193,longMap:$('terrain').value==='long',packed:$('formation').value==='packed',grid:$('grid').value};
       const thread=workload==='full'&&$('thread').value==='worker'?'worker':'main',renderer=$('renderer').value;
-      const battle=thread==='worker'?Stress.base(count,config.seed,config.grid):Stress.create(count,config.seed,config.packed,config.grid);
+      const battle=thread==='worker'?Stress.base(count,config.seed,config.grid,config.longMap):Stress.create(count,config.seed,config.packed,config.grid,config.longMap);
       const view=World.battlefield(canvas,battle,{renderer});
       const r=run={battle,view,count,config,renderer,thread,workload,running:true,start:0,last:0,update:0,frames:[],sim:[],paint:[],acc:0,steps:0,createdAt:performance.now()};
       for(const id of [...controls,'start'])$(id).disabled=true;
-      $('stop').disabled=false;display('status','Préparation…');view.paint(1);metrics(r,0);
+      $('stop').disabled=false;display('status','Préparation…');applyCamera(r);view.paint(1);metrics(r,0);
       if(thread==='worker')connect(r);
       schedule(r);
     }catch(error){if(run?.running)finish(run,'Test interrompu : '+error.message);else display('status','Test impossible : '+error.message)}

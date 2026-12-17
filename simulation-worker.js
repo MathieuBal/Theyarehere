@@ -1,6 +1,6 @@
 /* Laboratoire uniquement. Aucune sauvegarde, aucun DOM. */
 'use strict';
-importScripts('engine.js?v=0130','gpu.js?v=0131','stress.js?v=0131','snapshot.js?v=0131','simulation-host.js?v=0131');
+importScripts('engine.js?v=0132','gpu.js?v=0132','stress.js?v=0132','snapshot.js?v=0132','simulation-host.js?v=0132');
 let host=null,timer=null;
 function shutdown(){clearTimeout(timer);timer=null;host?.close();host=null}
 function pump(){

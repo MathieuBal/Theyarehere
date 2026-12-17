@@ -279,3 +279,9 @@ L'environnement d'exécution n'a pas démarré. Vérifications réalisées tout 
 node --test tests/*.test.cjs
 SWIFTSHADER=1 node tests/worker-browser.cjs
 ```
+
+### 0.13.2 — Vallée étendue et caméra
+
+Le laboratoire est disponible séparément sous lab/performance.html sur GitHub Pages. Sur cette branche, lancer performance.html depuis un serveur HTTP local. Le terrain « Vallée ×2 » passe de 1 110 à 2 220 unités de hauteur. Les vues Carte, Entrée, Rocher et Porte et le curseur vertical utilisent la même projection pour les gestes et le rendu. Un intervalle trié par profondeur limite les sprites transmis au GPU et dessinés sur Canvas. Toute la horde est toujours simulée. La vitesse de marche suit la formule existante liée à la longueur du terrain.
+
+La suite Node comprend désormais un test de la boucle du Worker dans un thread séparé via worker_threads, avec détachement des buffers, recyclage et impacts tactiles. Les mesures sur navigateur et sur téléphone sont distinctes de ce test. La campagne et son plafond restent inchangés.
