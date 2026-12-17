@@ -605,15 +605,29 @@ test('Coffre commun : catégorie aléatoire, prix unique, fusion et sélection',
   assert.equal(current.openChest(v,()=>0),undefined);
 });
 test('Équipement par héros, effets réels et conservation au prestige',()=>{
-  const v=current.village();v.maxLevel=2;v.gems=120;v.gold=10000;
+  const v=current.village();v.maxLevel=2;v.gems=360;v.gold=10000;
   current.openChest(v,()=>0);
   const before=new current.Battle(v,2);before.add('hero',0,50);
-  for(const slot of ['weapon','armor','relic'])assert.ok(current.upgradeGear(v,'watch',slot));
-  assert.equal(current.upgradeGear(v,'iron','weapon'),false);
+  for(const [i,slot] of ['weapon','armor','relic'].entries())assert.deepEqual(current.openGearChest(v,()=>[0,.5,.99][i]),{hero:'watch',slot,rank:1});
+  assert.equal(v.gold,10000);assert.equal(v.gems,0);assert.equal(current.openGearChest(v,()=>0),undefined);
   const after=new current.Battle(v,2);after.add('hero',0,50);
   assert.ok(after.s.army[0].hit>before.s.army[0].hit);
   assert.ok(after.s.army[0].hp>before.s.army[0].hp);
   assert.equal(after.heroGear.relic,1);
   assert.ok(current.ascend(v));assert.equal(current.gearRank(v,'watch','armor'),1);
   assert.equal(new current.Battle(v,1).hl,0);
+});
+
+test('Coffre équipement : aucun tirage vide, aucun paiement au maximum et choix du héros',()=>{
+  const v=current.village();v.gems=3000;
+  assert.equal(current.openGearChest(v,()=>0),undefined);
+  v.maxLevel=2;assert.equal(current.openGearChest(v,()=>0),undefined);
+  current.openChest(v,()=>0);const gold=v.gold,gems=v.gems;
+  for(let i=0;i<15;i++)assert.ok(current.openGearChest(v,()=>0));
+  assert.deepEqual(v.gear.watch,{weapon:5,armor:5,relic:5});
+  assert.equal(v.gems,gems-15*80);assert.equal(v.gold,gold);
+  assert.equal(current.openGearChest(v,()=>0),undefined);assert.equal(v.gems,gems-15*80);
+  v.collection.heroes.iron=1;v.equippedHero='iron';
+  assert.deepEqual(current.openGearChest(v,()=>.99),{hero:'iron',slot:'relic',rank:1});
+  assert.equal(v.gear.watch.relic,5);assert.equal(v.gear.iron.relic,1);
 });

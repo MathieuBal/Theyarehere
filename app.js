@@ -171,7 +171,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.10.1',
+  modal('Options','Valbrume · 0.10.2',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -336,6 +336,8 @@ function missions(){
 function collection(){
   const locked=v.maxLevel<Siege.gate;
   let html='<div class="chestPanel"><div class="chestSymbol" aria-hidden="true">✦</div><h3>Coffre du sanctuaire</h3><p>Une carte aléatoire : 50 % héros, 50 % pouvoir.</p><button id="draw" class="action" '+(locked||v.gems<Siege.drawCost?'disabled':'')+'>Ouvrir le coffre '+currency(Siege.drawCost,'gem')+'</button><small>'+(locked?'Accessible au niveau '+Siege.gate:'Solde : '+fmt(v.gems)+' gemmes')+'</small></div>';
+  const hero=v.equippedHero,available=hero?Siege.gearAvailable(v,hero):[];
+  html+='<div class="chestPanel gearChest"><div class="chestSymbol" aria-hidden="true">'+icon('swords')+'</div><h3>Coffre d’équipement</h3><p>'+(hero?'Pour '+heroes[hero].name+' · Une pièce ou un rang aléatoire.':'Sélectionne un héros pour ouvrir ce coffre.')+'</p><button id="drawGear" class="action" '+(locked||!hero||!available.length||v.gems<Siege.gearChestCost?'disabled':'')+'>Ouvrir '+currency(Siege.gearChestCost,'gem')+'</button><small>'+(hero?available.length?available.map(slot=>Siege.gearSlots[slot]).join(' · ')+' · Chances égales':'Équipement complet':'Aucun héros sélectionné')+'</small></div>';
   for(const kind of ['heroes','powers']){
     const isHero=kind==='heroes',pool=isHero?heroes:powers,slot=isHero?'equippedHero':'equippedPower';
     html+=heading(isHero?'Héros':'Pouvoirs',Object.keys(v.collection[kind]).length+' / '+Object.keys(pool));
@@ -351,6 +353,7 @@ function collection(){
     for(const k in pool)if($('equip-'+k))$('equip-'+k).onclick=()=>{v[slot]=v[slot]===k?null:k;show('collection',true)};
   }
   if($('heroGear'))$('heroGear').onclick=heroEquipment;
+  $('drawGear').onclick=()=>drawEquipment(false);
   for(const btn of $('content').querySelectorAll('[data-fuse]'))btn.onclick=()=>{if(Siege.fuse(v,btn.dataset.kind,btn.dataset.fuse)){show('collection',true);tone(720,.2)}};
   $('draw').onclick=()=>{
     const loot=Siege.openChest(v);if(!loot)return;
@@ -360,16 +363,26 @@ function collection(){
     $('closeLoot').onclick=closeBox;tone(870,.4);
   };
 }
+function drawEquipment(fromGear){
+  const loot=Siege.openGearChest(v);if(!loot)return;
+  show('collection',true);
+  const slot=loot.slot,step=slot==='relic'?8:12;
+  const desc=slot==='weapon'?'Dégâts':slot==='armor'?'Points de vie':'Cadence de compétence';
+  modal('Équipement obtenu !','Coffre ouvert','<div class="chestReveal">'+art(slot==='armor'?'ward':slot==='weapon'?'swords':'powers')+'<h3>'+Siege.gearSlots[slot]+' · Rang '+loot.rank+'</h3><p>'+heroes[loot.hero].name+' · '+desc+' : +'+loot.rank*step+' %</p></div><button class="action" id="closeGearLoot">Continuer</button>');
+  $('closeGearLoot').onclick=()=>{closeBox();if(fromGear)heroEquipment()};tone(870,.4);
+}
 function heroEquipment(){
   const k=v.equippedHero;if(!k||!heroes[k]||v.maxLevel<Siege.gate)return;
-  let html='<div class="line trainingHead">'+art(k)+'<span>'+heroes[k].name+'<small>'+fmt(v.gold)+' or disponible</small></span></div><p>Équipement propre à ce héros, conservé au prestige. Chaque pièce dispose de cinq rangs.</p>';
+  const available=Siege.gearAvailable(v,k);
+  let html='<div class="line trainingHead">'+art(k)+'<span>'+heroes[k].name+'<small>'+fmt(v.gems)+' gemmes disponibles</small></span></div><p>Équipement propre à ce héros, conservé au prestige. Chaque coffre améliore une pièce non maximisée, au hasard.</p>';
   for(const [slot,name] of Object.entries(Siege.gearSlots)){
-    const rank=Siege.gearRank(v,k,slot),cost=Siege.gearCost(v,k,slot),step=slot==='relic'?8:12,desc=slot==='weapon'?'Dégâts':slot==='armor'?'Points de vie':'Cadence de compétence';
-    html+='<button class="training" data-gear="'+slot+'" '+(rank>=5||v.gold<cost?'disabled':'')+'><span>'+name+' · Rang '+rank+' / 5<small>'+desc+' : +'+rank*step+' %'+(rank<5?' → +'+(rank+1)*step+' %':'')+'</small></span>'+(rank>=5?'Max.':currency(cost))+'</button>';
+    const rank=Siege.gearRank(v,k,slot),step=slot==='relic'?8:12,desc=slot==='weapon'?'Dégâts':slot==='armor'?'Points de vie':'Cadence de compétence';
+    html+='<div class="gearStatus"><div><b>'+name+' · Rang '+rank+' / 5</b><small>'+desc+' : +'+rank*step+' %</small></div><span class="gearRanks">'+Array.from({length:5},(_,i)=>'<i class="'+(i<rank?'filled':'')+'"></i>').join('')+'</span></div>';
   }
+  html+='<button class="action" id="gearOpen" '+(!available.length||v.gems<Siege.gearChestCost?'disabled':'')+'>'+(!available.length?'Équipement complet':'Ouvrir le coffre '+currency(Siege.gearChestCost,'gem'))+'</button>';
   modal('Équipement','Sanctuaire',html+'<button id="cancel">Retour</button>');
   $('cancel').onclick=closeBox;
-  for(const btn of $('box').querySelectorAll('[data-gear]'))btn.onclick=()=>{if(Siege.upgradeGear(v,k,btn.dataset.gear)){wallet();save();heroEquipment();tone(790,.2)}};
+  $('gearOpen').onclick=()=>drawEquipment(true);
 }
 function start(n,saved){
   if(n<1||n>v.maxLevel)return;

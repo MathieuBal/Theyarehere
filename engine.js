@@ -136,11 +136,18 @@ const Siege = (() => {
   const gate=2,drawCost=120;
   const gearSlots={weapon:'Arme',armor:'Armure',relic:'Relique'};
   const gearRank=(v,k,slot)=>v.gear?.[k]?.[slot]||0;
-  const gearCost=(v,k,slot)=>Math.round(({weapon:180,armor:150,relic:220})[slot]*1.8**gearRank(v,k,slot));
-  function upgradeGear(v,k,slot){
-    if(v.maxLevel<gate||v.equippedHero!==k||!v.collection.heroes[k]||!Object.hasOwn(gearSlots,slot)||gearRank(v,k,slot)>=5)return false;
-    const cost=gearCost(v,k,slot);if(v.gold<cost)return false;
-    v.gold-=cost;v.gear??={};v.gear[k]??={};v.gear[k][slot]=gearRank(v,k,slot)+1;return true;
+  const gearChestCost=80;
+  const gearAvailable=(v,k)=>Object.keys(gearSlots).filter(slot=>gearRank(v,k,slot)<5);
+  function openGearChest(v,random=Math.random){
+    const k=v.equippedHero;
+    if(v.maxLevel<gate||!k||!Object.hasOwn(heroes,k)||!v.collection.heroes[k]||v.gems<gearChestCost)return;
+    const pool=gearAvailable(v,k);
+    if(!pool.length)return;
+    const slot=pool[Math.floor(random()*pool.length)];
+    if(!slot)return;
+    v.gems-=gearChestCost;v.gear??={};v.gear[k]??={};
+    const rank=v.gear[k][slot]=gearRank(v,k,slot)+1;
+    return {hero:k,slot,rank};
   }
   // Le stock inclut la carte de départ et tous les doublons obtenus.
   // Les rangs acquis avant la fusion manuelle sont conservés.
@@ -844,6 +851,6 @@ const Siege = (() => {
       }
     }
   }
-  return {openChest,gearSlots,gearRank,gearCost,upgradeGear,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

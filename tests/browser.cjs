@@ -70,7 +70,7 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     });
     await q.tap('[data-fuse=storm]');await q.reload();await q.waitForFunction(()=>writable);
     assert.ok(await q.evaluate(()=>Siege.card(v,'powers','storm').level>=2));
-    await q.tap('#heroGear');await q.tap('[data-gear=armor]');await q.tap('#cancel');
+    await q.tap('#heroGear');await q.tap('#gearOpen');await q.tap('#closeGearLoot');await q.tap('#cancel');
     await q.tap('[data-tab=missions]');await q.tap('#older');await q.tap('#mission-1');
     assert.ok(await q.evaluate(()=>battle.roster.length===2&&!!v.equippedHero&&!!v.equippedPower));
     await q.tap('#speed');await q.tap('#pause');await q.reload();await q.waitForFunction(()=>writable);

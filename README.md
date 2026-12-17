@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.10.1
+# They Are Here · Valbrume 0.10.2
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -159,3 +159,7 @@ Les douze zones disposent de thèmes visuels propres, avec des palettes et élé
 ## Version 0.10.1 — Sanctuaire, coffre et équipement
 
 Une branche gemmes dans la Trésorerie commence à zéro et progresse de 0,02 point de pourcentage par rang (10 rangs, maximum nominal 0,20 %). Prix initial 100 or, multiplié par 1,75 à chaque rang. Le taux effectif est min(0,002, 20/effectif) × rang/10, soit au plus 20 gemmes en espérance à rang 10 si tous les ennemis sont tués. Les défis uniques restent inchangés. Les anciennes batailles gardent leur ancien taux de gemmes et leurs règles d'activation des cartes. Les deux onglets de collection sont réunis dans le Sanctuaire : coffre à 120 gemmes accessible dès le niveau 2, 50 % héros (3 possibilités équiprobables), 50 % pouvoir (4 possibilités équiprobables), doublons et fusion conservés. Une carte est obtenue à chaque ouverture ; le premier exemplaire de chaque catégorie est équipé automatiquement. Équipement indépendant du héros sélectionné : arme +12 % de dégâts de base/rang, armure +12 % de PV/rang, relique +8 % de cadence de compétence/rang, cinq rangs par pièce, achats en or. Les équipements restent attachés au héros et sont conservés au prestige, les cartes et équipements se réactivent au niveau 2. La prime historique de 60 gemmes au niveau 7 reste inchangée. Barèmes provisoires, à valider en campagne et sur mobile.
+
+## Version 0.10.2 — Coffre d'équipement en gemmes
+
+Suite au retour joueur, les achats d'équipement en or sont supprimés. Le Sanctuaire propose deux coffres distincts : 120 gemmes pour une carte héros/pouvoir, 80 gemmes pour une amélioration d'équipement du héros actuellement sélectionné. Les pièces non maximisées (arme, armure, relique) ont chacune une probabilité égale ; chaque ouverture donne un rang garanti. Une pièce au rang 5 est exclue du tirage et le coffre est désactivé si tout est maximisé. Aucun prélèvement sans héros sélectionné, sans fonds ou avant le niveau 2. Les rangs achetés auparavant sont conservés sans conversion ni remboursement ; les effets, l'attachement à chaque héros et le prestige restent inchangés. Le village et la trésorerie continuent à utiliser l'or. Prix provisoires à valider en campagne.
