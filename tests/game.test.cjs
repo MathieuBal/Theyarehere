@@ -544,7 +544,7 @@ test('Les prix suivent les rangs, jamais le portefeuille ou la campagne',()=>{
   const v=current.village();v.gold=1e7;
   for(let i=0;i<7;i++)assert.ok(current.build(v,'blade','hit'));
   const price=current.quote(v,'blade','hit');
-  assert.equal(price,Math.floor(30*1.22**7*1.08));
+  assert.equal(price,Math.floor(30*1.22**7));
   v.gold=0;v.maxLevel=8;assert.equal(current.quote(v,'blade','hit'),price);
   assert.equal(current.quote(v,'pike'),365);assert.equal(current.quote(v,'bomb'),891);
   assert.equal(current.quote(v,'ward'),3510);
@@ -630,4 +630,22 @@ test('Coffre équipement : aucun tirage vide, aucun paiement au maximum et choix
   v.collection.heroes.iron=1;v.equippedHero='iron';
   assert.deepEqual(current.openGearChest(v,()=>.99),{hero:'iron',slot:'relic',rank:1});
   assert.equal(v.gear.watch.relic,5);assert.equal(v.gear.iron.relic,1);
+});
+
+test('Les renforts restent disponibles dans les grandes hordes, sans dépasser le plafond',()=>{
+  const v=current.village(),b=new current.Battle(v,9),s=b.s;
+  for(let i=0;i<700;i++)b.add('mob',0,50);
+  s.energy=1;assert.ok(b.pack('blade'));assert.equal(s.army.length,701);
+  for(let i=0;i<59;i++)b.add('mob',0,50);
+  s.energy=1;assert.equal(b.pack('blade'),false);assert.equal(s.energy,1);
+});
+test('Nouvelles statistiques militaires et courbe de difficulté rétrocompatibles',()=>{
+  const v=current.village();v.maxLevel=8;v.levels.pike=1;
+  const b=new current.Battle(v,6,null,99);
+  assert.equal(b.spec.pike.hp,34);assert.equal(b.spec.pike.hit,17);
+  const old=JSON.parse(JSON.stringify(b.s));delete old.balanceVersion;
+  const restored=new current.Battle(v,6,old);
+  assert.equal(restored.spec.pike.hp,26);assert.equal(restored.spec.pike.hit,15);
+  assert.ok(restored.healthScale>b.healthScale);assert.ok(restored.damageScale>b.damageScale);
+  assert.equal(new current.Battle(v,6,JSON.parse(JSON.stringify(b.s))).healthScale,b.healthScale);
 });

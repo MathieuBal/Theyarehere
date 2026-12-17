@@ -40,6 +40,7 @@ function valid(data){
      !['waiting','active','down','escaped'].includes(s.boss)))return false;
   if(s.boss==='active'&&!s.army?.some?.(a=>a.k==='boss'))return false;
   if(s.hordeMode!==undefined&&typeof s.hordeMode!=='boolean')return false;
+  if(s.balanceVersion!==undefined&&![0,1].includes(s.balanceVersion))return false;
   if(s.collectionVersion!==undefined&&![0,1].includes(s.collectionVersion))return false;
   if(s.gemRate!==undefined&&(!Number.isFinite(s.gemRate)||s.gemRate<0||s.gemRate>.002))return false;
   if(s.gemLoot!==undefined&&(!num(s.gemLoot)||s.gemLoot>s.kills))return false;
@@ -171,7 +172,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.10.2',
+  modal('Options','Valbrume · 0.10.3',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+

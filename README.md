@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.10.2
+# They Are Here · Valbrume 0.10.3
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -163,3 +163,7 @@ Une branche gemmes dans la Trésorerie commence à zéro et progresse de 0,02 po
 ## Version 0.10.2 — Coffre d'équipement en gemmes
 
 Suite au retour joueur, les achats d'équipement en or sont supprimés. Le Sanctuaire propose deux coffres distincts : 120 gemmes pour une carte héros/pouvoir, 80 gemmes pour une amélioration d'équipement du héros actuellement sélectionné. Les pièces non maximisées (arme, armure, relique) ont chacune une probabilité égale ; chaque ouverture donne un rang garanti. Une pièce au rang 5 est exclue du tirage et le coffre est désactivé si tout est maximisé. Aucun prélèvement sans héros sélectionné, sans fonds ou avant le niveau 2. Les rangs achetés auparavant sont conservés sans conversion ni remboursement ; les effets, l'attachement à chaque héros et le prestige restent inchangés. Le village et la trésorerie continuent à utiliser l'or. Prix provisoires à valider en campagne.
+
+## Version 0.10.3 — Équilibrage transversal, première passe
+
+Sur une campagne déterministe (cartes 100 + 10 × niveau + tentative, auto, construction des bâtiments accessibles et achat des améliorations les moins chères), trois stratégies de la version 0.10.2 restent bloquées au niveau 5 après 12 tentatives. Une modification de prix seule ne suffit pas. Les Lames ne changent pas ; les Piquiers passent à 0,19/s, 34 PV, 17 dégâts ; les Alchimistes à 0,19/s, 20 PV, 16 dégâts ; les Arbalétriers à 0,22/s, 23 PV, 30 dégâts ; les Gardiens à 0,20/s, 110 PV, 22 dégâts. Les surcoûts des rangs militaires avancés deviennent 1,04 par rang au-delà de 8 et 1,06 au-delà de 15. À partir du niveau 5, la croissance des PV ennemis reçoit un facteur 0,90 par unité de difficulté au-delà de 3, celle des dégâts un facteur 0,94. Les effectifs et le débit restent inchangés. La première campagne de comparaison franchit les niveaux 1 à 5 en 3, 2, 3, 5 et 7 tentatives ; au niveau 6 elle reste en échec après 12 essais, mais atteint 829 éliminations au dernier essai. Ce résultat n'est pas une validation complète. Les anciennes batailles conservent leurs statistiques militaires et ennemies précédentes via balanceVersion. Correction du plafond de renforts manuels à 760 agents, compatible avec la limite de 800 et les 700 ennemis simultanés. Aucune modification des coffres, des gemmes ou des ressources détenues. Le test du rythme de campagne au-delà du niveau 5 reste prioritaire.
