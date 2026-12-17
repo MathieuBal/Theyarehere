@@ -8,7 +8,7 @@ function mockGL(){
     getShaderParameter:()=>true,getProgramParameter:()=>true,getUniformLocation:()=>({}),
     getExtension:()=>({loseContext:()=>{stats.disposed++}}),
     isContextLost:()=>stats.lost,
-    bufferSubData:(target,offset,data,start,length)=>{stats.upload=length;stats.last=data[length-4]},
+    bufferSubData:(target,offset,data,start,length)=>{stats.upload=length;stats.last=data[length-4];stats.source=data},
     drawArraysInstanced:(kind,first,vertices,count)=>stats.draws.push({vertices,count})
   },{get:(o,k)=>k in o?o[k]:typeof k==='string'&&k.toUpperCase()===k?1:noop});
   const events=new Map(),canvas={width:1,height:1,getContext:()=>gl,
@@ -38,4 +38,17 @@ test('50 000 ennemis et 32 alliés envoyés dans un seul lot GPU, perte du conte
 });
 test('Contexte non disponible : repli sans exception',()=>{
   assert.equal(gpu.create({getContext:()=>null},()=>{},1024),null);
+});
+
+test('Le lot Worker est soumis directement sans recompacter les objets',()=>{
+  const {canvas,stats}=mockGL(),source=new Float32Array(50032*gpu.stride);
+  global.document={createElement:()=>({getContext:()=>({drawImage(){}})})};
+  try{
+    const renderer=gpu.create(canvas,()=>({}),50500);
+    renderer.usePacked(source,50032);
+    assert.equal(renderer.draw(780,900,{scale:1,x:0,y:0},1,0),true);
+    assert.equal(stats.source,source);assert.equal(stats.upload,50032*gpu.stride);
+    assert.deepEqual(stats.draws,[{vertices:4,count:50032}]);
+    renderer.dispose();
+  }finally{delete global.document}
 });

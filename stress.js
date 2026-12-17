@@ -3,14 +3,18 @@
 const Stress=(()=>{
   const g=typeof module!=='undefined'?require('./engine.js'):Siege;
   const levels=[500,900,1500,2000,3000,5000,7500,10000,15000,25000,50000];
-  function create(count,seed=193,packed=false,grid=true){
+  function base(count,seed=193,grid=true){
     if(!levels.includes(count))throw new RangeError('Effectif de test inconnu');
     const v=g.village();v.maxLevel=13;
     const battle=new g.Battle(v,13,null,seed,{capacity:count+256,fineGrid:grid===true||grid==='fine',crowdGrid:grid==='crowd'});
-    const s=battle.s,rand=g.rng(seed);
+    const s=battle.s;
     battle.limit=s.limit=Math.max(battle.limit,count+1000);
     s.hp=1e9;s.next=1e9;s.crowdCap=count;s.perks=['rush','fury'];
     battle.roster=[];
+    return battle;
+  }
+  function create(count,seed=193,packed=false,grid=true){
+    const battle=base(count,seed,grid),v=battle.v,s=battle.s,rand=g.rng(seed);
     const min=packed?battle.map.throat-180:8,max=packed?battle.map.throat+80:battle.gate-60;
     // Chaque créature est une vraie entité, sur le terrain, avec ses collisions et ses PV.
     for(let i=0;i<count;i++){
@@ -25,6 +29,6 @@ const Stress=(()=>{
   }
   function percentile(samples,q){if(!samples.length)return 0;const a=[...samples].sort((a,b)=>a-b);return a[Math.min(a.length-1,Math.floor(q*a.length))]}
   const summary=samples=>({median:percentile(samples,.5),p95:percentile(samples,.95)});
-  return {levels,create,summary,percentile};
+  return {levels,base,create,summary,percentile};
 })();
 if(typeof module!=='undefined')module.exports=Stress;

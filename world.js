@@ -592,16 +592,22 @@ const World=(()=>{
           for(let i=0;i<(quality.tier>=2?8:23);i++)ctx.drawImage(halo,f.x+Math.sin(i*12)*i*2-16,f.y+Math.cos(i*13+t)*i*2-16,32,32);
         }
       }
-      rows.fill(-1);
-      for(let i=0;i<s.army.length;i++){
-        const a=s.army[i],row=(a.y|0)+48;
-        links[i]=rows[row];rows[row]=i;
+      const snap=b.renderSnapshot||null;
+      if(!snap){
+        rows.fill(-1);
+        for(let i=0;i<s.army.length;i++){
+          const a=s.army[i],row=(a.y|0)+48;
+          links[i]=rows[row];rows[row]=i;
+        }
       }
       let gpuDrawn=false;
       if(gpu?.active){
         try{
-          gpu.begin();
-          for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i])gpu.add(s.army[i]);
+          if(snap)gpu.usePacked(snap.instances,snap.count);
+          else{
+            gpu.begin();
+            for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i])gpu.add(s.army[i]);
+          }
           gpuDrawn=gpu.draw(width,height,v,alpha,t);
         }catch(error){gpuDrawn=false}
       }
@@ -610,9 +616,8 @@ const World=(()=>{
         ctx=overlayCtx;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,width,height);
         ctx.setTransform(v.scale,0,0,v.scale,v.x,v.y);ctx.imageSmoothingEnabled=false;
       }else if(gpuCanvas){releaseLayers()}
-      for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i]){
-        const a=s.army[i];
-        if(gpuDrawn&&a.guard<=0&&a.k!=='hero'&&a.k!=='boss')continue;
+      function drawAgent(a){
+        if(gpuDrawn&&a.guard<=0&&a.k!=='hero'&&a.k!=='boss')return;
         const x=a.px+(a.x-a.px)*alpha,y=a.py+(a.y-a.py)*alpha;
         const motion=Math.min(1,(Math.abs(a.vx)+Math.abs(a.vy))/40);
         const bob=Math.sin(t*16+a.id*5)*motion, swing=Math.sin(a.swing*17)*(a.foe?1:-1)*2;
@@ -631,6 +636,13 @@ const World=(()=>{
           ctx.fillStyle=a.foe?'#ff5463':'#ffde6e';ctx.fillRect(x-14,y-r-1,28*a.hp/a.max,3);
         }
       }
+      if(snap){
+        const reusable={};
+        for(let i=0;i<snap.count;i++){
+          if(gpuDrawn&&!CrowdSnapshot.decorated(snap,i))continue;
+          drawAgent(CrowdSnapshot.unpack(snap,i,reusable));
+        }
+      }else for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i])drawAgent(s.army[i]);
       for(const w of s.waves||[]){
         const p=Siege.pathPoint(w.path,w.travel),angle=Math.atan2(p.dy,p.dx),r=w.radius;
         ctx.save();ctx.translate(p.x,p.y);ctx.rotate(angle);
@@ -727,7 +739,7 @@ const World=(()=>{
     }
     return {paint,consume,point,trace,clearTrail,setPreview,quality,
       get backend(){return gpu?.active?'WebGL 2':'Canvas 2D'},
-      get spriteCount(){return gpu?.active?gpu.count:b.s.army.length},
+      get spriteCount(){return gpu?.active?gpu.count:(b.renderSnapshot?.count??b.s.army.length)},
       dispose(){if(!disposed){disposed=true;releaseLayers()}}
     };
   }

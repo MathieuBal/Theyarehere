@@ -18,6 +18,7 @@
       <label>Grille <select id="grid"><option value="crowd">Foule (expérimentale)</option><option value="fine">Fine exacte</option><option value="coarse">Actuelle exacte</option></select></label>
       <label>Moteur graphique <select id="renderer"><option value="auto">WebGL 2 (auto)</option><option value="canvas">Canvas 2D</option></select></label>
       <label>Mesure <select id="workload"><option value="full">Combat complet</option><option value="render">Rendu seul</option></select></label>
+      <label>Calcul <select id="thread"><option value="worker">Worker (expérimental)</option><option value="main">Thread principal</option></select></label>
       <div class="actions"><button id="start" type="submit">Démarrer · 12 s</button><button id="stop" type="button" disabled>Arrêter</button></div>
     </form>
     <div id="field"><canvas id="canvas" aria-label="Champ de test. Balayez pour attaquer les ennemis."></canvas><div id="status" role="status">Prêt.</div></div>
@@ -30,9 +31,10 @@
       <div><dt>Résolution</dt><dd id="quality">—</dd></div>
       <div><dt>Moteur utilisé</dt><dd id="backend">—</dd></div>
       <div><dt>Sprites soumis</dt><dd id="sprites">—</dd></div>
+      <div><dt>Calcul actif</dt><dd id="activeThread">—</dd></div><div><dt>Instantanés sautés</dt><dd id="missed">—</dd></div>
     </dl>
-    <p id="notes">Le rendu CPU ne mesure pas directement le GPU. Les FPS et la vitesse indiquent si l’appareil tient la cadence. Le mode « rendu seul » anime les sprites sans collisions ni déplacements, pour comparer les moteurs graphiques à effectif identique. Les tests à 15 000+ imposent le modèle de foule expérimental en combat complet. Tu peux balayer pendant le combat complet.</p>
+    <p id="notes">Le rendu CPU ne mesure pas directement le GPU. Les FPS et la vitesse indiquent si l’appareil tient la cadence. Le mode « rendu seul » anime les sprites sans collisions ni déplacements, pour comparer les moteurs graphiques à effectif identique. Les tests à 15 000+ imposent le modèle de foule expérimental en combat complet. Le Worker déporte les calculs ; le nombre d’instantanés sautés mesure le retard du transfert, sans perte d’ennemis. Tu peux balayer pendant le combat complet.</p>
   </main>
-  <script src="engine.js?v=0130"></script><script src="gpu.js?v=0130"></script><script src="world.js?v=0130"></script><script src="stress.js?v=0130"></script><script src="performance.js?v=0130"></script>
+  <script src="engine.js?v=0130"></script><script src="gpu.js?v=0131"></script><script src="snapshot.js?v=0131"></script><script src="world.js?v=0131"></script><script src="stress.js?v=0131"></script><script src="performance.js?v=0131"></script>
 </body>
 </html>

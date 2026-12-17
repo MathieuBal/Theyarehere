@@ -261,3 +261,21 @@ GRID=fine STEPS=70 node tests/stress.cjs 10000
 GRID=crowd STEPS=70 node tests/stress.cjs 10000 25000 50000
 SWIFTSHADER=1 node tests/gpu-browser.cjs
 ```
+
+
+### 0.13.1 — Worker et instantanés transférables (branche expérimentale)
+
+Cette branche prépare le prochain palier de la refonte, sans l'activer en campagne. Le laboratoire peut choisir entre le thread principal et un Web Worker dédié à la simulation physique. La carte et l'UI sont inchangées ; le moteur de jeu public et ses sauvegardes ne sont pas modifiés.
+
+- L'unique simulation Worker maintient tous les agents et reçoit les gestes tactiles. Le thread principal ne fait aucun pas de physique en mode Worker.
+- Deux ArrayBuffer réutilisables contiennent les instances dans l'ordre de profondeur et les données de décoration (16 nombres flottants par agent). À 50 032 unités, un buffer alloué contient environ 3,22 Mo. Le transfert détache le buffer émetteur ; l'UI rend l'ancien buffer après remplacement. Le Worker peut continuer à simuler si elle tarde : seuls des instantanés intermédiaires sont sautés, jamais des agents.
+- Le bloc de 12 floats par instance est envoyé directement au GPU, sans réinstanciation d'objets sur le thread principal. Les variantes, PV, gardes et boss sont conservés. Si WebGL échoue, l'instantané est lu dans un objet réutilisé pour Canvas 2D.
+- Mesures supplémentaires : thread effectivement actif et instantanés non envoyés faute de buffer. En cas d'échec au démarrage, le laboratoire repart du même état déterministe en mode principal ; après le départ, il s'arrête explicitement plutôt que de mélanger deux simulations.
+- Les contrôles de calcul et les tests Worker sont réservés au laboratoire. Le passage en campagne, élargissement des cartes et caméra restent à valider ultérieurement.
+
+L'environnement d'exécution n'a pas démarré. Vérifications réalisées tout de même sur les sources récupérées depuis GitHub dans un moteur V8 isolé : syntaxe des modules, 932 instances ordonnées, geste pris en compte, conservation du nombre d'agents, simulation à 50 000 ennemis (un pas et transfert initial), backpressure et recyclage avec détachement effectif via ArrayBuffer.transfer, test des couches WebGL/Canvas avec API simulées. Les suites Node complètes et Chromium/Web Worker réel n'ont pas pu être lancées. Aucun chiffre FPS n'est revendiqué pour cette version. Ne pas fusionner avant validation en navigateur.
+
+```sh
+node --test tests/*.test.cjs
+SWIFTSHADER=1 node tests/worker-browser.cjs
+```
