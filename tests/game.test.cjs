@@ -634,10 +634,13 @@ test('Coffre équipement : aucun tirage vide, aucun paiement au maximum et choix
 
 test('Les renforts restent disponibles dans les grandes hordes, sans dépasser le plafond',()=>{
   const v=current.village(),b=new current.Battle(v,9),s=b.s;
-  for(let i=0;i<700;i++)b.add('mob',0,50);
-  s.energy=1;assert.ok(b.pack('blade'));assert.equal(s.army.length,701);
-  for(let i=0;i<59;i++)b.add('mob',0,50);
+  for(let i=0;i<s.crowdCap;i++)b.add('mob',0,50);
+  s.energy=1;assert.ok(b.pack('blade'));assert.equal(s.army.length,s.crowdCap+1);
+  while(s.army.length<s.crowdCap+53)b.add('mob',0,50);
   s.energy=1;assert.equal(b.pack('blade'),false);assert.equal(s.energy,1);
+  const old=new current.Battle(v,9,null,3);old.s.densityVersion=0;
+  for(let i=0;i<760;i++)old.add('mob',0,50);
+  old.s.energy=1;assert.equal(old.pack('blade'),false);assert.equal(old.s.energy,1);
 });
 test('Nouvelles statistiques militaires et courbe de difficulté rétrocompatibles',()=>{
   const v=current.village();v.maxLevel=8;v.levels.pike=1;

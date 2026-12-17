@@ -1,4 +1,4 @@
-# They Are Here · Valbrume 0.11.0
+# They Are Here · Valbrume 0.12.0
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
@@ -183,4 +183,24 @@ Comparaison sur six graines du niveau 1, cinq tentatives maximum, gestes idéali
 node --test tests/*.test.cjs
 node tests/gesture-campaign.cjs
 CHROMIUM_PATH=/path/to/chromium node tests/browser.cjs
+```
+
+
+## Version 0.12.0 — Sorts gestuels et marées plus denses
+
+Dans toute nouvelle expédition, sélectionner le pouvoir puis tracer sur le champ de bataille. Le moteur borne la longueur réelle du geste selon le rang, indépendamment de la fréquence des événements tactiles. Une touche reste possible. L'aperçu affiche l'emprise du tracé ; relâcher pour lancer, annuler ou quitter le terrain pour ne pas déclencher. Les anciens combats gardent leur fonctionnement initial. Le mode Auto garde ses sorts ponctuels et leur ancien équilibrage.
+
+- Foudre : le premier impact doit trouver un ennemi ; les ricochets suivent les points du tracé puis remontent le courant, avec des relais uniques et une coupure physique quand la horde est discontinue ou séparée par un obstacle. Maximum manuel par rang : 5, 6, 7, 9, 12, 16, 22, 30, 40, 52, 66, 80, 96. Aux rangs avancés, le dégât de chaque relais est pondéré par le rapport ancien plafond/nouveau plafond ; le budget maximal brut de dégâts n'est donc pas multiplié par le nouveau nombre de relais. L'arc automatique garde le plafond historique.
+- Brasier : flamme persistante 4 s sur le tracé (42 unités au rang 1, jusqu'à 162 au rang 13). Le diamètre est adapté au rang ; un simple toucher pose un foyer. Les cibles sont réparties sur toute la traînée, avec un plafond global par pulsation identique au précédent (5 au rang 1, 40 au rang 13). Le feu peut être posé à l'avance sur un passage.
+- Onde : le front progresse sur le geste à 210 unités/s, avec un seul impact par créature et un plafond global de cibles sur la totalité du lancement. Les survivants sont repoussés vers l'amont et légèrement dans la direction latérale du geste. Longueur maximale 48 au rang 1 et 168 au rang 13.
+- Rempart : tracer devant la porte restaure ses PC selon le barème historique et crée un bouclier de 3 à 24 PC pendant 2,5 à 4,9 s. Au rang 1, un seul passage ordinaire peut être absorbé ; une brèche reste comptabilisée pour les défis. Le lancement manuel préventif est possible même à 100 PC.
+- Effets de sorts lisibles en temps réel, même avec la vitesse accélérée ; les effets d'impact importants ont priorité sur les effets secondaires. Le bilan distingue les lancements de pouvoir, dégâts, éliminations, PC restaurés et PC protégés de ceux du balayage de base.
+
+Les effectifs totaux, cartes, coffres, fusions, équipement et prix restent inchangés. Dès le niveau 4 et après les 100 premières apparitions, la cadence d'arrivée alterne des poussées et respirations de 12 s, progressivement jusqu'à ±42 %. Le plafond des nouvelles grandes batailles progresse de 660 au niveau 7 à 770 au niveau 9, 900 dès le niveau 13. Le plafond de 52 alliés est désormais aussi appliqué aux renforts manuels (héros distinct), et le tableau des nouvelles batailles passe à 1024 agents pour éviter toute saturation. Les sauvegardes antérieures conservent leurs plafonds.
+
+Tests moteur : 84/84. Banc de charge déterministe de 50 s sans troupes, porte neutralisée uniquement pour le test : les plafonds 420, 660, 770, 900 sont atteints et le comptage des apparitions est conservé. Au niveau 13, un essai local mesure environ 2,04 ms au 95e percentile par pas moteur (hors rendu). Ce n'est pas une mesure sur mobile. Les scénarios tactiles de navigateur ont été ajoutés ; le binaire Chromium reste indisponible localement. Un essai avec des armées volontairement insuffisantes aux niveaux 3, 5, 7 ne permet pas de franchir ces niveaux avec un sort de rang 1, mais ne valide pas encore l'équilibre complet des stratégies. Prochain chantier : diversité du bestiaire et synergies/choix tactiques.
+
+```sh
+node --test tests/*.test.cjs
+node tests/density.cjs
 ```

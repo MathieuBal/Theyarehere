@@ -130,6 +130,24 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     assert.ok(await q.evaluate(()=>battle.s.swipeDamage>0&&battle.s.army[0].hp<100));
     await q.tap('#pause');await q.reload();await q.waitForFunction(()=>writable);
     assert.ok(await q.evaluate(()=>paused&&battle.s.swipeHits>0&&v.gesture.impact===1));
+    // Geste de sort réel : sur une nouvelle carte, viser le passage au doigt.
+    await q.evaluate(()=>{
+      v.maxLevel=2;v.equippedPower='fire';v.collection.powers.fire=1;start(2);
+      battle.s.skill=0;battle.s.next=999;battle.s.timers.blade=999;hud();
+    });
+    const target2=await q.evaluate(()=>{
+      const y=120,x=battle.map.branches[0][y].x;
+      const rect=$('battle').getBoundingClientRect(),scale=Math.min(rect.width/Siege.W,rect.height/battle.height);
+      return {x:rect.left+(rect.width-Siege.W*scale)/2+x*scale,y:rect.top+(rect.height-battle.height*scale)/2+y*scale,scale};
+    });
+    await q.tap('#enchant');
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:target2.x,y:target2.y}]});
+    for(let i=1;i<=8;i++)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:target2.x,y:target2.y+4*i*target2.scale}]});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await q.waitForFunction(()=>battle.s.fires[0]?.path?.length>1);
+    assert.ok(await q.evaluate(()=>battle.s.fires[0].length>5&&battle.s.fires[0].length<=Siege.spellLength('fire',1)));
+    await q.tap('#pause');await q.reload();await q.waitForFunction(()=>writable);
+    assert.ok(await q.evaluate(()=>paused&&battle.s.fires[0]?.path?.length>1));
     assert.deepEqual(errors,[]);
     console.log('Migration, achats, équipement, pause, reprise, choix et règlement OK');
   }finally{await browser.close()}
