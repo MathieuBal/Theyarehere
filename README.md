@@ -1,6 +1,12 @@
-# They Are Here · Valbrume 0.21
+# They Are Here · Valbrume 0.22
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0210`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0220`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+
+## Grandes hordes
+
+Dans les options du village, appuie sur **Densité niv. 14+** pour choisir un plafond de 900, 1 200 ou 1 800 ennemis simultanés. Il prend effet à la prochaine expédition à partir du niveau 14. Le nombre total de créatures de la mission reste identique. Un front plus dense peut augmenter la difficulté et le coût de rendu. Le réglage initial reste à 900 et les anciennes préférences à 1 200 sont conservées.
+
+Pour mesurer la simulation, l’encodage et le décodage sans rendu, exécuter `node tests/horde-bench.cjs`. Ce test vérifie aussi les arrivées naturelles sur trois cartes du niveau 14.
 
 ## Grimoire de campagne
 
