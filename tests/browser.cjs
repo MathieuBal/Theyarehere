@@ -135,6 +135,18 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       v.maxLevel=2;v.equippedPower='fire';v.collection.powers.fire=1;start(2);
       battle.s.skill=0;battle.s.next=999;battle.s.timers.blade=999;hud();
     });
+    // Vérifier le HUD avec un sort équipé, pas seulement la campagne initiale.
+    for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){
+      await q.setViewportSize({width,height});
+      await q.waitForTimeout(140);
+      assert.ok(await q.evaluate(()=>{
+        const orders=$('orders'),button=$('enchant'),label=$('spellName');
+        const b=button.getBoundingClientRect(),l=label.getBoundingClientRect();
+        return orders.scrollWidth<=orders.clientWidth+1&&b.width>0&&l.left>=b.left-1&&l.right<=b.right+1&&label.scrollWidth<=label.clientWidth+1;
+      }), 'HUD sort hors limites à '+width+'×'+height);
+    }
+    await q.setViewportSize({width:390,height:844});
+    await q.waitForTimeout(140);
     const target2=await q.evaluate(()=>{
       const y=120,x=battle.map.branches[0][y].x;
       const rect=$('battle').getBoundingClientRect(),scale=Math.min(rect.width/Siege.W,rect.height/battle.height);
