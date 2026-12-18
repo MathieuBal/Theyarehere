@@ -3,15 +3,23 @@
 // des combattants permet de reprendre localement, y compris au milieu d'un sort.
 const CampaignSync=(()=>{
   const types=['mob','imp','brute','boss','blade','pike','bow','ward','bomb','hero','herald','rage','aegis','fuse','grave'];
-  const keys=['id','branch','x','y','px','py','r','lane','vx','vy','speed','hp','max','hit','range','cd','flash','swing','guard','special','stun','pushX','swipedUntil','haste'];
-  const width=keys.length+1,bytes=n=>n*width*8;
+  // Format stable, une ligne de 25 doubles par unité. Les accès directs
+  // évitent les lectures et écritures dynamiques sur chaque champ à 40 Hz.
+  const width=25,bytes=n=>n*width*8;
   function encode(s,buffer){
     const {army,...state}=s,data=new Float64Array(buffer);
     if(data.length<army.length*width)throw Error('Capacité de combat');
     let p=0;
     for(const a of army){
       data[p++]=types.indexOf(a.k);
-      for(const key of keys)data[p++]=a[key]??NaN;
+      data[p++]=a.id??NaN;data[p++]=a.branch??NaN;data[p++]=a.x??NaN;
+      data[p++]=a.y??NaN;data[p++]=a.px??NaN;data[p++]=a.py??NaN;
+      data[p++]=a.r??NaN;data[p++]=a.lane??NaN;data[p++]=a.vx??NaN;
+      data[p++]=a.vy??NaN;data[p++]=a.speed??NaN;data[p++]=a.hp??NaN;
+      data[p++]=a.max??NaN;data[p++]=a.hit??NaN;data[p++]=a.range??NaN;
+      data[p++]=a.cd??NaN;data[p++]=a.flash??NaN;data[p++]=a.swing??NaN;
+      data[p++]=a.guard??NaN;data[p++]=a.special??NaN;data[p++]=a.stun??NaN;
+      data[p++]=a.pushX??NaN;data[p++]=a.swipedUntil??NaN;data[p++]=a.haste??NaN;
     }
     return {state,buffer,count:army.length};
   }
@@ -22,7 +30,19 @@ const CampaignSync=(()=>{
     for(let i=0;i<msg.count;i++){
       const a=army[i]??={},type=data[p++];
       a.k=types[type];a.foe=type<4||type>=10;
-      for(const key of keys){const value=data[p++];if(Number.isNaN(value)){if(key in a)delete a[key]}else a[key]=value}
+      a.id=data[p++];a.branch=data[p++];a.x=data[p++];
+      a.y=data[p++];a.px=data[p++];a.py=data[p++];
+      a.r=data[p++];a.lane=data[p++];a.vx=data[p++];
+      a.vy=data[p++];a.speed=data[p++];a.hp=data[p++];
+      a.max=data[p++];a.hit=data[p++];a.range=data[p++];
+      a.cd=data[p++];a.flash=data[p++];a.swing=data[p++];
+      a.guard=data[p++];a.special=data[p++];a.stun=data[p++];
+      const pushX=data[p++];
+      if(!Number.isNaN(pushX))a.pushX=pushX;else if("pushX" in a)delete a.pushX;
+      const swipedUntil=data[p++];
+      if(!Number.isNaN(swipedUntil))a.swipedUntil=swipedUntil;else if("swipedUntil" in a)delete a.swipedUntil;
+      const haste=data[p++];
+      if(!Number.isNaN(haste))a.haste=haste;else if("haste" in a)delete a.haste;
     }
     army.length=msg.count;return {...msg.state,army};
   }

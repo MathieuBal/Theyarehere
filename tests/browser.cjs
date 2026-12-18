@@ -182,6 +182,18 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     await q.tap('#cancel');await q.reload();await q.waitForFunction(()=>writable);
     assert.deepEqual(await q.evaluate(()=>Siege.manaStats(v)),{max:68,regen:2.15,discount:1});
     assert.deepEqual(errors,[]);
+    await q.tap('#sound');
+    await q.tap('#wide');assert.equal(await q.evaluate(()=>v.wide),true);
+    await q.tap('#wide');await q.tap('#close');await q.reload();await q.waitForFunction(()=>writable);
+    assert.equal(await q.evaluate(()=>v.wide),1800);
+    await q.evaluate(()=>{
+      v.maxLevel=14;start(14);
+      for(let i=0;i<1800;i++)battle.invade(12+((i*137)%900));
+      view.paint(1);pause();
+    });
+    await q.reload();await q.waitForFunction(()=>writable);
+    assert.ok(await q.evaluate(()=>paused&&battle.s.crowdCap===1800&&battle.s.army.length===1800));
+    assert.deepEqual(errors,[]);
     console.log('Migration, achats, équipement, pause, reprise, choix et règlement OK');
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

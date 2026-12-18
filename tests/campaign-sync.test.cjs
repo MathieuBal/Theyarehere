@@ -84,3 +84,12 @@ test('Grimoire dans le worker, double envoi et reprise au dernier état confirm�
   assert.equal(local.s.powerStats.casts,1);
  }finally{await w.terminate()}
 });
+test('Les champs temporaires ne passent pas à une autre unité lors du recyclage',()=>{
+ const b=fixture(),a=b.s.army[0],army=[],buf=new ArrayBuffer(sync.bytes(b.links.length));
+ Object.assign(a,{pushX:1.75,swipedUntil:.3,haste:1.2});
+ sync.decode(sync.encode(b.s,buf),army);
+ assert.deepEqual(army[0],a);
+ b.s.army.shift();
+ sync.decode(sync.encode(b.s,buf),army);
+ assert.deepEqual(army[0],b.s.army[0]);
+});
