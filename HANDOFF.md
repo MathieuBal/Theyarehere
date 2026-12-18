@@ -132,3 +132,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 
 ### 2026-12-18 — SOL-06, accessibilité grimoire
 - Branche sol/06-grimoire-accessibility, PR https://github.com/MathieuBal/Theyarehere/pull/7 ; app.js uniquement : nom accessible du bouton grimoire avec mana courant/max et attente ; nettoyage des attributs ARIA à la reconstruction du HUD. Aucun changement moteur. CI et lecteur d’écran à vérifier avant fusion.
+
+### 2026-12-18 — SOL-07, sécurité sauvegarde
+- SOL-06 PR #7 déjà fusionnée, quatre runs Node/Chromium réussis ; lecteur d’écran non vérifié.
+- SOL-07 branche sol/07-save-safety, PR https://github.com/MathieuBal/Theyarehere/pull/8 : sauvegarde fresh écrit principal puis backup avant suppression anciennes clés ; évite destruction préalable des copies si écriture principale échoue. Échec partiel entre écritures reste possible. Ajouter test injection quota avant fusion. Format inchangé.
