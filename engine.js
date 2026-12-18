@@ -30,9 +30,9 @@ const Siege = (() => {
   const keys=Object.keys(troops);
   const previousTroops={blade:troops.blade,pike:{...troops.pike,rate:.16,hp:26,hit:15},bomb:{...troops.bomb,rate:.17,hp:15,hit:12},bow:{...troops.bow,rate:.2,hp:17,hit:25},ward:{...troops.ward,rate:.18,hp:90,hit:18}};
   const heroes={
-    watch:{link:'Le Veilleur repousse deux ennemis proches.',name:'Le Veilleur',desc:'Toutes les 6 s, une lame de lumière balaie le front.',hp:145,hit:28,cd:6},
-    iron:{link:'La Sentinelle protège trois alliés proches.',name:'La Sentinelle',desc:'Toutes les 5 s, soigne et protège les alliés proches.',hp:235,hit:20,cd:5},
-    ash:{link:'Cendre brûle jusqu’à trois ennemis voisins.',name:'Cendre',desc:'Toutes les 7 s, embrase un groupe à distance.',hp:95,hit:40,cd:7}
+    watch:{answer:'Repousse les trois ennemis les plus avancés près du signe, hors Colosses.',link:'Le Veilleur repousse deux ennemis proches.',name:'Le Veilleur',desc:'Toutes les 6 s, une lame de lumière balaie le front.',hp:145,hit:28,cd:6},
+    iron:{answer:'Soigne les deux alliés les plus blessés près du signe et les protège pendant 1 s.',link:'La Sentinelle protège trois alliés proches.',name:'La Sentinelle',desc:'Toutes les 5 s, soigne et protège les alliés proches.',hp:235,hit:20,cd:5},
+    ash:{answer:'Frappe la cible qui a le plus de PV près du signe, même un Colosse.',link:'Cendre brûle jusqu’à trois ennemis voisins.',name:'Cendre',desc:'Toutes les 7 s, embrase un groupe à distance.',hp:95,hit:40,cd:7}
   };
   const powers={
     storm:{name:'Foudre',desc:'Trace le départ et la direction de l’arc. Il ricoche sur de vrais relais ; un trou dans le flux le coupe.',cd:18},
@@ -564,6 +564,9 @@ const Siege = (() => {
         if(!options.capacity)this.s.front={weather:climate(n),endless:!!options.endless&&n>=10&&v.maxLevel>=10,cycle:1,echoes:[],shield:0,runic:0};
         this.s.tactics={mark:null,combos:0,damage:0,signals:0,stops:0,links:0,readyAt:0};
       }
+      if(!saved&&this.book&&this.s.front)this.s.front.magic={
+        ready:0,answers:0,pushed:0,healed:0,damage:0,signals:0,defused:0,ashes:0,refund:0
+      };
       this.s.swipeVersion??=saved?0:1;
       this.s.powerVersion??=saved?0:1;
       this.s.densityVersion=densityVersion;
@@ -745,7 +748,7 @@ const Siege = (() => {
         if(tap&&s.tactics)break;
       }
     }
-    hurt(a,dmg){
+    hurt(a,dmg,burn=false){
       if(a.hp<=0)return;
       if(!a.foe)dmg*=(a.guard>0 ? 0.52:1)*(this.perk('armor') ? 0.8:1);
       a.hp-=dmg;a.flash=.095;
@@ -754,7 +757,9 @@ const Siege = (() => {
         const s=this.s,f=s.front;
         if(f&&a.k==='mob'&&this.graves?.length&&!f.echoes.some(e=>e.id===a.id)){
           const necro=this.graves.find(u=>u.hp>0&&u.special===1&&(a.x-u.x)**2+(a.y-u.y)**2<48**2);
-          if(necro){
+          if(necro&&burn&&f.magic){
+            f.magic.ashes++;this.emit('silence',a.x,a.y,14,'#ffb373');
+          }else if(necro){
             necro.special=0;a.hp=a.max*.25;f.echoes.push({id:a.id,end:s.t+4});
             this.emit('link',necro.x,necro.y,1,'#93ff9a',a.x,a.y);return;
           }
@@ -790,21 +795,21 @@ const Siege = (() => {
     }
     // Un sort de faible rang ne peut pas exploiter une densité arbitraire.
     // Les cibles les plus proches du point d'impact ont la priorité.
-    areaTargets(x,y,r,foe,limit){
+    areaTargets(x,y,r,foe,limit,priority){
       return this.s.army.filter(a=>a.foe===foe&&a.hp>0&&(a.x-x)**2+(a.y-y)**2<r*r)
-        .sort((a,b)=>((a.x-x)**2+(a.y-y)**2)-((b.x-x)**2+(b.y-y)**2)||a.id-b.id)
+        .sort((a,b)=>(priority?Number(priority(b))-Number(priority(a)):0)||((a.x-x)**2+(a.y-y)**2)-((b.x-x)**2+(b.y-y)**2)||a.id-b.id)
         .slice(0,limit);
     }
-    spellHurt(a,damage){
+    spellHurt(a,damage,burn=false){
       if(a.hp<=0)return;
       const p=this.s.powerStats;
-      p.hits++;p.damage+=Math.min(a.hp,damage);this.hurt(a,damage);
+      p.hits++;p.damage+=Math.min(a.hp,damage);this.hurt(a,damage,burn);
       if(a.hp<=0)p.kills++;
     }
-    burst(x,y,r,damage,color,push=0,limit=Infinity,spell=false){
+    burst(x,y,r,damage,color,push=0,limit=Infinity,spell=false,burn=false){
       this.emit('ring',x,y,r,color);
       for(const b of this.areaTargets(x,y,r,true,limit)){
-        if(spell)this.spellHurt(b,damage);else this.hurt(b,damage);
+        if(spell)this.spellHurt(b,damage,burn);else this.hurt(b,damage);
         if(push&&b.k!=='boss'){b.stun=push;b.pushX=0;b.vy=-70}
       }
     }
@@ -841,11 +846,15 @@ const Siege = (() => {
       }
       return true;
     }
-    firstRelay(x,y){
+    firstRelay(x,y,priority=false){
       const dist=a=>(a.x-x)**2+(a.y-y)**2;
-      let first=null,best=32**2;
-      for(const a of this.s.army)if(a.foe&&a.hp>0&&a.y>=0&&dist(a)<best){first=a;best=dist(a)}
-      return first;
+      let first=null,best=32**2,signal=null,near=24**2;
+      for(const a of this.s.army)if(a.foe&&a.hp>0&&a.y>=0){
+        const d=dist(a);
+        if(d<best){first=a;best=d}
+        if(priority&&d<near&&a.k==='herald'&&a.special>0&&a.special<=2){signal=a;near=d}
+      }
+      return signal||first;
     }
     nextRelay(c){
     let target=null;
@@ -876,6 +885,9 @@ const Siege = (() => {
       c.wait+=Math.max(.025,.075-.004*this.pl);
       const scale=c.limit?arcLimit(this.pl)/c.limit:1;
       const damage=(this.book?.storm?.damage??12*1.23**(this.pl-1)*scale)*Math.max(.55,1-.022*(c.ids.length-1));
+      if(s.front?.magic&&target.k==='herald'&&target.special>0&&target.special<=2){
+        this.stopSignal(target);s.front.magic.signals++;
+      }
       this.spellHurt(target,Math.round(damage));
       if(c.ids.length>=(c.limit||arcLimit(this.pl)))s.chain=null;
     }
@@ -949,6 +961,41 @@ const Siege = (() => {
         return {id:'meteor',x:raw[0].x,y:raw[0].y,r:30};
       return pattern(raw,key);
     }
+    // Une réaction par sort réussi, plafonnée et indépendante de la frappe au toucher.
+    spellAlly(){
+      const s=this.s,m=s.front?.magic;
+      if(!m||!this.hl||s.t<m.ready)return;
+      const hero=s.army.find(a=>a.k==='hero'&&a.hp>0&&a.stun<=0);
+      return hero;
+    }
+    answerSpell(x,y){
+      const hero=this.spellAlly();
+      if(!hero)return;
+      const s=this.s,m=s.front.magic;
+      const id=this.v.equippedHero,guard=id==='iron',ash=id==='ash';
+      const targets=s.army.filter(a=>a.hp>0&&a.y>=0&&a.foe!==guard&&
+        (guard?a.hp<a.max:ash||a.k!=='boss')&&(a.x-x)**2+(a.y-y)**2<=80**2);
+      if(!targets.length)return;
+      const score=guard?a=>a.hp/a.max:ash?a=>-a.hp:a=>-a.y;
+      targets.sort((a,b)=>score(a)-score(b)||a.id-b.id);
+      const color=guard?'#8affce':ash?'#ff9651':'#ffdc70';
+      for(const a of targets.slice(0,ash?1:guard?2:3)){
+        this.emit('link',hero.x,hero.y,2,color,a.x,a.y);
+        if(guard){
+          const heal=Math.min(a.max-a.hp,Math.ceil(hero.max*.12));
+          a.hp+=heal;m.healed+=heal;a.guard=Math.max(a.guard,1);
+          this.emit('aegis',a.x,a.y,14,color);
+        }else if(ash){
+          const hit=Math.round(hero.hit*1.6);
+          m.damage+=Math.min(a.hp,hit);this.hurt(a,hit);
+          this.emit('meteor',a.x,a.y,16,color);
+        }else{
+          a.stun=Math.max(a.stun,.65);a.vy=-56;a.pushX=0;m.pushed++;
+          this.emit('parry',a.x,a.y,12,color);
+        }
+      }
+      m.ready=s.t+8;m.answers++;
+    }
     inscribe(raw,expected){
       const s=this.s;
       if(!this.book||s.result||s.choice!==null||!Array.isArray(raw)||raw.length>192||
@@ -959,15 +1006,19 @@ const Siege = (() => {
       if(s.mana<cost)return false;
       if(key==='storm'){
         if(s.chain)return false;
-        const first=this.firstRelay(x,y)||this.pathTargets(raw,16)[0]?.a;
+        const first=this.firstRelay(x,y,!!s.front?.magic)||this.pathTargets(raw,16)[0]?.a;
         if(!first)return false;
         s.chain={x:first.x,y:first.y,ids:[],wait:0,limit:stormLimit(rank)};
         this.emit('bolt',first.x,first.y,12,'#b3ffff');this.jump(first);
       }else if(key==='wave'){
-        const targets=this.areaTargets(x,y,r,true,limit);
+        const targets=this.areaTargets(x,y,r,true,limit,s.front?.magic?
+          a=>a.k==='fuse'&&a.special>0&&a.special<2:null);
         if(!targets.length)return false;
         const ids=[];
         for(const a of targets){
+          if(s.front?.magic&&a.k==='fuse'&&a.special>0&&a.special<2){
+            a.special=-1;s.front.magic.defused++;this.emit('silence',a.x,a.y,18,'#8efaff');
+          }
           this.spellHurt(a,damage);
           if(a.k!=='boss'&&a.hp>0){a.stun=Math.max(a.stun,.45);a.vy=-56;ids.push(a.id)}
         }
@@ -976,15 +1027,18 @@ const Siege = (() => {
       }else if(key==='fire'){
         const path=[{x,y}],radius=22+2*(rank-1);
         if(!this.crossesRoad(path,0))return false;
-        if(rank>=2){this.burst(x,y,radius,damage*2,'#ffb052',.2,limit,true);this.emit('meteor',x,y,radius,'#ffd891')}
+        if(rank>=2){this.burst(x,y,radius,damage*2,'#ffb052',.2,limit,true,true);this.emit('meteor',x,y,radius,'#ffd891')}
         s.fires.push({x,y,path,length:0,radius,time:s.front?.weather===1?3:4,tick:0});
         this.emit('ring',x,y,radius,'#ffc075');
       }else{
         if(s.ward)return false;
         const heal=Math.min(100-s.hp,info.heal);s.hp+=heal;s.powerStats.healed+=heal;
-        s.ward={time:info.duration,hp:info.shield};this.emit('ring',200,this.gate,65,'#89ffb7');
+        s.ward={time:info.duration,hp:info.shield};
+        if(s.front?.magic)s.ward.counterUntil=s.t+1;
+        this.emit('ring',200,this.gate,65,'#89ffb7');
       }
       s.mana-=cost;s.powerStats.casts++;if(s.front)s.front.runic++;
+      this.answerSpell(x,y);
       return true;
     }
     castGesture(raw,hold=0){
@@ -1062,6 +1116,11 @@ const Siege = (() => {
     absorbBreach(cost){
       const s=this.s;
       if(s.ward){const block=Math.min(s.ward.hp,cost);s.ward.hp-=block;cost-=block;s.powerStats.prevented+=block;
+        if(block&&s.front?.magic&&this.meter&&s.t<=s.ward.counterUntil){
+          const refund=Math.min(12,this.meter.max-s.mana);
+          s.mana+=refund;s.front.magic.refund+=refund;delete s.ward.counterUntil;
+          this.emit('aegis',200,this.gate,46,'#81eaff');
+        }
         if(block)this.emit('ring',200,this.gate,40,'#91ffc0');
         if(s.ward.hp<=0)s.ward=null;
       }
@@ -1177,7 +1236,7 @@ const Siege = (() => {
             // Répartir les impacts sur la traînée, sans multiplier le plafond par segment.
             const targets=all.length<=limit?all:Array.from({length:limit},(_,j)=>all[Math.floor((j+.5)*all.length/limit)]);
             for(const {a} of targets){
-              this.spellHurt(a,this.book?.fire?.damage??1.2*this.magic);this.emit('fireHit',a.x,a.y,a.r+3,'#ffb85b');
+              this.spellHurt(a,this.book?.fire?.damage??1.2*this.magic,true);this.emit('fireHit',a.x,a.y,a.r+3,'#ffb85b');
             }
           }else this.burst(f.x,f.y,22+3*(this.pl-1),1.2*this.magic,'#ff9348',0,arcLimit(this.pl),true);
           f.tick+=.5

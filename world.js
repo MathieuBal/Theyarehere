@@ -809,6 +809,10 @@ const World=(()=>{
         ctx.beginPath();ctx.ellipse(200,y,55,18,0,Math.PI,0);ctx.fill();
         ctx.globalAlpha=.28*alpha;ctx.strokeStyle='#5dfeb2';ctx.lineWidth=9;ctx.stroke();
         ctx.globalAlpha=.92*alpha;ctx.strokeStyle='#c2ffdb';ctx.lineWidth=2;ctx.stroke();
+        if(s.ward.counterUntil>t){
+          ctx.beginPath();ctx.strokeStyle='#a5eaff';ctx.lineWidth=3;
+          ctx.ellipse(200,y,61,24,0,Math.PI,Math.PI*(1+s.ward.counterUntil-t));ctx.stroke();
+        }
         for(let i=0;i<Math.min(12,Math.ceil(hp/2));i++)ctx.fillRect(200-(Math.ceil(hp/2)*5)/2+i*5,y-7,3,4);
         ctx.restore();
       }
@@ -916,6 +920,15 @@ const World=(()=>{
       }
       if(preview?.k==='glyph'){
         const color=({storm:'#a5eaff',wave:'#84d9ff',fire:'#ffac61',repair:'#91ffc0'})[preview.hold];
+        if(color&&b.book&&s.mana>=b.book[preview.hold].cost&&b.spellAlly()){
+          const sign=Siege.readGlyph(preview.path);
+          if(sign){
+            ctx.save();ctx.translate(sign.x,sign.y);
+            ctx.strokeStyle=({watch:'#ffdc70',iron:'#8affce',ash:'#ff9651'})[b.v.equippedHero];
+            ctx.setLineDash([6,5]);ctx.lineDashOffset=-t*22;ctx.lineWidth=1.6;
+            ctx.beginPath();ctx.arc(0,0,80,0,Math.PI*2);ctx.stroke();ctx.restore();
+          }
+        }
         strokePath(preview.path,5,color||'#78cdff',.23);strokePath(preview.path,1.5,color||'#e4faff');
       }else if(preview){
         const {k,length,hold}=preview,raw=preview.path,rune=b.rune(raw,hold);

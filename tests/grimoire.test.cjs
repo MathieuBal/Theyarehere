@@ -72,3 +72,69 @@ test('Une ancienne expédition équipée conserve sa recharge sans mana',()=>{
   const restored=new g.Battle(v,2,structuredClone(old.s),42,{grimoire:true});
   assert.equal(restored.pl,1);assert.equal(restored.s.mana,undefined);
 });
+function party(id){
+ const v=g.village();v.maxLevel=8;v.collection.powers={repair:1,fire:1,wave:1,storm:1};
+ if(id){v.equippedHero=id;v.collection.heroes[id]=1}
+ const b=new g.Battle(v,8,null,113,{grimoire:true});b.s.next=999;
+ if(id)unit(b,'hero',200,300);
+ return b;
+}
+function unit(b,k,x=150,y=120){
+ b.add(k,0,y);const a=b.s.army.at(-1);a.x=a.px=x;if(a.foe)b.s.spawned++;return a;
+}
+test('Foudre coupe un signal en cours, Onde désarme seulement les charges amorcées',()=>{
+ const b=party(),s=b.s,h=unit(b,'herald');h.special=1;
+ assert.ok(b.inscribe(sign('storm')));assert.equal(h.special,-1);assert.equal(s.front.magic.signals,1);
+ const fuse=unit(b,'fuse'),other=unit(b,'fuse',154);fuse.special=1.1;s.mana=60;
+ assert.ok(b.inscribe(sign('wave')));assert.equal(fuse.special,-1);assert.equal(other.special,2);
+ assert.equal(s.front.magic.defused,1);
+});
+test('Un Rôdeur achevé par Brasier ne consomme pas la réanimation du nécromancien',()=>{
+ const b=party(),x=b.map.branches[0][120].x;
+ const a=unit(b,'mob',x),grave=unit(b,'grave',x+5);a.hp=1;
+ assert.ok(b.inscribe(sign('fire',x)));b.step();
+ assert.equal(b.s.front.magic.ashes,1);assert.equal(grave.special,1);
+ const second=unit(b,'mob',x);b.hurt(second,1e5);assert.equal(grave.special,0);assert.ok(second.hp>0);
+});
+test('Rempart rembourse une seule fois après reprise et jamais après la première seconde',()=>{
+ for(const t of [.5,1.1]){
+  const b=party();assert.ok(b.inscribe(sign('repair')));
+  const c=new g.Battle(b.v,8,JSON.parse(JSON.stringify(b.s)));c.s.t=t;
+  c.absorbBreach(1);c.absorbBreach(1);
+  assert.equal(c.s.mana,t<1?26:14);assert.equal(c.s.front.magic.refund,t<1?12:0);
+ }
+});
+test('Le Veilleur repousse les premiers du groupe, sans déplacer le Colosse',()=>{
+ const b=party('watch'),s=b.s,group=[100,110,120,130].map(y=>unit(b,'mob',150,y)),boss=unit(b,'boss',150,150);
+ assert.ok(b.inscribe(sign('repair')));assert.equal(s.front.magic.pushed,3);
+ assert.equal(group[0].stun,0);assert.ok(group[3].stun>0);assert.equal(boss.stun,0);
+ const c=new g.Battle(b.v,8,structuredClone(s));assert.equal(c.spellAlly(),undefined);
+ c.s.t=8;assert.equal(c.spellAlly().k,'hero');
+});
+test('La Sentinelle soigne deux blessés selon les PV manquants en proportion',()=>{
+ const b=party('iron'),group=[.8,.2,.4].map(f=>{const a=unit(b,'blade');a.hp=f*a.max;return a});
+ assert.ok(b.inscribe(sign('repair')));assert.equal(group[0].guard,0);assert.equal(group[1].guard,1);
+ assert.equal(group[2].guard,1);assert.ok(b.s.front.magic.healed>0);
+});
+test('Cendre vise les PV les plus élevés, sans intervention à vide ou sur signe refusé',()=>{
+ const b=party('ash'),m=b.s.front.magic;assert.equal(b.inscribe(sign('storm')),false);
+ assert.equal(m.answers,0);assert.ok(b.inscribe(sign('repair')));assert.equal(m.ready,0);
+ const small=unit(b,'mob'),big=unit(b,'boss');b.s.mana=60;b.s.ward=null;
+ assert.ok(b.inscribe(sign('repair')));assert.ok(big.hp<big.max);assert.equal(small.hp,small.max);
+ assert.equal(m.answers,1);assert.ok(m.damage>0);
+});
+test('Dans la foule, le signe privilégie les menaces armées sans ajouter de cibles',()=>{
+ const b=party(),s=b.s;
+ for(let i=0;i<9;i++)unit(b,'mob',150+i);
+ const h=unit(b,'herald',170),f=unit(b,'fuse',175);h.special=1;f.special=1;
+ assert.ok(b.inscribe(sign('storm')));assert.equal(h.special,-1);
+ const before=s.powerStats.hits;s.mana=60;
+ assert.ok(b.inscribe(sign('wave')));assert.equal(f.special,-1);
+ assert.equal(s.powerStats.hits-before,5);
+});
+test('Les anciennes sauvegardes sans réactions gardent les effets de leur version',()=>{
+ const b=party('ash'),a=unit(b,'mob');delete b.s.front.magic;
+ const c=new g.Battle(b.v,8,JSON.parse(JSON.stringify(b.s)));
+ assert.ok(c.inscribe(sign('repair')));assert.equal(c.s.army.at(-1).hp,a.hp);
+ c.absorbBreach(1);assert.equal(c.s.mana,14);
+});
