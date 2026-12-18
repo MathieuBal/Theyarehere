@@ -1,12 +1,20 @@
-# They Are Here · Valbrume 0.29
+# They Are Here · Valbrume 0.30
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0290`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0300`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
 
 ## Promenade à Valbrume
 
 Depuis le village, touche **Explorer** pour agrandir le panorama. Sur téléphone, fais glisser la scène ou utilise les boutons Quartiers, Place et Pont. Quand tout le village tient à l’écran, la vue complète remplace les boutons de déplacement. Retour au village ou Échap ferme la promenade.
 
-Le village suit un cycle de deux minutes. À la tombée de la nuit, les passants sortent leurs lanternes et les lucioles apparaissent. Dès le départ, les porteurs livrent des caisses, un soldat s’entraîne et un chat passe près des poules. La Caserne ajoute des patrouilles, l’Atelier un artisan à l’enclume, l’Archerie un tireur et le Bastion une garde. La Trésorerie reçoit des livraisons sur le quai. Un mage anime l’Autel du Geste. Le héros équipé rejoint la place dès le niveau 2.
+Dans la promenade, touche **◆** pour consulter un bâtiment ou **+** pour voir une construction disponible. Les emplacements militaires encore verrouillés restent sans bouton. Seule la validation de l’achat dépense l’or. Le bouton de retour ou Échap retrouve le même cadrage. Les fiches de la Caserne, de la Trésorerie et de l’Autel du Geste utilisent les mêmes règles que dans le village.
+
+### Au fil des saisons
+
+Un cycle jour et nuit dure deux minutes. Le printemps apporte les pétales, l’été les papillons, l’automne les feuilles rousses et l’hiver la neige. La succession des quatre saisons dure huit minutes à partir de l’ouverture du jeu et recommence au printemps après rechargement. Elle ne modifie pas la météo des combats.
+
+Le boulanger apporte le pain au marché ouvert. Près du pont, le pêcheur relève sa ligne. Des lâchers de lanternes, des voiliers et des montgolfières apparaissent ponctuellement. Le nom de la saison et des événements s’affiche en haut de la promenade. Les chantiers et les retours de campagne restent prioritaires.
+
+À la tombée de la nuit, les passants sortent leurs lanternes et les lucioles apparaissent. Dès le départ, les porteurs livrent des caisses, un soldat s’entraîne et un chat passe près des poules. La Caserne ajoute des patrouilles, l’Atelier un artisan à l’enclume, l’Archerie un tireur et le Bastion une garde. La Trésorerie reçoit des livraisons sur le quai. Un mage anime l’Autel du Geste. Le héros équipé rejoint la place dès le niveau 2.
 
 Le soir, le marché ferme ses volets et les poules se regroupent près du Campement. Elles repartent au lever du jour.
 
