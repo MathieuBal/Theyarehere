@@ -19,7 +19,7 @@ let missionPage=0,pointer=null,aiming=false;
 const portraits=new Map();
 const unitArt=k=>{if(!portraits.has(k))portraits.set(k,World.sprite(k,false,0).toDataURL());return '<img class="unitPortrait" alt="" src="'+portraits.get(k)+'">'};
 const unitStats=s=>'<div class="unitStats"><span><b>'+fmt(s.hit)+'</b><small>DGT</small></span><span><b>'+fmt(s.hp)+'</b><small>PV</small></span><span><b>'+rate(s.rate)+'</b><small>/s</small></span></div>';
-const villageKey=()=>JSON.stringify([v.maxLevel,v.prestige,v.vault.built,v.gesture?.built,v.gesture?.impact,v.gesture?.width,v.gesture?.tempo,...keys.map(k=>v.levels[k]?Math.min(3,1+Math.floor((v.levels[k]-1)/6)):0)]);
+const villageKey=()=>JSON.stringify([v.maxLevel,v.prestige,v.equippedHero,v.vault.built,v.gesture?.built,v.gesture?.impact,v.gesture?.width,v.gesture?.tempo,...keys.map(k=>v.levels[k]?Math.min(3,1+Math.floor((v.levels[k]-1)/6)):0)]);
 function refreshPan(){const key=villageKey();if(key!==panKey){panKey=key;pan=World.panorama($('village'),v);panAt=0}}
 const main=document.querySelector('main');
 const tabs={village:['Le village','Village','village'],missions:['Expéditions','Expéditions','map'],collection:['Sanctuaire','Sanctuaire','heroes']};
@@ -365,8 +365,43 @@ function village(){
   $('depart').innerHTML='<div class="launchInfo"><div><small>Prochaine expédition</small><b>'+place(v.maxLevel)+'</b></div><span>'+fmt(Siege.total(v.maxLevel,v))+' ennemis</span></div><button class="action" id="launch">'+icon('swords')+'Défendre le village <span>Niv. '+v.maxLevel+'</span></button>';
   $('launch').onclick=()=>start(v.maxLevel);
 }
+// La promenade réutilise le panorama du village, sans seconde simulation.
+const stillVillage=matchMedia('(prefers-reduced-motion: reduce)');
+let promenade=null;
+function fitWalk(){
+  if(!promenade)return;
+  const scene=$('walkView');
+  scene.nextElementSibling.hidden=scene.scrollWidth<=scene.clientWidth;
+}
+addEventListener('resize',fitWalk);
+function copyVillage(){
+  if(!promenade)return;
+  promenade.drawImage($('village'),0,0);
+}
+$('explore').onclick=()=>{
+  const stops=[['Quartiers',.22],['Place',.43],['Pont',.77]];
+  modal('Valbrume','Promenade', '<div id="walkView" tabindex="0" aria-label="Panorama défilant de Valbrume"><canvas width="480" height="264" id="walkScene" role="img" aria-label="Habitants de Valbrume"></canvas></div>'+
+    '<div class="walkStops">'+stops.map(([label],i)=>'<button data-walk="'+i+'">'+label+'</button>').join('')+'</div>'+
+    '<button id="leaveWalk">Retour au village</button>');
+  $('box').classList.add('walking');
+  const view=$('walkView');
+  promenade=$('walkScene').getContext('2d');
+  copyVillage();
+  function center(i,instant=false){
+    view.scrollTo({left:stops[i][1]*view.scrollWidth-view.clientWidth/2,behavior:instant||stillVillage.matches?'instant':'smooth'});
+  }
+  for(const btn of view.nextElementSibling.children)btn.onclick=()=>center(+btn.dataset.walk);
+  $('leaveWalk').onclick=closeBox;
+  fitWalk();center(1,true);
+  $('leaveWalk').focus({preventScroll:true});
+};
+function endWalk(){
+  if(!promenade)return;
+  promenade=null;$('box').classList.remove('walking');
+}
 let modalReturnFocus=null;
 function modal(title,tag,body){
+  endWalk();
   if($('modal').hidden)modalReturnFocus=document.activeElement;
   $('toast').hidden=true;$('modal').hidden=false;
   $('box').innerHTML='<div class="eyebrow">'+tag+'</div><h2 id="modalTitle">'+title+'</h2>'+body;
@@ -374,6 +409,7 @@ function modal(title,tag,body){
   $('box').querySelector('button:not(:disabled)')?.focus({preventScroll:true});
 }
 function closeBox(){
+  endWalk();
   $('game').inert=false;$('home').inert=false;$('modal').hidden=true;
   const target=modalReturnFocus;modalReturnFocus=null;
   if(target?.isConnected&&!target.disabled&&target.getClientRects().length)target.focus({preventScroll:true});
@@ -655,7 +691,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0270');
+    const w=simulation=new Worker('campaign-worker.js?v=0280');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -1073,7 +1109,11 @@ function frame(t){
   requestAnimationFrame(frame);
   if(blocked)return;
   if(!battle){
-    if(t>=panAt){pan(t/1000);panAt=t+75}
+    if(document.hidden)return;
+    if(t>=panAt){
+      pan(stillVillage.matches?0:t/1000);copyVillage();
+      panAt=t+(stillVillage.matches?1000:promenade?50:75);
+    }
     return;
   }
   if(paused)return;

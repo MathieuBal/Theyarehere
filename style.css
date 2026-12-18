@@ -295,3 +295,24 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 .bounty strong,#box .paidBounty{color:#ffe09a}
 .bounty progress{display:block;width:100%;height:8px;margin:6px 0;accent-color:#ffc664}
 #box .paidBounty{font-size:13px;margin:4px 0 10px}
+#explore{position:absolute;right:13px;bottom:12px;min-height:44px;background:#111b2dd9;border-color:#ffc878aa;color:#ffe4a6;padding:8px 14px;font-size:13px;border-radius:22px}
+#vista.compact #explore{display:none}
+#box.walking{width:min(100%,1030px);padding:14px 12px;overflow-x:hidden}
+#walkView{width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-color:#ad946e #121c30;border-radius:9px;box-shadow:0 0 0 1px #685369;touch-action:pan-x pan-y}
+#walkScene{display:block;image-rendering:pixelated;width:max(100%,min(1000px,96dvh));height:auto}
+.walkStops{display:flex;gap:6px;margin-top:12px}
+.walkStops button{flex:1;min-width:0;font-size:13px;padding:5px 2px;min-height:44px}
+@media(orientation:landscape) and (max-height:539px){
+  #box.walking{padding:7px;position:relative}
+  #box.walking h2,#box.walking .eyebrow,.walkStops{display:none}
+  #walkScene{width:100%;height:calc(100dvh - 44px);object-fit:contain;background:#111b2d}
+  #box.walking #leaveWalk{position:absolute;right:14px;top:3px;width:auto;background:#111b2dc9;font-size:12px}
+}
+#vista:not(.compact) .caption{justify-content:start;padding:12px 14px;background:linear-gradient(155deg,#091326d9,transparent 46%);pointer-events:none}
+#vista:not(.compact) h2{font-size:clamp(23px,3.8vh,34px)}
+#vista:not(.compact) #explore{top:10px;bottom:auto}
+#vista:not(.compact) #village{object-position:center 83%}
+@media(max-height:730px) and (orientation:portrait){
+  #vista:not(.compact) .caption{padding:7px 10px}
+  #vista:not(.compact) #explore{top:5px;right:7px}
+}
