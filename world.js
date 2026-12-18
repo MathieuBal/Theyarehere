@@ -52,17 +52,19 @@ const World=(()=>{
   const plotPosition=key=>plots.find(([id])=>id===key)?.[1]/480;
   const seasonNames=['Printemps','Été','Automne','Hiver'];
   const festivalSeed=Date.now()>>>0;
-  const festivities=['Voiliers sur le lac','Montgolfières','Jonglage sur la place','Duel de la garde','Partie de balle','Bal du marché'];
+  const festivities=['Voiliers sur le lac','Montgolfières','Jonglage sur la place','Duel de la garde','Partie de balle','Bal du marché','Tir à la corde','Corde à sauter','Papillons du mage'];
   // Un tirage par cycle, indépendant de la sauvegarde et des tirages de combat.
   function festival(slot){
     const cycle=Math.floor(slot/festivities.length),pick=rng(festivalSeed+Math.imul(cycle,32452843));
-    const order=[2,3,4,5];
-    for(let i=3;i>0;i--){
+    const order=festivities.slice(2).map((_,i)=>i+2);
+    for(let i=order.length-1;i>0;i--){
       const j=Math.floor(pick()*(i+1));
       [order[i],order[j]]=[order[j],order[i]];
     }
     const sky=pick()<.5?0:1;
-    return [order[0],order[1],sky,order[2],order[3],1-sky][slot%6];
+    order.splice(3,0,sky);
+    order.push(1-sky);
+    return order[slot%order.length];
   }
   // Distance parcourue en unités de décor, y compris au demi-tour et après une pause.
   function itinerary(points,speed,wait=1){
@@ -416,7 +418,7 @@ const World=(()=>{
     }
     // Le public rejoint la place, réagit au spectacle puis se disperse.
     function square(kind,p,people){
-      const x=kind===2||kind===4?264:215,y=x===215?166:232;
+      const x=kind===2||kind===4||kind===7?264:215,y=x===215?166:232;
       const arrive=clamp(Math.min(p,16-p)/3,0,1),u=clamp(p-3,0,10);
       const live=clamp(Math.min(u,10-u)*2,0,1);
       const opacity=clamp(arrive*3,0,1);
@@ -428,7 +430,7 @@ const World=(()=>{
       }
       for(const d of [-1,1]){
         const cheer=live*Math.max(0,cos(u*PI*2+d*.3))**4;
-        actor(d*24,4-cheer*3,-d,d===1?'#36bda1':'#ffb34e','fan',cheer);
+        actor(d*(kind===6?37:kind===7?30:24),4-cheer*3,-d,d===1?'#36bda1':'#ffb34e','fan',cheer);
       }
       const red='#e55452',blue='#429ad7';
       if(kind===2){
@@ -452,6 +454,41 @@ const World=(()=>{
           oval(bx,y-5-4*h*(1-h)*16,3*live,3*live,cream,ink);
           oval(bx+sin(u*10),y-5-4*h*(1-h)*16,1.3*live,1.3*live,red);
         }
+      }else if(kind===6){
+        // Les équipes tirent à tour de rôle. Le fanion suit la corde.
+        const pull=live*(3*sin(u*PI)+4*clamp(u-7,0,1));
+        for(const d of [-1,1]){
+          actor(d*13+pull,0,-d,d===1?red:blue,'player',0,beat);
+          actor(d*21+pull,-3,-d,d===1?red:blue,'player',0,beat);
+        }
+        if(live){
+          c.save();c.globalAlpha=live;
+          line(wood,2,x-21+pull,y-9,x+pull,y-6,x+21+pull,y-9);
+          line(cream,.9,x-21+pull,y-10,x+pull,y-7,x+21+pull,y-10);
+          shape([x+pull-2,y-7,x+pull+2,y-7,x+pull,y-2],'#ffbc27',ink,.5);
+          c.restore();
+        }
+      }else if(kind===7){
+        const turn=cos(tau*u),jump=live*6*Math.max(0,turn);
+        for(const d of [-1,1])actor(d*17,0,-d,d===1?blue:red,'player',0,beat);
+        actor(0,-jump,1,'#52b780','fan',jump/6);
+        if(live){
+          c.save();c.globalAlpha=live;
+          c.beginPath();c.moveTo(x-14,y-7);
+          c.quadraticCurveTo(x,y-11+20*turn,x+14,y-7);
+          finish(null,wood,1.9);finish(null,'#ffe885',.9);
+          c.restore();
+        }
+      }else if(kind===8){
+        actor(0,0,1,'#9256bc','mage',0,beat);
+        if(live)for(let i=0;i<7;i++){
+          const a=tau*i/7+u*1.6,r=live*(13+5*sin(u*2+i));
+          const bx=x+4+r*cos(a),by=y-8-live*18+r*.55*sin(a);
+          line(ink,.65*live,bx,by-1.6*live,bx,by+2*live);
+          const wing=live*(1.3+.9*sin(u*18+i)),color=['#69fff6','#ffca53','#ff92dc'][i%3];
+          light(bx,by,6*live,color+'88');
+          for(const d of [-1,1])oval(bx+d*wing,by,wing,2*live,color,ink,.45);
+        }
       }else{
         const a=u*PI*.6;
         for(const d of [-1,1])actor(d*13*cos(a),d*7*sin(a)-Math.abs(beat)*2,-d*Math.sign(cos(a)||1),d===1?red:blue,'fan',live,beat);
@@ -466,15 +503,18 @@ const World=(()=>{
       c.save();c.globalAlpha=clamp(Math.min(p,16-p),0,1);
       if(boats){
         for(let i=0;i<3;i++){
-          const x=350+sin(t*.46+i)*8,y=95+p*4-i*18;
-          if(y<95||y>142)continue;
+          const travel=p-i*2.5;
+          if(travel<=0||travel>=11)continue;
+          c.globalAlpha=clamp(Math.min(travel,11-travel),0,1);
+          const x=350+sin(t*.46+i)*8,y=95+travel*4.25;
+          line('#e1fbff',.85,x-6,y-2,x,y-7,x+6,y-2);
           shape([x-9,y,x+8,y,x+4,y+3,x-5,y+3],wood,ink);
           shape([x-6,y-2,x,y-14,x,y-2],cream,ink,.65);
           shape([x+1,y-11,x+6,y-2,x+1,y-2],'#e75b40',wood,.6);
         }
       }else{
         for(let i=0;i<3;i++){
-          const x=395-20*p+i*40,y=23+i*11+sin(t+i)*4;
+          const x=500-40*p+i*40,y=23+i*11+sin(t+i)*4;
           oval(x,y,8,10,i===1?'#3981a9':'#d35352',ink);
           oval(x,y,3,10,'#ffcf71');line(ink,.7,x-3,y+9,x-2,y+14,x+2,y+14,x+3,y+9);
           rect(x-3,y+13,6,4,wood,ink);

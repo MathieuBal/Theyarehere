@@ -1,6 +1,6 @@
-# They Are Here · Valbrume 0.32
+# They Are Here · Valbrume 0.33
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0320`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0330`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
 
 ## Mode admin local
 
@@ -24,7 +24,7 @@ Dans la promenade, touche **◆** pour consulter un bâtiment ou **+** pour voir
 
 Un cycle jour et nuit dure deux minutes. Le printemps apporte les pétales, l’été les papillons, l’automne les feuilles rousses et l’hiver la neige. La succession des quatre saisons dure huit minutes d’animation du village et recommence au printemps après rechargement. Elle ne modifie pas la météo des combats.
 
-Le boulanger apporte le pain au marché ouvert. Près du pont, le pêcheur relève sa ligne. Des spectateurs se réunissent pour un duel, une partie de balle, un numéro de jonglage ou un bal au tambour. Les quatre scènes alternent avec les voiliers et les montgolfières dans un ordre aléatoire. Chaque scène passe une fois par cycle de deux minutes. Ces événements sont purement visuels. Le nom de la saison et des événements s’affiche en haut de la promenade. Les chantiers et les retours de campagne restent prioritaires.
+Le boulanger apporte le pain au marché ouvert. Près du pont, le pêcheur relève sa ligne. Des spectateurs se réunissent pour un duel, une partie de balle, un numéro de jonglage ou un bal au tambour. Deux équipes se disputent un fanion au tir à la corde, des enfants jouent à la corde à sauter et un mage fait danser des papillons lumineux. Les sept spectacles passent dans un ordre aléatoire, entrecoupés par les voiliers et les montgolfières. Une scène commence toutes les vingt secondes. Les neuf scènes passent une fois chacune en trois minutes. Ces événements sont purement visuels. Le nom de la saison et des événements s’affiche en haut de la promenade. Les chantiers et les retours de campagne restent prioritaires.
 
 À la tombée de la nuit, les passants sortent leurs lanternes et les lucioles apparaissent. Dès le départ, les porteurs livrent des caisses, un soldat s’entraîne et un chat passe près des poules. La Caserne ajoute des patrouilles, l’Atelier un artisan à l’enclume, l’Archerie un tireur et le Bastion une garde. La Trésorerie reçoit des livraisons sur le quai. Un mage anime l’Autel du Geste. Le héros équipé rejoint la place dès le niveau 2.
 
