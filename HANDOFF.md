@@ -69,3 +69,8 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - Inventaire vérifié : campaign-sync.test.cjs, flow, front, game, gesture, gpu, powers, standard, stress, tactics (10 suites .test.cjs) ; browser.cjs et gpu-browser.cjs pour navigateur, storage.cjs pour sauvegarde, autres scripts de simulation.
 - campaign-sync.test.cjs couvre déjà snapshot avec sort et 900 ennemis, parité worker/local sur renfort, récompense unique. Les tests de corrélation des sorts et de mana restent à écrire.
 - SOL-02 : PR brouillon https://github.com/MathieuBal/Theyarehere/pull/1 ; non fusionnée. Aucun test exécuté dans cette intervention.
+
+### 2026-12-18 — SOL-03, CI
+- Aucun dossier .github/workflows trouvé sur main (404). Workflow ajouté sur sol/03-ci, départ 63b193d6e6a53517deacd46f3bfed31e4116772c, commit 97ab4becd375ecbf4606943dbdc64432fdd5bb36.
+- PR brouillon : https://github.com/MathieuBal/Theyarehere/pull/2. Node 22, syntaxe JS/CJS, suites node:test, permissions lecture seule. Aucun changement gameplay.
+- Résultats CI à vérifier avant fusion ; navigateur et mobile non couverts. Ensuite intégrer CI puis mettre à jour la branche SOL-02 pour bénéficier des checks.
