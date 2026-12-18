@@ -64,3 +64,8 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - app.js : bouton de sort désactivé pendant confirmation worker, libellé En cours…, aria-busy et indication contextuelle. Aucun changement de règles.
 - Non fusionné ; tests non exécutés. Vérifier sur navigateur le lancement accepté/refusé, le repli local et les interactions tactiles ; vérifier aussi la syntaxe JS avant intégration.
 - SOL-01 inventaire tests toujours incomplet. SOL-02 en validation.
+
+### 2026-12-18 — Inventaire tests et revue SOL-02
+- Inventaire vérifié : campaign-sync.test.cjs, flow, front, game, gesture, gpu, powers, standard, stress, tactics (10 suites .test.cjs) ; browser.cjs et gpu-browser.cjs pour navigateur, storage.cjs pour sauvegarde, autres scripts de simulation.
+- campaign-sync.test.cjs couvre déjà snapshot avec sort et 900 ennemis, parité worker/local sur renfort, récompense unique. Les tests de corrélation des sorts et de mana restent à écrire.
+- SOL-02 : PR brouillon https://github.com/MathieuBal/Theyarehere/pull/1 ; non fusionnée. Aucun test exécuté dans cette intervention.
