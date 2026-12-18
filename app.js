@@ -38,6 +38,11 @@ function valid(data){
   if(u.gear!==undefined&&(!u.gear||typeof u.gear!=='object'||!Object.entries(u.gear).every(([k,r])=>Object.hasOwn(heroes,k)&&r&&typeof r==='object'&&Object.entries(r).every(([slot,rank])=>Object.hasOwn(Siege.gearSlots,slot)&&num(rank)&&rank<=5))))return false;
   if(u.gesture!==undefined&&(!u.gesture||typeof u.gesture.built!=='boolean'||!Object.keys(Siege.gestureLimits).every(k=>num(u.gesture[k])&&u.gesture[k]<=Siege.gestureLimits[k]&&(u.gesture.built||u.gesture[k]===0))))return false;
   if(!s)return true;
+  if(s.tactics!==undefined){
+    const t=s.tactics,m=t?.mark;
+    if(!t||!num(t.combos)||!Number.isFinite(t.damage)||t.damage<0||
+       m!==null&&(!num(m?.id)||!Number.isFinite(m.until)||m.until>s.t+2.01))return false;
+  }
   if(s.report!==undefined&&!Object.keys(Siege.bestiary).every(k=>['kills','breaches','loss'].every(f=>num(s.report?.[k]?.[f]))))return false;
   if(s.powerVersion!==undefined&&![0,1].includes(s.powerVersion)||s.densityVersion!==undefined&&![0,1].includes(s.densityVersion))return false;
   const finite=n=>Number.isFinite(n)&&n>=0,point=p=>p&&finite(p.x)&&p.x<=Siege.W&&finite(p.y)&&p.y<=Siege.H+600;
@@ -187,7 +192,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.13.6',
+  modal('Options','Valbrume · 0.13.7',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -313,7 +318,7 @@ function gestureMenu(){
   const g=v.gesture,st=Siege.gestureStats(v);
   let html='<div class="line trainingHead">'+art('gesture')+'<span>Attaque du joueur<small>'+fmt(v.gold)+' or disponible</small></span></div>'+
     '<div class="unitStats"><span><b>'+rate(st.damage)+'</b><small>DGT</small></span><span><b>'+rate(st.radius)+'</b><small>Portée</small></span><span><b>'+rate(st.tempo)+'</b><small>Coups/s</small></span></div>'+
-    '<p>Touche ou balaie les ennemis à volonté. Ton geste reste gratuit ; sa puissance soutenue est répartie entre les cibles touchées. Dès le niveau 5, à jauge pleine, touche un ennemi près de la porte pour le repousser. Cette parade vide la jauge et ne fonctionne pas sur les Colosses.</p>';
+    '<p>Avec une barre de geste, touche un ennemi pour le désigner pendant 2 s. Le prochain coup allié à portée gagne jusqu’à 20 % de dégâts, dans la limite de la puissance du geste. Balaie pour répartir les dégâts. Ton geste reste gratuit ; sa puissance soutenue est répartie entre les cibles touchées. Dès le niveau 5, à jauge pleine, touche un ennemi près de la porte pour le repousser. Cette parade vide la jauge et ne fonctionne pas sur les Colosses.</p>';
   if(!g.built){
     const cost=Siege.gestureCost(v,'built');
     html+='<p>La construction renforce déjà ton attaque (2,4 → 2,8 dégâts, 7 → 8 de portée, 3 → 3,2 coups/s), puis ouvre trois spécialisations. L’or investi ici ne renforce pas tes troupes ni ta trésorerie.</p><button class="action" data-gesture="built" '+(v.gold<cost?'disabled':'')+'>Construire '+currency(cost)+'</button>';
@@ -458,7 +463,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0136');
+    const w=simulation=new Worker('campaign-worker.js?v=0137');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -572,7 +577,18 @@ function hud(){
     }
   }
   if(battle.n>=5&&s.swipeCredit>=2&&s.army.some(a=>battle.canParry(a))){
-    set($('hint'),'Touche la cible marquée pour la repousser !');return;
+    set($('hint'),'Touche le chevron doré pour repousser l’ennemi !');return;
+  }
+  const rush=battle.assault();
+  if(rush){
+    const lane=rush.lane===0?'à gauche':rush.lane===battle.map.count-1?'à droite':'au centre';
+    set($('hint'),(rush.active?'Percée ':'Assaut imminent ')+lane+' · surveille cette voie.');return;
+  }
+  if(s.tactics?.mark){
+    set($('hint'),'Cible désignée · priorité au prochain coup allié');return;
+  }
+  if(s.tactics&&s.t<12){
+    set($('hint'),'Touche une cible pour la désigner ou balaie le groupe.');return;
   }
   if(boss){
     const percent=Math.floor(100*(boss.max-boss.hp)/boss.max);
@@ -735,7 +751,7 @@ function pause(){
   if(!battle||paused||battle.s.result||battle.s.choice!==null)return;
   const backend=(simulation?'Worker':'Local')+' · '+view.backend;
   disconnect();cancelGesture();paused=true;save();
-  modal('En pause',place(battle.n,!battle.s.mapVersion)+' · '+backend,'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Balaie ou touche la horde pour l’attaquer directement dans les nouvelles expéditions. Glisse le pouvoir sur une cible ou touche son bouton puis trace. Une croix indique une cible invalide. Dès le niveau 5, touche la cible marquée près de la porte pour la repousser. La parade consomme toute la jauge du geste. Le mode auto conserve les renforts et les tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
+  modal('En pause',place(battle.n,!battle.s.mapVersion)+' · '+backend,'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>'+(battle.s.tactics?'Avec une barre de geste, touche un ennemi pour le désigner pendant 2 s. Le prochain coup allié à portée gagne jusqu’à 20 % de dégâts. Les flèches à l’entrée annoncent une percée.</p><p>':'')+'Touche une troupe pour dépenser une charge de renforts. Balaie ou touche la horde pour l’attaquer directement dans les nouvelles expéditions. Glisse le pouvoir sur une cible ou touche son bouton puis trace. Une croix indique une cible invalide. Dès le niveau 5, touche la cible marquée près de la porte pour la repousser. La parade consomme toute la jauge du geste. Le mode auto conserve les renforts et les tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
   $('resume').onclick=resume;
   $('audio').onclick=()=>{v.sound=!v.sound;set($('audio'),v.sound?'Couper le son':'Activer le son');save()};
   if(trial){$('quit').textContent='Quitter l’essai';trialControls()}
@@ -753,11 +769,12 @@ function offer(){
 function result(){
   cancelGesture();paused=true;const {n,s}=battle,win=s.result.reason==='win',k=keys[n];
   const d=s.duel,ps=s.powerStats;
+  const comboReport=s.tactics?.combos?'<p class="gestureReport">Frappes coordonnées · '+fmt(s.tactics.combos)+' · +'+rate(s.tactics.damage)+' dégâts</p>':'';
   const spellReport=ps?.casts?'<p class="gestureReport">Pouvoir · '+fmt(ps.casts)+' lancement(s)'+(ps.hits?' · '+fmt(Math.round(ps.damage))+' dégâts · '+fmt(ps.kills)+' éliminations':'')+(ps.healed||ps.prevented?' · '+fmt(ps.healed)+' PC restaurés · '+fmt(ps.prevented)+' PC protégés':'')+'</p>':'';
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
   const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n,!s.mapVersion),
-    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+spellReport+detail+reportView(s.report,n)+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
+    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+comboReport+spellReport+detail+reportView(s.report,n)+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   if(trial){
     trialControls();$('backVillage').textContent='Quitter l’essai';$('next').textContent='Rejouer l’essai';
     $('backVillage').onclick=()=>location.replace('./');$('next').onclick=()=>location.reload();return;
@@ -799,6 +816,7 @@ function frame(t){
     for(const e of battle.events){
       if(e.type==='boss'){toast(battle.s.hordeMode?'Colosse dans la horde · Brèche : 20 PC':'Colosse · S’il passe, la porte tombe !');tone(102,.5,'triangle',.12)}
       else if(e.type==='breach')tone(95,.12,'triangle');
+      else if(e.type==='combo')tone(720,.09,'triangle',.04);
       else if(e.type==='swipeHit'&&e.x%3<1)tone(430,.045,'triangle',.018);
       else if(e.type==='cut'&&e.x%8<1)tone(350,.044,'triangle',.018);
     }

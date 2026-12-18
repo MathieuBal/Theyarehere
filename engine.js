@@ -400,7 +400,10 @@ const Siege = (() => {
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
         fires:[],result:null,auto:v.auto};
       this.s.hordeMode??=!saved;
-      if(!saved)this.s.report=makeReport();
+      if(!saved){
+        this.s.report=makeReport();
+        this.s.tactics={mark:null,combos:0,damage:0};
+      }
       this.s.swipeVersion??=saved?0:1;
       this.s.powerVersion??=saved?0:1;
       this.s.densityVersion=densityVersion;
@@ -459,10 +462,21 @@ const Siege = (() => {
       s.army.push({id:s.id++,k,foe,branch,x,y,px:x,py:y,r,lane,vx:0,vy:foe?speed:-speed,speed,
         hp,max:hp,hit,range,cd:this.rand()*.29,flash:0,swing:0,guard:0,special:2,stun:0});
     }
+    // Indexed by arrivals so a full battlefield stalls the warning and the charge together.
+    assault(i=this.s.spawned){
+      const count=this.map.count;
+      if(!this.s.tactics||this.n<3||count<2||i<60||i>=this.limit)return null;
+      const span=this.n<5?120:300,phase=(i-60)%span;
+      const warning=this.n<5?18:60,group=this.n<5?15:36;
+      if(phase>=warning+group||i-phase+warning>=this.limit)return null;
+      const lane=(this.s.mapSeed+Math.floor((i-60)/span))%count;
+      return {lane,active:phase>=warning};
+    }
     invade(y=-9) {
       const s=this.s,i=s.spawned++,p=this.rand();
       const k=s.hordeMode&&eliteAt(this.n,this.limit,i)?'boss':p<(this.n===1?balance.bruteShare:.065)+.006*Math.min(this.n,7)?'brute':p<.18?'imp':'mob';
-      this.add(k,i%this.map.count,y);
+      const rush=this.assault(i);
+      this.add(k,rush?.active?rush.lane:i%this.map.count,y);
       if(k==='boss')this.emit('boss',200,70,0,'');
     }
     summonBoss(){
@@ -523,7 +537,9 @@ const Siege = (() => {
         s.swipeHits++;s.swipeDamage+=Math.min(a.hp,damage);
         this.hurt(a,damage);
         if(a.hp<=0)s.swipeKills++;
+        else if(tap&&s.tactics&&part===1)s.tactics.mark={id:a.id,until:s.t+2};
         this.emit('swipeHit',a.x,a.y,a.r+3,'#b9edff');
+        if(tap&&s.tactics)break;
       }
     }
     hurt(a,dmg){
@@ -992,6 +1008,11 @@ const Siege = (() => {
       }
     }
     aim(a){
+      const target=this.marked;
+      if(target&&!a.foe&&a.cd<=0&&target.hp>0){
+        const range=a.range+Math.max(0,target.r-5);
+        if((target.x-a.x)**2+(target.y-a.y)**2<=range*range)return target;
+      }
       let best=a.to,d2=a.dist;
       if(a.range>19&&d2>400&&a.cd<.2){
         const cs=this.cellSize,cols=this.cols,c=(Math.floor(a.y/cs)+this.rowPad)*cols+Math.floor(a.x/cs)+2,steps=Math.ceil(a.range/cs);
@@ -1018,6 +1039,10 @@ const Siege = (() => {
       a.cd=period*(this.perk('fury')&&!a.foe ? .8:1);
       a.swing=.18;
       const bonus=k==='blade'&&b.k==='boss'&&!s.hordeMode?bossBonus(this.v):0;
+      if(!a.foe&&b===this.marked){
+        this.comboIndex=this.hits.length;
+        this.marked=null;s.tactics.mark=null;
+      }
       this.hits.push(b,a.hit*(1+bonus));
       if(k==='bomb'||boss){
         const r=boss?28:23;this.emit('ring',b.x,b.y,r,boss?'#ff5368':'#ffb85b');
@@ -1180,6 +1205,10 @@ const Siege = (() => {
       const dt=DT,s=this.s;
       if(s.result||s.choice!==null)return;
       s.t+=dt;this.produce(dt);this.applySwipe(dt);this.neighbors();
+      const tactics=s.tactics,mark=tactics?.mark;
+      this.marked=mark&&mark.until>s.t?s.army.find(a=>a.id===mark.id&&a.foe&&a.hp>0):null;
+      if(mark&&!this.marked)tactics.mark=null;
+      this.comboIndex=-1;
       this.hits.length=0;
       for(const a of s.army)if(a.hp>0){
         a.cd-=dt;a.special-=dt;
@@ -1189,7 +1218,16 @@ const Siege = (() => {
         a.contact=!!b;
         if(b&&a.cd<=0&&a.stun<=0)this.attack(a,b);
       }
-      for(let i=0;i<this.hits.length;i+=2)this.hurt(this.hits[i],this.hits[i+1]);
+      for(let i=0;i<this.hits.length;i+=2){
+        const target=this.hits[i],base=this.hits[i+1];
+        let extra=0;
+        if(i===this.comboIndex&&target.hp>0){
+          extra=Math.min(base*.2,this.gestureSpec.damage,Math.max(0,target.hp-base));
+          tactics.combos++;tactics.damage+=extra;
+          this.emit('combo',target.x,target.y,target.r+6,'#ffe799');
+        }
+        this.hurt(target,base+extra);
+      }
       let count=0;
       // Ne compacter qu’après les déplacements, car les cibles sont référencées par indice.
       for(const a of s.army)if(a.hp>0)this.move(a,dt,a.contact);
