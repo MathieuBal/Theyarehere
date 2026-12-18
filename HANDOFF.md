@@ -74,3 +74,8 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - Aucun dossier .github/workflows trouvé sur main (404). Workflow ajouté sur sol/03-ci, départ 63b193d6e6a53517deacd46f3bfed31e4116772c, commit 97ab4becd375ecbf4606943dbdc64432fdd5bb36.
 - PR brouillon : https://github.com/MathieuBal/Theyarehere/pull/2. Node 22, syntaxe JS/CJS, suites node:test, permissions lecture seule. Aucun changement gameplay.
 - Résultats CI à vérifier avant fusion ; navigateur et mobile non couverts. Ensuite intégrer CI puis mettre à jour la branche SOL-02 pour bénéficier des checks.
+
+### 2026-12-18 — SOL-03, CI validée et intégrée
+- Deux runs réussis sur sol/03-ci ; run 50277369583 : syntaxe et suites Node confirmées réussies.
+- PR #2 fusionnée par squash dans main : 93029e20f2c8ec58c4e669dbc81e859389fda2f8. Aucun changement gameplay.
+- SOL-03 infrastructure terminée ; SOL-02 PR #1 reste à valider avec CI et navigateur. Ne pas confondre résultats CI sur SOL-03 et validation de SOL-02.
