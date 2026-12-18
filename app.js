@@ -194,7 +194,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.13.8',
+  modal('Options','Valbrume · 0.13.9',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -404,7 +404,7 @@ function collection(){
   html+='<div class="chestPanel gearChest"><div class="chestSymbol" aria-hidden="true">'+icon('swords')+'</div><h3>Coffre d’équipement</h3><p>'+(hero?'Pour '+heroes[hero].name+' · Une pièce ou un rang aléatoire.':'Sélectionne un héros pour ouvrir ce coffre.')+'</p><button id="drawGear" class="action" '+(locked||!hero||!available.length||v.gems<Siege.gearChestCost?'disabled':'')+'>Ouvrir '+currency(Siege.gearChestCost,'gem')+'</button><small>'+(hero?available.length?available.map(slot=>Siege.gearSlots[slot]).join(' · ')+' · Chances égales':'Équipement complet':'Aucun héros sélectionné')+'</small></div>';
   for(const kind of ['heroes','powers']){
     const isHero=kind==='heroes',pool=isHero?heroes:powers,slot=isHero?'equippedHero':'equippedPower';
-    html+=heading(isHero?'Héros':'Pouvoirs',Object.keys(v.collection[kind]).length+' / '+Object.keys(pool));
+    html+=heading(isHero?'Héros':'Pouvoirs',Object.keys(pool).filter(k=>Siege.card(v,kind,k).level>0).length+' / '+Object.keys(pool).length);
     for(const [k,item] of Object.entries(pool)){
       const {level,spare,need}=Siege.card(v,kind,k),active=!locked&&v[slot]===k;
       html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+(k==='repair'?'':' · '+(k==='storm'?Siege.stormLimit(level||1):Siege.arcLimit(level||1))+(k==='storm'?' relais max. en visée manuelle':k==='fire'?' cibles max. par pulsation':' cibles max.'))+'</small>'+(isHero?'<small>Frappe coordonnée à proximité · '+item.link+' Recharge de 6 s.</small>':'')+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
