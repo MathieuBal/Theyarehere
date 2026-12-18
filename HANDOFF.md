@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.28 · chantier 0.29 sur `astra/08-vie-village`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.29 · chantier 0.30 sur `astra/09-saisons`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,18 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-09 · Refonte visuelle avant fusion
+
+Astra, même branche, code 4b3774a7d074dd0d5f538086b9259a3851da1b8c. La première version pixel art du chantier n’a pas été déployée. Le village utilise désormais un canevas 1440 × 792 et des coordonnées logiques 480 × 264. Conserver les emprises fixes et les itinéraires indépendants des achats. Ne pas recadrer le panorama de fond au changement de chantier. Le temps du village est local et le pas est borné à 80 ms. Le combat ne change pas.
+
+Tests de séparation et de continuité dans tests/village.test.cjs. 156 tests Node et cinq formats Chromium. Contrôles de retour au cadrage, achat et navigation. Inspection visuelle du village complet de jour, de nuit et en hiver. Safari et consommation GPU sur téléphone restent à mesurer.
+
+## ASTRA-09 · 18 décembre 2026
+
+Astra, branche `astra/09-saisons`, base e7132aa, code c19761c3566ccf3f2b38b677c400dbefa24828c9. Décors saisonniers, pêcheur, boulanger et événements dans world.js. Repères de construction et retour au cadrage dans app.js et style.css. Cache actualisé dans index.html, app.js et campaign-worker.js. Réutilisation des fiches d’achat, aucun changement des prix ou du format de sauvegarde. La promenade et son cadrage restent locaux à la session.
+
+154 tests Node et tests/browser.cjs sur cinq formats Chromium. Vérifications de la navigation, du clavier, des emplacements verrouillés, des achats militaires et économiques, de la priorité des scènes et des quatre saisons. Inspection du rendu en 390 × 844 simulé. Reste à vérifier sur iPhone réel, en particulier le défilement horizontal au départ d’un repère.
 
 ## ASTRA-08 · 18 décembre 2026
 

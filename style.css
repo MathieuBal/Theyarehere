@@ -30,7 +30,7 @@ small,.muted,#rate,#hint,#score{color:#a7bad1;font:500 12px/1.35 system-ui,sans-
 .square{height:38px;min-height:38px;width:38px;padding:0;flex-shrink:0;font-size:14px}
 #sound{background:none;color:#b1c2db;border:0;box-shadow:none;width:33px}
 #vista{height:clamp(100px,26dvh,264px);position:relative;overflow:hidden;flex:none;background:#171d35;border-bottom:2px solid #957554}
-#village{width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:cover;object-position:center 42%}
+#village{width:100%;height:100%;display:block;image-rendering:auto;object-fit:cover;object-position:center 42%}
 .caption{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:end;align-items:start;padding:16px 19px;text-shadow:0 2px 3px #040914;background:linear-gradient(0deg,#0b1428f5,transparent 48%),linear-gradient(44deg,#0b13267d,transparent 48%)}
 .eyebrow{font-size:10px;font-weight:850;letter-spacing:2px;text-transform:uppercase;color:var(--gold);line-height:1.5}
 .caption .eyebrow:before{content:"";display:inline-block;width:6px;height:6px;transform:rotate(45deg);background:var(--gold);margin:0 8px 1px 2px}
@@ -298,8 +298,8 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 #explore{position:absolute;right:13px;bottom:12px;min-height:44px;background:#111b2dd9;border-color:#ffc878aa;color:#ffe4a6;padding:8px 14px;font-size:13px;border-radius:22px}
 #vista.compact #explore{display:none}
 #box.walking{width:min(100%,1030px);padding:14px 12px;overflow-x:hidden}
-#walkView{width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-color:#ad946e #121c30;border-radius:9px;box-shadow:0 0 0 1px #685369;touch-action:pan-x pan-y}
-#walkScene{display:block;image-rendering:pixelated;width:max(100%,min(1000px,96dvh));height:auto}
+#walkView{overflow-anchor:none;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-color:#ad946e #121c30;border-radius:9px;box-shadow:0 0 0 1px #685369;touch-action:pan-x pan-y}
+#walkScene{display:block;image-rendering:auto;width:max(100%,min(1000px,96dvh));height:auto}
 .walkStops{display:flex;gap:6px;margin-top:12px}
 .walkStops button{flex:1;min-width:0;font-size:13px;padding:5px 2px;min-height:44px}
 @media(orientation:landscape) and (max-height:539px){
@@ -316,3 +316,14 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
   #vista:not(.compact) .caption{padding:7px 10px}
   #vista:not(.compact) #explore{top:5px;right:7px}
 }
+#walkStage{position:relative;width:max(100%,min(1000px,96dvh));aspect-ratio:480/264;margin:auto}
+#walkStage #walkScene{width:100%;height:auto}
+.plotPin{position:absolute;width:44px;height:44px;min-height:44px;margin:-22px 0 0 -22px;border:none;padding:0;background:transparent;box-shadow:none;touch-action:pan-x pan-y}
+.plotPin span{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid #ffdc87;background:#101a31dc;color:#ffdc87;font-size:13px;font-weight:800;box-shadow:0 1px 5px #000b}
+.plotPin:is(:hover,:focus-visible) span{background:#ffdb8d;color:#181e35}
+.walkHint{display:block;color:#cad9ed;margin-top:8px;font-size:12px}
+@media(orientation:landscape) and (max-height:539px){
+  #walkStage{width:min(100%,calc((100dvh - 44px)*480/264))}
+  .walkHint{display:none}
+}
+#box.walking .eyebrow{white-space:nowrap;letter-spacing:1px;font-size:clamp(8px,2.6vw,10px)}

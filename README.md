@@ -1,12 +1,22 @@
-# They Are Here · Valbrume 0.29
+# They Are Here · Valbrume 0.30
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0290`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0301`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
 
 ## Promenade à Valbrume
 
+Valbrume utilise un rendu vectoriel en cel-shading. Chaque bâtiment conserve sa propre parcelle à tous les rangs. Les améliorations changent ses ornements. Les habitants empruntent des chemins fixes à vitesse régulière, y compris pendant les défilés. La caméra du village reste fixe lors des travaux. La promenade permet de se rapprocher du chantier.
+
 Depuis le village, touche **Explorer** pour agrandir le panorama. Sur téléphone, fais glisser la scène ou utilise les boutons Quartiers, Place et Pont. Quand tout le village tient à l’écran, la vue complète remplace les boutons de déplacement. Retour au village ou Échap ferme la promenade.
 
-Le village suit un cycle de deux minutes. À la tombée de la nuit, les passants sortent leurs lanternes et les lucioles apparaissent. Dès le départ, les porteurs livrent des caisses, un soldat s’entraîne et un chat passe près des poules. La Caserne ajoute des patrouilles, l’Atelier un artisan à l’enclume, l’Archerie un tireur et le Bastion une garde. La Trésorerie reçoit des livraisons sur le quai. Un mage anime l’Autel du Geste. Le héros équipé rejoint la place dès le niveau 2.
+Dans la promenade, touche **◆** pour consulter un bâtiment ou **+** pour voir une construction disponible. Les emplacements militaires encore verrouillés restent sans bouton. Seule la validation de l’achat dépense l’or. Le bouton de retour ou Échap retrouve le même cadrage. Les fiches de la Caserne, de la Trésorerie et de l’Autel du Geste utilisent les mêmes règles que dans le village.
+
+### Au fil des saisons
+
+Un cycle jour et nuit dure deux minutes. Le printemps apporte les pétales, l’été les papillons, l’automne les feuilles rousses et l’hiver la neige. La succession des quatre saisons dure huit minutes d’animation du village et recommence au printemps après rechargement. Elle ne modifie pas la météo des combats.
+
+Le boulanger apporte le pain au marché ouvert. Près du pont, le pêcheur relève sa ligne. Des lâchers de lanternes, des voiliers et des montgolfières apparaissent ponctuellement. Le nom de la saison et des événements s’affiche en haut de la promenade. Les chantiers et les retours de campagne restent prioritaires.
+
+À la tombée de la nuit, les passants sortent leurs lanternes et les lucioles apparaissent. Dès le départ, les porteurs livrent des caisses, un soldat s’entraîne et un chat passe près des poules. La Caserne ajoute des patrouilles, l’Atelier un artisan à l’enclume, l’Archerie un tireur et le Bastion une garde. La Trésorerie reçoit des livraisons sur le quai. Un mage anime l’Autel du Geste. Le héros équipé rejoint la place dès le niveau 2.
 
 Le soir, le marché ferme ses volets et les poules se regroupent près du Campement. Elles repartent au lever du jour.
 
@@ -16,7 +26,7 @@ Le soir, le marché ferme ses volets et les poules se regroupent près du Campem
 - Au retour d’une victoire de campagne, la garde laisse passer le défilé et des confettis tombent sur la place. Après une défaite, les porteurs apportent du matériel pour réparer la porte. La réparation est gratuite et ne change pas les PC de la prochaine partie.
 - Une retraite ou la Veille sans fin ne déclenche pas de défilé. Les scènes de retour durent onze secondes et tu peux repartir à tout moment. Une nouvelle action remplace la scène précédente. Le rechargement garde les achats et les récompenses sans rejouer les animations du village déjà quittées.
 
-Ces activités sont visuelles. Elles ne rapportent aucune ressource et ne modifient pas les combats. Le réglage système de réduction des animations fige le paysage au crépuscule.
+Ces activités sont visuelles. Elles ne rapportent aucune ressource et ne modifient pas les combats. Le réglage système de réduction des animations fige le paysage. Le temps passé au combat ou en arrière-plan ne déplace pas les habitants.
 
 ## Primes de campagne
 
