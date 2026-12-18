@@ -816,7 +816,7 @@ field.onpointerup=e=>{
 function releaseSpell(g,p){
     const dest=g.spell==='storm'?g.start:p;
     const hold=g.started?performance.now()-g.started:0;
-    if(sendOrder({type:'cast',path:g.path,hold})){castPending=true;return}
+    if(sendOrder({type:'cast',path:g.path,hold})){castPending=true;hud();return}
     const cast=battle.s.powerVersion?battle.castGesture(g.path,hold):battle.power(dest.x,dest.y);
     if(cast){aiming=false;battle.manualAim=false;tone(310,.22,'triangle',.06);hud()}
     else toast(g.spell==='repair'?'Trace devant la porte.':g.spell==='fire'?'Trace sur un passage de la horde.':'Vise un groupe d’ennemis.');
