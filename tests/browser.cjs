@@ -26,6 +26,19 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     assert.equal(await p.locator('.district.owned').count(),1);
     await p.tap('[data-tab=missions]');assert.equal(await p.locator('.challengeGroup').count(),1);
     await p.tap('[data-tab=village]');
+    // Les heures et les activités changent l'image sans toucher à la sauvegarde.
+    assert.ok(await p.evaluate(()=>{
+      const sample=Siege.village(),canvas=document.createElement('canvas');
+      const paint=World.panorama(canvas,sample),before=JSON.stringify(sample);
+      paint(30);const night=canvas.toDataURL();paint(90);const day=canvas.toDataURL();
+      if(night===day||JSON.stringify(sample)!==before)return false;
+      sample.levels.pike=1;sample.levels.bomb=1;sample.levels.bow=1;sample.levels.ward=1;
+      sample.maxLevel=8;sample.vault.built=sample.gesture.built=true;
+      sample.equippedHero='watch';sample.collection.heroes.watch=1;
+      const developed=JSON.stringify(sample);
+      World.panorama(canvas,sample)(90);
+      return canvas.toDataURL()!==day&&JSON.stringify(sample)===developed;
+    }));
     // Atlas : chaque type doit être distinct et les poses d'attaque mises en cache.
     assert.ok(await p.evaluate(()=>{
       const types=['blade','pike','bomb','bow','ward','hero','mob','imp','brute','boss'];
@@ -36,6 +49,19 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       await p.setViewportSize({width,height});
       await p.waitForTimeout(140);
       await shot('village-'+width);
+      await p.tap('#explore');
+      assert.ok(await p.isVisible('#walkScene'));
+      assert.ok(await p.evaluate(()=>$('box').scrollWidth<=$('box').clientWidth));
+      if(width===390){
+        await p.tap('[data-walk="2"]');
+        await p.waitForFunction(()=>$('walkView').scrollLeft>400);
+        const first=await p.evaluate(()=>$('walkScene').toDataURL());
+        await p.waitForTimeout(250);
+        assert.notEqual(await p.evaluate(()=>$('walkScene').toDataURL()),first);
+        await p.keyboard.press('Escape');
+      }else await p.tap('#leaveWalk');
+      assert.ok(await p.evaluate(()=>!promenade&&$('modal').hidden&&v.maxLevel===1));
+
       for(const tab of ['missions','collection','village']){
         await p.tap('[data-tab='+tab+']');
         assert.equal(await p.evaluate(()=>document.body.scrollWidth),width);
