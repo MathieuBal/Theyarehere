@@ -489,6 +489,10 @@ const Siege = (() => {
       return true;
     }
     clearSwipe(){this.swipeSegments.length=0}
+    canParry(a){
+      return this.n>=5&&this.s.hordeMode&&this.s.swipeVersion&&this.s.swipeCredit>=2&&
+        a.foe&&a.hp>0&&a.k!=='boss'&&a.y>=this.gate-65&&a.y<=this.gate&&(a.swipedUntil||0)<=this.s.t;
+    }
     applySwipe(dt){
       const s=this.s,spec=this.gestureSpec;
       if(!s.swipeVersion)return;
@@ -502,14 +506,19 @@ const Siege = (() => {
         const r=spec.radius+a.r*.45;
         for(let i=0;i<segments.length;i++){
           const [p,q]=segments[i],m=segmentDistance(a.x,a.y,p,q);
-          if(m.d<=r*r){targets.push({a,order:i+m.t,d:m.d});break}
+          if(m.d<=r*r){targets.push({a,order:i+m.t,d:m.d,tap:p.x===q.x&&p.y===q.y});break}
         }
       }
       targets.sort((a,b)=>a.order-b.order||a.d-b.d||a.a.id-b.a.id);
-      for(const {a} of targets){
+      for(const {a,tap} of targets){
         if(s.swipeCredit<.025)break;
         const part=Math.min(1,s.swipeCredit),damage=spec.damage*part*(a.k==='boss'?.65:1);
-        s.swipeCredit=Math.max(0,s.swipeCredit-part);
+        const parry=tap&&this.canParry(a)&&a.hp>damage;
+        s.swipeCredit=parry?0:Math.max(0,s.swipeCredit-part);
+        if(parry){
+          a.stun=Math.max(a.stun,.34);a.vy=-56;
+          this.emit('parry',a.x,a.y,a.r+5,'#ffdb85');
+        }
         a.swipedUntil=s.t+.55;
         s.swipeHits++;s.swipeDamage+=Math.min(a.hp,damage);
         this.hurt(a,damage);

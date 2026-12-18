@@ -86,3 +86,15 @@ test('Visée manuelle des pouvoirs : emplacement choisi, raté sans recharge',()
     if(key==='repair')assert.equal(b.s.hp,86);
   }
 });
+test('Parade à la porte : tap précis, coût complet et immunité du Colosse',()=>{
+  for(const [n,k,charge,offset,drag,expected] of [
+    [7,'mob',2,30,0,true],[5,'brute',2,65,0,true],[4,'mob',2,30,0,false],
+    [7,'boss',2,30,0,false],[7,'mob',1,30,0,false],[7,'mob',2,66,0,false],[7,'mob',2,30,20,false]
+  ]){
+    const b=new g.Battle(g.village(),n,null,73917);
+    b.add(k,0,b.gate-offset);const a=b.s.army[0],p={x:a.x,y:a.y};
+    b.s.swipeCredit=charge;b.queueSwipe(p,{x:p.x+drag,y:p.y});b.applySwipe(g.DT);
+    assert.equal(a.stun>0,expected);assert.equal(b.s.swipeHits,1);
+    if(expected){assert.equal(b.s.swipeCredit,0);assert.ok(a.vy<0);assert.ok(!b.canParry(a))}
+  }
+});

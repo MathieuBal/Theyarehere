@@ -187,7 +187,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.13.5',
+  modal('Options','Valbrume · 0.13.6',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -313,7 +313,7 @@ function gestureMenu(){
   const g=v.gesture,st=Siege.gestureStats(v);
   let html='<div class="line trainingHead">'+art('gesture')+'<span>Attaque du joueur<small>'+fmt(v.gold)+' or disponible</small></span></div>'+
     '<div class="unitStats"><span><b>'+rate(st.damage)+'</b><small>DGT</small></span><span><b>'+rate(st.radius)+'</b><small>Portée</small></span><span><b>'+rate(st.tempo)+'</b><small>Coups/s</small></span></div>'+
-    '<p>Touche ou balaie les ennemis à volonté. Ton geste reste gratuit ; sa puissance soutenue est répartie entre les cibles touchées. La même créature doit se rétablir brièvement avant un nouvel impact.</p>';
+    '<p>Touche ou balaie les ennemis à volonté. Ton geste reste gratuit ; sa puissance soutenue est répartie entre les cibles touchées. Dès le niveau 5, à jauge pleine, touche un ennemi près de la porte pour le repousser. Cette parade vide la jauge et ne fonctionne pas sur les Colosses.</p>';
   if(!g.built){
     const cost=Siege.gestureCost(v,'built');
     html+='<p>La construction renforce déjà ton attaque (2,4 → 2,8 dégâts, 7 → 8 de portée, 3 → 3,2 coups/s), puis ouvre trois spécialisations. L’or investi ici ne renforce pas tes troupes ni ta trésorerie.</p><button class="action" data-gesture="built" '+(v.gold<cost?'disabled':'')+'>Construire '+currency(cost)+'</button>';
@@ -458,7 +458,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0135');
+    const w=simulation=new Worker('campaign-worker.js?v=0136');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -564,12 +564,15 @@ function hud(){
     set($('spellName'),(aiming?'Annuler · ':'')+powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':battle.s.swipeVersion&&!aiming?' · Viser':''));
   }
   if(battle.s.swipeVersion){
-    $('gestureStatus').style.setProperty('--charge',Math.round(s.swipeCredit*50)+'%');
+    $('gestureStatus').style.setProperty('--charge',Math.floor(s.swipeCredit*50)+'%');
     set($('gestureStatus'),s.swipeHits?'Geste · '+fmt(Math.round(s.swipeDamage))+' dégâts · '+s.swipeKills+' élim.':'Geste · '+rate(battle.gestureSpec.damage)+' dégâts par coup');
     if(aiming){
       const instructions={repair:'Trace devant la porte pour la protéger.',storm:'Trace depuis un ennemi, dirige les ricochets.',wave:'Balaie le front pour propager l’onde.',fire:'Dessine le feu sur le passage.'};
       set($('hint'),quick?.drag?'Relâche sur la carte · hors carte pour annuler':battle.s.powerVersion?instructions[v.equippedPower]:'Vise le groupe d’ennemis.');return
     }
+  }
+  if(battle.n>=5&&s.swipeCredit>=2&&s.army.some(a=>battle.canParry(a))){
+    set($('hint'),'Touche la cible marquée pour la repousser !');return;
   }
   if(boss){
     const percent=Math.floor(100*(boss.max-boss.hp)/boss.max);
@@ -732,7 +735,7 @@ function pause(){
   if(!battle||paused||battle.s.result||battle.s.choice!==null)return;
   const backend=(simulation?'Worker':'Local')+' · '+view.backend;
   disconnect();cancelGesture();paused=true;save();
-  modal('En pause',place(battle.n,!battle.s.mapVersion)+' · '+backend,'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Balaie ou touche la horde pour l’attaquer directement dans les nouvelles expéditions. Glisse le pouvoir sur une cible ou touche son bouton puis trace. Une croix indique une cible invalide. Le chevron signale l’ennemi le plus proche de la porte. Le mode auto conserve les renforts et les tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
+  modal('En pause',place(battle.n,!battle.s.mapVersion)+' · '+backend,'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Balaie ou touche la horde pour l’attaquer directement dans les nouvelles expéditions. Glisse le pouvoir sur une cible ou touche son bouton puis trace. Une croix indique une cible invalide. Dès le niveau 5, touche la cible marquée près de la porte pour la repousser. La parade consomme toute la jauge du geste. Le mode auto conserve les renforts et les tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
   $('resume').onclick=resume;
   $('audio').onclick=()=>{v.sound=!v.sound;set($('audio'),v.sound?'Couper le son':'Activer le son');save()};
   if(trial){$('quit').textContent='Quitter l’essai';trialControls()}
@@ -811,7 +814,7 @@ function boot(){
   if(trial){
     v.maxLevel=7;v.sound=false;const spell=new URLSearchParams(location.search).get('sort');
     v.equippedPower=Object.hasOwn(powers,spell)?spell:'storm';v.collection.powers[v.equippedPower]=6;
-    v.levels={blade:16,bow:10,pike:10};start(7);return;
+    v.levels={blade:19,bow:14,pike:14};start(7);return;
   }
   if(!navigator.locks){restore();return}
   navigator.locks.request(STORE,{ifAvailable:true},lock=>{

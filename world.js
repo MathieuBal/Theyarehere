@@ -686,6 +686,10 @@ const World=(()=>{
         if(f.type==='coin'){
           ctx.fillStyle='#be702c';ctx.fillRect(f.x-2,f.y-14*q,4,5);
           ctx.fillStyle=f.color==='#b99aff'?'#b99aff':'#ffde65';ctx.fillRect(f.x-1,f.y-14*q,3,4);
+        }else if(f.type==='parry'){
+          const y=f.y-24*q;
+          ctx.lineWidth=3;
+          for(let j=0;j<2;j++){ctx.moveTo(f.x-10,y+8*j);ctx.lineTo(f.x,y-6+8*j);ctx.lineTo(f.x+10,y+8*j)}
         }else if(f.type==='bolt'){
           ctx.arc(f.x,f.y,3+q*10,0,7);
         }else if(f.type==='arc'){
@@ -724,9 +728,9 @@ const World=(()=>{
       }
       ctx.lineCap='butt';ctx.lineJoin='miter';ctx.globalAlpha=1;
       // Mark only the foremost breakthrough. Keep the centre of the sprite clear.
-      if(s.hordeMode&&!preview){
+      if(s.hordeMode&&!preview&&b.n>=5&&s.swipeCredit>=2){
         let near=null;
-        for(const a of s.army)if(a.foe&&a.hp>0&&a.y>b.gate-65&&(!near||a.y>near.y))near=a;
+        for(const a of s.army)if(b.canParry(a)&&(!near||a.y>near.y))near=a;
         if(near){
           const x=near.x,y=near.y-near.r-6;
           ctx.beginPath();ctx.moveTo(x-6,y-5);ctx.lineTo(x,y);ctx.lineTo(x+6,y-5);
@@ -776,7 +780,7 @@ const World=(()=>{
         }
         f.life=['swipeHit','waveHit','fireHit'].includes(f.type) ? .23:f.type==='arc' ? .26:f.type==='fall' ? 0.36:f.type==='line'||f.type==='cut' ? 0.17:.48;
         f.t=b.s.t;
-        f.real=['arc','bolt','swipeHit','waveHit','fireHit','breach'].includes(f.type);
+        f.real=['parry','arc','bolt','swipeHit','waveHit','fireHit','breach'].includes(f.type);
         if(f.real)f.rt=performance.now();
         if(fx.length<190)fx.push(f);
         else if(f.real){
