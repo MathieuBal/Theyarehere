@@ -207,14 +207,14 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.22.0',
+  modal('Options','Valbrume · 0.23.0',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
     '<button id="exportSave">Exporter la sauvegarde</button><button id="reset" class="danger">Réinitialiser la partie</button><button id="close">Fermer</button>');
   const density=Siege.hordeLimit(v.wide);
   $('box').insertAdjacentHTML('afterbegin','<button id="wide">Densité niv. 14+ · '+fmt(density)+' ennemis</button><small>Appuie pour changer le plafond de la prochaine expédition.'+(density===Siege.MAX_HORDE?' Si le jeu ralentit, repasse à 900.':'')+'</small>');
-  $('wide').onclick=()=>{v.wide=density===900?true:density===1200?Siege.MAX_HORDE:false;save();options();$('wide').focus()};
+  $('wide').onclick=()=>{v.wide=density===900?true:density===1200?1800:density===1800?Siege.MAX_HORDE:false;save();options();$('wide').focus()};
   $('close').onclick=closeBox;
   $('sfx').onclick=()=>{v.sound=!v.sound;save();options()};
   $('defaultAuto').onclick=()=>{v.auto=!v.auto;save();options()};
@@ -617,7 +617,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0220');
+    const w=simulation=new Worker('campaign-worker.js?v=0230');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};

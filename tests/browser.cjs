@@ -164,6 +164,7 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       const rect=$('battle').getBoundingClientRect(),scale=Math.min(rect.width/Siege.W,rect.height/battle.height);
       return {x:rect.left+(rect.width-Siege.W*scale)/2+x*scale,y:rect.top+(rect.height-battle.height*scale)/2+y*scale,scale};
     });
+    assert.match(await q.locator('#enchant').ariaSnapshot(),/60 sur 60 mana/);
     await shotQ('mana');await q.tap('#enchant');await q.waitForSelector('#practice');
     assert.ok(await q.evaluate(()=>paused&&battle.s.mana===60));
     await q.tap('#closeBook');
@@ -186,13 +187,15 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     await q.tap('#wide');assert.equal(await q.evaluate(()=>v.wide),true);
     await q.tap('#wide');await q.tap('#close');await q.reload();await q.waitForFunction(()=>writable);
     assert.equal(await q.evaluate(()=>v.wide),1800);
+    await q.tap('#sound');await q.tap('#wide');await q.tap('#close');
+    assert.equal(await q.evaluate(()=>v.wide),3000);
     await q.evaluate(()=>{
       v.maxLevel=14;start(14);
-      for(let i=0;i<1800;i++)battle.invade(12+((i*137)%900));
+      for(let i=0;i<3000;i++)battle.invade(12+((i*137)%900));
       view.paint(1);pause();
     });
     await q.reload();await q.waitForFunction(()=>writable);
-    assert.ok(await q.evaluate(()=>paused&&battle.s.crowdCap===1800&&battle.s.army.length===1800));
+    assert.ok(await q.evaluate(()=>paused&&battle.s.crowdCap===3000&&battle.s.army.length===3000));
     assert.deepEqual(errors,[]);
     console.log('Migration, achats, équipement, pause, reprise, choix et règlement OK');
   }finally{await browser.close()}
