@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.26 · chantier 0.27 sur `astra/06-progression`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.27 · chantier 0.28 sur `astra/07-village`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,12 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-07 · 18 décembre 2026
+
+Astra, branche `astra/07-village`, base 5358c9a, code 5089bf47c6f0b888b31fa2e3131b9be119d1d2a9. Panorama et routines dans world.js, promenade et cache du héros dans app.js, présentation dans index.html et style.css, versions du cache dans index.html, app.js et campaign-worker.js. Aucun changement de simulation ou de format de sauvegarde. La promenade recopie le même canevas. Le rendu du village s’arrête en combat.
+
+154 tests Node et tests/browser.cjs sur cinq formats Chromium. Contrôles de navigation, défilement, animation, rendu des quartiers, jour et nuit, invariance du village. Vérification visuelle en 390 × 844 simulé. Reste à contrôler sur Safari tactile. Pour la campagne, deux essais actifs avec primes ont passé le niveau 8 en une tentative chacun, contre une et trois sans primes. Étendre cet échantillon avant de retoucher les boss.
 
 ## ASTRA-06 · 18 décembre 2026
 
