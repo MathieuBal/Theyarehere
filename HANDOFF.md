@@ -83,3 +83,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 ### 2026-12-18 — SOL-02, validation relancée
 - Revue statique : rafraîchir hud() immédiatement après castPending=true pour afficher l'attente sans dépendre de la prochaine trame. Commit 04c23d1abc88a42cc58439e076f62901aaee3807.
 - Workflow CI identique à main ajouté sur la branche SOL-02 : 82ff2948ab77dff2946e24bbf4520d4500564d44. PR #1 reste brouillon ; attendre résultats et validation navigateur. Aucun changement gameplay public.
+
+### 2026-12-18 — SOL-02 CI verte / SOL-04 HUD compact
+- SOL-02 : deux runs réussis sur 82ff2948ab77dff2946e24bbf4520d4500564d44 (50278491682, 50278487966). Validation navigateur encore requise ; PR #1 non fusionnée.
+- SOL-04 : branche sol/04-mobile-hud, PR https://github.com/MathieuBal/Theyarehere/pull/3 ; CSS seulement, retour à la ligne du sort et réserve compacte sous 365px. Vérifier 320/375/390px et paysage, lisibilité et absence de débordement. Aucun test visuel exécuté ; non fusionné.
