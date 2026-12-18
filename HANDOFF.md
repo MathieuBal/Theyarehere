@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.21 intégrée dans `main` au commit dba909f · chantier 0.22 sur `astra/02-hordes`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.22 avec SOL-06 intégrée sur `main` · chantier 0.23 sur `astra/02-contacts-3000`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -132,3 +132,11 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 
 ### 2026-12-18 — SOL-06, accessibilité grimoire
 - Branche sol/06-grimoire-accessibility, PR https://github.com/MathieuBal/Theyarehere/pull/7 ; app.js uniquement : nom accessible du bouton grimoire avec mana courant/max et attente ; nettoyage des attributs ARIA à la reconstruction du HUD. Aucun changement moteur. CI et lecteur d’écran à vérifier avant fusion.
+
+### 2026-12-18 — SOL-06 intégré et ASTRA-02 · deuxième lot
+
+- PR #7 fusionnée à ab3414e. Contrôles Node et navigateur réussis. L’arbre d’accessibilité Chromium donne le mana actuel et maximal, y compris pendant une commande. Aucun test audio VoiceOver.
+- Branche `astra/02-contacts-3000`, base `ab3414ee7c6b6755b6fe756ee31586ac6e6619de`, code `4e0f7220aa4e5595ed080512316a1949e98c4e1f`. Moteur, options, cache HTML et worker, tests front, browser et horde-bench.
+- Le tampon Float64 de voisinage est temporaire, hors sauvegarde. Même ordre de traitement des paires et même physique. L’option 3 000 au niveau 14 complète les préférences 900, 1 200 et 1 800. Garder la valeur 1800 distincte de MAX_HORDE.
+- 136 tests Node réussis. Comparaison ponctuelle avec 0.22 sur quatre scénarios, états identiques. Chromium tactile simulé réussi. En HTTP avec worker et Canvas 2D, 3 000 atteints puis reprise après rechargement. Les trois graines du banc atteignent le plafond à 29,30–29,35 s simulées.
+- Le test de voisinage à 3 000 passe de 4,73 à 3,48 ms en médiane sur la machine de développement. Aucun relevé matériel iPhone. Rester à 900 par défaut. Suite ASTRA-03, comparer progression et difficulté à armée égale selon la densité. Sol peut poursuivre ses travaux indépendants.
