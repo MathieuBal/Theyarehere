@@ -1,6 +1,16 @@
-# They Are Here · Valbrume 0.23
+# They Are Here · Valbrume 0.24
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0230`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0240`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+
+## Choc de balayage et soutien
+
+Dès le niveau 3, attends « Choc prêt » et balaie un groupe. Le choc touche jusqu’à quatre voisins supplémentaires, hors Colosses. Il exige une jauge de geste pleine, se recharge en 2,5 secondes et ne dépense aucune mana. Les héros, les frappes et les sorts offensifs reçoivent un bonus plafonné en fonction du niveau joué.
+
+Pour le défi « Gagner sans héros ni sort lancé », laisse le héros au village et garde ta mana. Posséder des cartes, examiner le grimoire et rater un signe restent permis.
+
+À partir du niveau 6, une défaite sur le niveau le plus avancé donne jusqu’à 450 or de soutien, inclus dans le total. La prime dépend des éliminations et diminue près de la victoire. Elle ne s’applique ni aux retraites, ni aux anciens niveaux, ni à la survie.
+
+Exécuter `node tests/strategy.cjs 6 12` pour comparer cinq styles sur douze cartes. Le dernier argument facultatif indique la première graine. Niveaux disponibles 1 à 7 et 14. Au niveau 14, les quatre plafonds sont comparés sur les 60 premières secondes ou jusqu’à la défaite.
 
 ## Grandes hordes
 
