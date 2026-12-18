@@ -47,7 +47,12 @@ function valid(data){
   if(s.mana!==undefined&&(!Number.isFinite(s.mana)||s.mana<0||s.mana>Siege.manaStats(u).max||!Siege.learned(u).length))return false;
   if(s.supportVersion!==undefined&&s.supportVersion!==1)return false;
   if(s.front){
-    const f=s.front,p=f.prison;
+    const f=s.front,p=f.prison,m=f.magic;
+    if(m!==undefined&&(!m||!Number.isFinite(s.mana)||!Number.isFinite(m.ready)||m.ready<0||m.ready>s.t+8.01||
+      !['answers','pushed','signals','defused','ashes'].every(k=>num(m[k]))||
+      !['damage','healed','refund'].every(k=>Number.isFinite(m[k])&&m[k]>=0)))return false;
+    const until=s.ward?.counterUntil;
+    if(until!==undefined&&(!m||!Number.isFinite(until)||until<0||until>s.t+1.01))return false;
     if(s.supportVersion&&(!num(f.surges)||!Number.isFinite(f.surgeAt)||f.surgeAt<0||f.surgeAt>s.t+2.51||
       f.recovery!==undefined&&(!num(f.recovery)||f.recovery>450)))return false;
     if(![0,1,2,3].includes(f.weather)||typeof f.endless!=='boolean'||!num(f.cycle)||!num(f.shield)||!num(f.runic)||!Array.isArray(f.echoes)||!f.echoes.every(a=>num(a?.id)&&Number.isFinite(a.end)))return false;
@@ -210,7 +215,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.24.0',
+  modal('Options','Valbrume · 0.25.0',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -495,13 +500,22 @@ function spellPage(k,discovery=false,duplicate=false){
     fire:rate(a.damage)+' dégâts toutes les 0,5 s pendant '+(battle?.s.front?.weather===1?3:4)+' s · '+a.limit+' cibles par pulsation.'+(a.rank>=2?' La météorite inflige aussi '+rate(a.damage*2)+' dégâts à l’impact.':' Au rang II, une météorite frappe à l’impact.'),
     repair:'Restaure jusqu’à '+a.heal+' PC et absorbe '+a.shield+' dégâts pendant '+rate(a.duration)+' s. Trace le V où tu veux, une fois le bouclier dissipé.'
   };
+  const counter={
+    storm:'Centre le Z sur le cercle violet pour interrompre le porte-étendard en priorité.',
+    wave:'Englobe un Incendiaire qui clignote en rouge pour désamorcer sa charge.',
+    fire:'Les Rôdeurs achevés dans les flammes ne peuvent pas être réanimés.',
+    repair:'Bloque une brèche dans la première seconde pour récupérer 12 mana, une fois par sort.'
+  };
+  const advanced=!battle||battle.s.front?.magic;
+  const partner=advanced&&v.equippedHero&&heroes[v.equippedHero];
   const nav=known.map(key=>'<button data-page="'+key+'" class="'+(k===key?'selected':'')+'">'+powers[key].name+'</button>').join('');
   const first=discovery&&known.length===1;
   modal(powers[k].name,discovery?'Nouveau sort · Grimoire':duplicate?(a.rank===13&&v.collection.powers[k]>91?'Doublon · Rang maximal':'Doublon · Sort renforcé'):'Grimoire · '+known.length+' / 4',
     (first?'<p>La mana est débloquée ! Elle se recharge en combat. Améliore-la à l’Autel du Geste.</p>':'')+
     (known.length>1?'<div class="bookTabs">'+nav+'</div>':'')+
     '<div class="runeHead">'+glyphArt(k)+'<div><b>'+g.label+'</b><small>Rang '+a.rank+' · '+a.cost+' mana</small><small>'+(a.rank===13?'Rang maximal':a.spare+' / '+(a.rank+1)+' doublons · fusion automatique')+'</small></div></div>'+
-    '<p>'+stats[k]+'</p>'+(k==='repair'?'':'<small>Valeurs au niveau '+(battle?.n||v.maxLevel)+' · bonus de campagne inclus</small>')+'<p>Pars du point et trace d’un seul geste sur le terrain. Relâche pour lancer. Aucun équipement requis.</p>'+
+    '<p>'+stats[k]+'</p>'+(advanced?'<p class="counterTip">'+counter[k]+'</p>':'')+
+    (partner?'<p class="counterTip"><b>'+partner.name+'</b> · '+partner.answer+' Vise avec le cercle pointillé. Recharge de 8 s.</p>':'')+(k==='repair'?'':'<small>Valeurs au niveau '+(battle?.n||v.maxLevel)+' · bonus de campagne inclus</small>')+'<p>Pars du point et trace d’un seul geste sur le terrain. Relâche pour lancer. Aucun équipement requis.</p>'+
     '<div class="inkPad"><svg id="practice" viewBox="0 0 280 120" preserveAspectRatio="none" aria-label="Essai gratuit de la rune"><polyline fill="none" stroke="'+spellColors[k]+'" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg><span id="feedback" aria-live="polite">Essaie ici · sans dépenser de mana</span></div>'+
     '<p>Mana '+(battle?Math.floor(battle.s.mana)+' / ':'')+m.max+' · +'+rate(m.regen*(battle?.s.front?.weather===3?1.1:1))+' / s</p>'+
     '<button class="action" id="closeBook">'+(battle?'Reprendre le combat':'Fermer le grimoire')+'</button>');
@@ -556,7 +570,7 @@ function collection(){
     html+=heading('Héros',Object.keys(pool).filter(k=>Siege.card(v,kind,k).level>0).length+' / '+Object.keys(pool).length);
     for(const [k,item] of Object.entries(pool)){
       const {level,spare,need}=Siege.card(v,kind,k),active=!locked&&v[slot]===k;
-      html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+' · '+Siege.arcLimit(level||1)+' cibles max.</small><small>Frappe coordonnée à proximité · '+item.link+' Recharge de 6 s.</small>'+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
+      html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+' · '+Siege.arcLimit(level||1)+' cibles max.</small><small>Frappe coordonnée à proximité · '+item.link+' Recharge de 6 s.</small><small>Sort tracé · '+item.answer+' Recharge de 8 s.</small>'+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
       if(active)html+='<button id="heroGear" class="gearButton">Équipement du héros ›</button>';
       if(level&&level<13&&!locked&&spare>=need)html+='<button class="action draw" data-kind="'+kind+'" data-fuse="'+k+'">Fusionner · '+item.name+' → niv. '+(level+1)+'</button>';
     }
@@ -625,7 +639,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0240');
+    const w=simulation=new Worker('campaign-worker.js?v=0250');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -742,7 +756,8 @@ function hud(){
     const manaLabel='Ouvrir le grimoire · '+Math.floor(s.mana)+' sur '+battle.meter.max+' mana'+(castPending?' · lancement en cours':'');
     if(castButton.getAttribute('aria-label')!==manaLabel)castButton.setAttribute('aria-label',manaLabel);
     $('manaFill').style.width=(s.mana/battle.meter.max*100)+'%';
-    if(pointer?.sign){const k=pointer.sign;set($('hint'),powers[k].name+' · '+battle.book[k].cost+' mana · '+(s.mana>=battle.book[k].cost?'relâche pour lancer':'mana insuffisante'));return}
+    if(pointer?.sign){const k=pointer.sign;set($('hint'),powers[k].name+' · '+battle.book[k].cost+' mana · '+(s.mana<battle.book[k].cost?'mana insuffisante':battle.spellAlly()?'avec '+heroes[v.equippedHero].name:
+        s.front?.magic?.ready>s.t?'héros dans '+Math.ceil(s.front.magic.ready-s.t)+' s':'relâche pour lancer'));return}
   }else if(battle.pl){
     const ready=s.skill<=0&&(v.equippedPower!=='repair'||s.hp<100||battle.s.powerVersion&&!s.ward);
     if(!ready&&aiming)cancelGesture();
@@ -754,7 +769,7 @@ function hud(){
   if(battle.s.swipeVersion){
     $('gestureStatus').style.setProperty('--charge',Math.floor(s.swipeCredit*50)+'%');
     const support=battle.hl&&s.tactics?.readyAt!==undefined&&s.army.some(a=>a.k==='hero'&&a.hp>0)
-      ?' · Soutien '+(s.tactics.readyAt>s.t?Math.ceil(s.tactics.readyAt-s.t)+' s':'prêt'):'';
+      ?' · Frappe '+(s.tactics.readyAt>s.t?Math.ceil(s.tactics.readyAt-s.t)+' s':'prêt'):'';
     const surge=s.supportVersion&&s.front&&battle.n>=3&&s.swipeCredit>=2&&s.t>=s.front.surgeAt;
     set($('gestureStatus'),surge?'Choc prêt · balaie un groupe'+support:(s.swipeHits?'Geste · '+fmt(Math.round(s.swipeDamage))+' dégâts · '+s.swipeKills+' élim.':'Geste · '+rate(battle.gestureSpec.damage)+' dégâts par coup')+support);
     if(castPending){set($('hint'),'Lancement en cours · confirmation du moteur.');return}
@@ -982,12 +997,22 @@ function offer(){
     battle.pick(+el.dataset.pick);save();resume();tone(682,.27);
   };
 }
+function magicReport(s){
+  const m=s.front?.magic;if(!m)return '';
+  const lines=[];
+  if(m.answers&&heroes[v.equippedHero])lines.push(heroes[v.equippedHero].name+' × '+m.answers+' · '+(m.pushed?m.pushed+' ennemis repoussés':m.healed?Math.ceil(m.healed)+' PV rendus':Math.round(m.damage)+' dégâts'));
+  if(m.signals)lines.push('Foudre · '+m.signals+' signaux interrompus');
+  if(m.defused)lines.push('Onde · '+m.defused+' charges désamorcées');
+  if(m.ashes)lines.push('Brasier · '+m.ashes+' réanimations empêchées');
+  if(m.refund)lines.push('Rempart · +'+Math.round(m.refund)+' mana');
+  return lines.length?'<p class="gestureReport">'+lines.join('<br>')+'</p>':'';
+}
 function result(){
   cancelGesture();paused=true;const {n,s}=battle,win=s.result.reason==='win',k=keys[n];
   const d=s.duel,ps=s.powerStats;
   const supportReport=(s.tactics?.links?'<p class="gestureReport">'+heroes[v.equippedHero].name+' · interventions coordonnées × '+fmt(s.tactics.links)+'</p>':'')+
     (s.tactics?.stops||s.tactics?.signals?'<p class="gestureReport">Signaux interrompus · '+s.tactics.stops+' / '+(s.tactics.stops+s.tactics.signals)+'</p>':'');
-  const aid=(s.front?.recovery?'<p class="gestureReport">Soutien du village · '+s.front.recovery+' or inclus dans le total</p>':'')+
+  const aid=magicReport(s)+(s.front?.recovery?'<p class="gestureReport">Soutien du village · '+s.front.recovery+' or inclus dans le total</p>':'')+
     (s.front?.surges?'<p class="gestureReport">Chocs de balayage · '+fmt(s.front.surges)+'</p>':'');
   const runes=!battle.book&&s.front?.runic?'<p class="gestureReport">Sorts avancés · '+s.front.runic+'</p>':'';
   const comboReport=s.tactics?.combos?'<p class="gestureReport">Frappes coordonnées · '+fmt(s.tactics.combos)+' · +'+rate(s.tactics.damage)+' dégâts</p>':'';
@@ -995,7 +1020,7 @@ function result(){
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
   const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
   if(s.front?.endless){
-    modal('Veille terminée','Vague '+s.front.cycle,'<p>'+fmt(s.kills)+' éliminations · '+s.breaches+' brèches</p><p>Record · '+fmt(v.survival||0)+' éliminations</p><div class="prize">'+currency(s.coins)+'</div>'+reportView(s.report,n)+'<button id="backVillage">Retour au village</button><button id="next">Rejouer la survie</button>');
+    modal('Veille terminée','Vague '+s.front.cycle,magicReport(s)+'<p>'+fmt(s.kills)+' éliminations · '+s.breaches+' brèches</p><p>Record · '+fmt(v.survival||0)+' éliminations</p><div class="prize">'+currency(s.coins)+'</div>'+reportView(s.report,n)+'<button id="backVillage">Retour au village</button><button id="next">Rejouer la survie</button>');
     $('backVillage').onclick=()=>show('village');$('next').onclick=()=>start(10,null,true);return;
   }
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n,!s.mapVersion),
