@@ -1,4 +1,18 @@
-# They Are Here · Valbrume 0.12.0
+# They Are Here · Valbrume 0.20
+
+> État documentaire vérifié le 18 décembre 2026. La version 0.20 est identifiée par les assets v=0200 sur main. Le journal historique ci-dessous contient des règles anciennes et ne constitue pas une spécification actuelle exhaustive.
+
+## État actuel et coordination
+
+- [Jouer](https://mathieubal.github.io/Theyarehere/)
+- [Handoff Sol / Astra](HANDOFF.md) : responsabilités, backlog, protocole de reprise et journal de transmission.
+- Le moteur conserve une simulation à 40 Hz, des sorts gestuels et un bestiaire spécialisé : Berserker, Protecteur, Incendiaire, Nécromancien et Porte-étendard, en plus des ennemis historiques.
+- Le code de campagne prévoit un worker à partir du niveau 7 sous conditions, avec repli local. La sauvegarde reste au format 3.
+- Le système observé utilise encore un pouvoir équipé et une recharge. Grimoire et mana sont des chantiers à instruire, non des fonctionnalités annoncées comme livrées.
+- Aucun test de jeu n'a été exécuté pour cette mise à jour documentaire. Les notes historiques et leurs résultats sont conservés sans les présenter comme des résultats de la 0.20.
+
+## Historique et documentation des versions précédentes
+
 
 [Ouvrir le jeu](https://mathieubal.github.io/Theyarehere/)
 
