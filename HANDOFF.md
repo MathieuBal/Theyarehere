@@ -79,3 +79,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - Deux runs réussis sur sol/03-ci ; run 50277369583 : syntaxe et suites Node confirmées réussies.
 - PR #2 fusionnée par squash dans main : 93029e20f2c8ec58c4e669dbc81e859389fda2f8. Aucun changement gameplay.
 - SOL-03 infrastructure terminée ; SOL-02 PR #1 reste à valider avec CI et navigateur. Ne pas confondre résultats CI sur SOL-03 et validation de SOL-02.
+
+### 2026-12-18 — SOL-02, validation relancée
+- Revue statique : rafraîchir hud() immédiatement après castPending=true pour afficher l'attente sans dépendre de la prochaine trame. Commit 04c23d1abc88a42cc58439e076f62901aaee3807.
+- Workflow CI identique à main ajouté sur la branche SOL-02 : 82ff2948ab77dff2946e24bbf4520d4500564d44. PR #1 reste brouillon ; attendre résultats et validation navigateur. Aucun changement gameplay public.
