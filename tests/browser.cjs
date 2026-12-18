@@ -197,6 +197,23 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     await q.reload();await q.waitForFunction(()=>writable);
     assert.ok(await q.evaluate(()=>paused&&battle.s.crowdCap===3000&&battle.s.army.length===3000));
     assert.deepEqual(errors,[]);
+    // Une écriture principale refusée ne doit pas détruire la copie de secours.
+    const fault=await q.evaluate(()=>{
+      const primary=localStorage.getItem(STORE),copy=localStorage.getItem(backup);
+      const original=Storage.prototype.setItem;
+      let attempted=false;
+      try{
+        Storage.prototype.setItem=function(key,value){
+          if(key===STORE){attempted=true;throw new DOMException('Test quota','QuotaExceededError')}
+          return original.call(this,key,value);
+        };
+        save(true);
+        return {attempted,primary:localStorage.getItem(STORE)===primary,copy:copy!==null&&localStorage.getItem(backup)===copy};
+      }finally{Storage.prototype.setItem=original}
+    });
+    assert.deepEqual(fault,{attempted:true,primary:true,copy:true});
+    await q.reload();await q.waitForFunction(()=>writable);
+    assert.ok(await q.evaluate(()=>paused&&battle.s.army.length===1800));
     console.log('Migration, achats, équipement, pause, reprise, choix et règlement OK');
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
