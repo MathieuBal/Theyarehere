@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.30 · chantier 0.31 sur `astra/10-admin`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.31 · chantier 0.32 sur `astra/11-vie`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,12 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-11 · 18 décembre 2026
+
+Base `4d7a578`, ressources `0320`. La fête utilise uniquement l’horloge du village. Quatre événements collectifs rejoignent les bateaux et les montgolfières. Les travaux ont la priorité sur la légende sans couper le spectacle. Les améliorations réancrent la ligne achetée. Le grimoire accepte les tracés dans un cadre agrandissable.
+
+158 tests Node, navigation Chromium en cinq formats et `node tests/touch-browser.cjs` validés localement. Le dernier test simule des contacts en 320 × 568 et 740 × 360. Reste à confirmer sur Safari iOS physique.
 
 ## ASTRA-10 · 18 décembre 2026
 
