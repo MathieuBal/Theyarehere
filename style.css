@@ -259,3 +259,14 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 #box .chosen{border-color:#f6cb75;color:#ffdf92;background:#44384a;opacity:1}
 #box .plan{text-align:left;padding:12px 14px;line-height:1.4}
 #box .plan progress{width:100%;accent-color:#70dbbe;display:block;margin:7px 0 2px}
+
+/* Compact combat HUD: allow spell labels to wrap instead of widening the field. */
+.spells button,#reserve{min-width:0}
+#spellName{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+#enchant>.icon{flex-shrink:0}
+@media(max-width:365px){
+  .spells{gap:6px}
+  #reserve{gap:6px}
+  #reserve .charges{gap:3px}
+  #reserve .charges span{width:20px}
+}
