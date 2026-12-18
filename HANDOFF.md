@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.27 · chantier 0.28 sur `astra/07-village`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.28 · chantier 0.29 sur `astra/08-vie-village`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,12 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-08 · 18 décembre 2026
+
+Astra, branche `astra/08-vie-village`, base 1db4ab5, code a633dad6b814d6a9ad9e6320caa84be54f846eb2. Horloge locale et raccordement aux achats et résultats dans app.js. Rendu des chantiers, du cortège, des réparations et du marché dans world.js. Cache actualisé dans index.html, app.js et campaign-worker.js. Couverture dans tests/browser.cjs.
+
+Les événements restent hors sauvegarde et ne bloquent ni achat ni départ. Une scène remplace la précédente. Le temps est suspendu dans les autres onglets du village et derrière les menus, sauf en promenade. 154 tests Node et cinq formats Chromium validés. Contrôles de l’achat, du retour de bataille, de la conservation des gains et de la réduction des animations. Vérification visuelle simulée en 390 × 844. Reste à tester sur Safari en conditions réelles. La mesure de difficulté des niveaux 7 et 8 reste ouverte.
 
 ## ASTRA-07 · 18 décembre 2026
 
