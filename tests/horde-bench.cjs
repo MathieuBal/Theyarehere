@@ -1,7 +1,7 @@
 'use strict';
 // Mesure à effectif imposé, sans réseau, sans rendu ni attente du worker.
 const g=require('../engine.js'),sync=require('../campaign-sync.js');
-for(const count of [900,1200,1800]){
+for(const count of [900,1200,1800,3000]){
  const v=g.village();v.maxLevel=14;
  const b=new g.Battle(v,14,null,139,{capacity:count+100});
  for(let i=0;i<count;i++)b.invade(12+((i*137)%450));

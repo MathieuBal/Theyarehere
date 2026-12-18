@@ -409,9 +409,9 @@ const Siege = (() => {
   const mapExtra=n=>Math.min(600,60*Math.max(0,n-1));
   // La capacité simultanée suit la longueur des grandes cartes, sans dépasser les tableaux de 800 agents.
   const crowdCap=(n,extra)=>n<7?420:Math.min(700,Math.round(420*((GATE+extra)/GATE)**.8));
-  const MAX_AGENTS=1024,ALLY_CAP=52,MAX_HORDE=1800;
+  const MAX_AGENTS=1024,ALLY_CAP=52,MAX_HORDE=3000;
   // Conserver les préférences 0.21, où wide était un booléen.
-  const hordeLimit=wide=>wide===MAX_HORDE?MAX_HORDE:wide===true||wide===1200?1200:900;
+  const hordeLimit=wide=>wide===MAX_HORDE||wide===1800?wide:wide===true||wide===1200?1200:900;
   const slots=cap=>cap>900?Math.max(1280,cap+80):MAX_AGENTS;
   const denseCap=(n,extra)=>Math.min(900,crowdCap(n,extra)+35*Math.max(0,n-7));
   // Alternance progressive de poussées et respirations sans changer le nombre total.
@@ -1167,45 +1167,57 @@ const Siege = (() => {
 
     // Une paire de voisins n'est évaluée qu'une fois. La pression latérale
     // se transmet dans la file et le contact ralentit ceux qui suivent.
+    // Une ligne par unité vivante dans un tampon réutilisé. Garder l'ordre
+    // des paires et les doubles pour reproduire exactement la physique.
     neighbors() {
       if(this.crowdGrid)return this.crowdNeighbors();
       const army=this.s.army,head=this.head,links=this.links,cs=this.cellSize,cols=this.cols,pad=this.rowPad,span=20/cs;
+      const p=this.contacts??=new Float64Array(links.length*16);
       head.fill(-1);
       for(let i=0;i<army.length;i++){
         const a=army[i];if(a.hp<=0)continue;
-        a.ax=0;a.ay=0;a.block=0;a.to=-1;a.dist=Infinity;a.flow=0;a.flowX=0;a.density=0;a.gx=0;a.gy=0;
-        const c=(Math.floor(a.y/cs)+pad)*cols+Math.floor(a.x/cs)+2;
+        const x=a.x,y=a.y,r=a.r,foe=+a.foe,vx=a.vx,vy=a.vy,wa=r>8 ? .48 : 1;
+        let ax=0,ay=0,block=0,to=-1,dist=Infinity,flow=0,flowX=0,density=0,gx=0,gy=0;
+        const c=(Math.floor(y/cs)+pad)*cols+Math.floor(x/cs)+2;
         for(let cy=c-cols*span;cy<=c+cols*span;cy+=cols)for(let cx=cy-span;cx<=cy+span;cx++){
           for(let j=head[cx];j!==-1;j=links[j]){
-            const b=army[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+            const b=j*16,dx=p[b]-x,dy=p[b+1]-y,d2=dx*dx+dy*dy;
             if(d2>400)continue;
-            const same=a.foe===b.foe;
+            const same=foe===p[b+3];
             if(!same){
-              if(a.dist>d2){a.to=j;a.dist=d2}
-              if(b.dist>d2){b.to=i;b.dist=d2}
+              if(dist>d2){to=j;dist=d2}
+              if(p[b+10]>d2){p[b+9]=i;p[b+10]=d2}
+            }else if(foe){
+              const weight=1-d2/400,w=weight*weight;
+              density+=weight;p[b+13]+=weight;
+              flow+=weight*p[b+5];p[b+11]+=weight*vy;
+              flowX+=weight*p[b+4];p[b+12]+=weight*vx;
+              gx-=dx*w;gy-=dy*w;p[b+14]+=dx*w;p[b+15]+=dy*w;
             }
-            if(same&&a.foe){
-              const weight=1-d2/400;
-              a.density+=weight;b.density+=weight;
-              a.flow+=weight*b.vy;b.flow+=weight*a.vy;
-              a.flowX+=weight*b.vx;b.flowX+=weight*a.vx;
-              // Gradient local de densité, nul pour une goutte isolée.
-              const w=weight*weight;
-              a.gx-=dx*w;a.gy-=dy*w;b.gx+=dx*w;b.gy+=dy*w;
-            }
-            const rest=a.r+b.r+(same?1:1.6);
+            const rest=r+p[b+2]+(same?1:1.6);
             if(d2>=rest*rest)continue;
-            const d=Math.sqrt(d2)||.001, overlap=rest-d;
-            const force=(same?15:24)*overlap/d;
-            const x=dx*force,y=dy*force,wa=a.r>8 ? 0.48:1,wb=b.r>8 ? 0.48:1;
-            a.ax-=x*wa;a.ay-=y*wa;b.ax+=x*wb;b.ay+=y*wb;
+            const d=Math.sqrt(d2)||.001,overlap=rest-d,force=(same?15:24)*overlap/d;
+            const fx=dx*force,fy=dy*force,wb=p[b+2]>8 ? .48 : 1;
+            ax-=fx*wa;ay-=fy*wa;p[b+6]+=fx*wb;p[b+7]+=fy*wb;
             if(same){
-              const aft=(a.foe?dy:-dy)>0?a:b;
-              aft.block=Math.max(aft.block,Math.min(.86,overlap*.28)*Math.abs(dy)/d);
+              const pressure=Math.min(.86,overlap*.28)*Math.abs(dy)/d;
+              if((foe?dy:-dy)>0)block=Math.max(block,pressure);
+              else p[b+8]=Math.max(p[b+8],pressure);
             }
           }
         }
+        // Position, rayon, camp, vitesse, poussée, blocage, cible, distance,
+        // flux vertical et horizontal, densité et gradient de densité.
+        const h=i*16;
+        p[h]=x;p[h+1]=y;p[h+2]=r;p[h+3]=foe;p[h+4]=vx;p[h+5]=vy;
+        p[h+6]=ax;p[h+7]=ay;p[h+8]=block;p[h+9]=to;p[h+10]=dist;
+        p[h+11]=flow;p[h+12]=flowX;p[h+13]=density;p[h+14]=gx;p[h+15]=gy;
         links[i]=head[c];head[c]=i;
+      }
+      for(let i=0;i<army.length;i++){
+        const a=army[i],h=i*16;if(a.hp<=0)continue;
+        a.ax=p[h+6];a.ay=p[h+7];a.block=p[h+8];a.to=p[h+9];a.dist=p[h+10];
+        a.flow=p[h+11];a.flowX=p[h+12];a.density=p[h+13];a.gx=p[h+14];a.gy=p[h+15];
       }
     }
     // Laboratoire de très grandes hordes : le champ de foule résume uniquement
@@ -1409,18 +1421,21 @@ const Siege = (() => {
           vx+=a.gx*density*1.35;vy+=a.gy*density*.56;
         }
         // La pression de l'onde incidente est déviée le long de la pierre.
-        const dx=a.x-rock.x,dy=a.y-rock.y,dist=Math.hypot(dx,dy)||.01;
+        const dx=a.x-rock.x,dy=a.y-rock.y;
         // Une surpression sur une rive est transmise au courant amont.
         if(dy<0&&dy>-95){
           const coupling=Math.max(0,1-Math.abs(dy+48)/47);
           vx+=density*coupling*this.bias*32;
         }
-        if(dist<rock.r+a.r+24&&dy<5){
-          const side=Math.sign(dx)||Math.sign(a.lane)||1;
-          const weight=clamp(1-(dist-rock.r-a.r)/24,0,1);
-          const along=speed*(1+.5*density);
-          vx=mix(vx,side*Math.max(0,-dy/dist)*along,weight);
-          vy=mix(vy,Math.abs(dx/dist)*along,weight);
+        if(dy<5&&Math.abs(dy)<rock.r+a.r+24){
+          const dist=Math.hypot(dx,dy)||.01;
+          if(dist<rock.r+a.r+24){
+            const side=Math.sign(dx)||Math.sign(a.lane)||1;
+            const weight=clamp(1-(dist-rock.r-a.r)/24,0,1);
+            const along=speed*(1+.5*density);
+            vx=mix(vx,side*Math.max(0,-dy/dist)*along,weight);
+            vy=mix(vy,Math.abs(dx/dist)*along,weight);
+          }
         }
         if(a.to>=0)vx=mix(vx,(s.army[a.to].x-a.x)*2,.5);
       }else if(!a.foe&&!contact){

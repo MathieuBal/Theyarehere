@@ -105,7 +105,25 @@ test('Densité maximale sur les nouvelles campagnes, sans convertir les ancienne
  b.v.wide=false;
  const c=roundtrip(b);assert.equal(c.s.crowdCap,1800);assert.ok(c.links.length>=1854);
  assert.equal(c.s.army.filter(a=>a.foe).length,1800);
- assert.equal(valid({version:3,v:b.v,s:{...b.s,crowdCap:1801}}),false);
+ assert.equal(valid({version:3,v:b.v,s:{...b.s,crowdCap:3001}}),false);
  for(let i=0;i<12;i++){b.step();c.step()}
  assert.deepEqual(c.s.army.map(a=>[a.id,a.x,a.y,a.hp]),b.s.army.map(a=>[a.id,a.x,a.y,a.hp]));
+});
+test('3 000 ennemis, réserve alliée et mouvement déterministe après reprise',()=>{
+ const v=g.village();v.maxLevel=14;v.wide=3000;
+ const b=new g.Battle(v,14,null,139,{wide:v.wide});
+ for(let i=0;i<3000;i++)b.invade(12+((i*137)%920));
+ b.s.energy=2;assert.ok(b.pack('blade'));
+ b.step();const copy=roundtrip(b);
+ assert.equal(copy.s.crowdCap,3000);assert.ok(copy.links.length>=3054);
+ for(let i=0;i<10;i++){b.step();copy.step()}
+ assert.deepEqual(copy.s.army.map(a=>[a.id,a.x,a.y,a.vx,a.vy,a.hp]),b.s.army.map(a=>[a.id,a.x,a.y,a.vx,a.vy,a.hp]));
+});
+test('Les contacts recyclés excluent les morts et réinitialisent tous les champs',()=>{
+ const b=fight(14),a=add(b,'mob'),z=add(b,'blade',3);
+ b.neighbors();assert.equal(a.to,1);assert.equal(z.to,0);
+ assert.ok(a.ax<0&&z.ax>0);
+ z.hp=0;b.neighbors();
+ assert.equal(a.to,-1);assert.equal(a.dist,Infinity);assert.equal(a.ax,0);
+ assert.equal(a.density,0);assert.equal(a.block,0);
 });
