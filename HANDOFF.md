@@ -1,0 +1,49 @@
+# HANDOFF — They Are Here
+
+Dernière revue documentaire : 18 décembre 2026.
+Base observée : main, assets v=0200 (0.20). Ce fichier est le point de passage commun entre Sol et Astra 6.3, indépendamment de leur disponibilité.
+
+## État vérifié
+- engine.js : simulation à 40 Hz, bestiaire spécialisé (Berserker, Protecteur, Incendiaire, Nécromancien, Porte-étendard), gestes et sorts.
+- app.js : sauvegarde locale format 3, worker de campagne sous conditions à partir du niveau 7, repli local, un pouvoir équipé avec recharge.
+- index.html : assets v=0200.
+- Le grimoire et le mana sont des travaux à instruire, pas des fonctionnalités confirmées.
+- Aucun test exécuté lors de cette revue documentaire.
+
+## Répartition
+Sol : audit ciblé, documentation, corrections isolées, ergonomie mobile, lisibilité, tests de régression. Préparer le grimoire et le mana sans modifier leur économie ni le moteur avant validation du contrat.
+Astra 6.3 : architecture du grimoire/mana si transversale, refonte simulation/worker, grandes hordes, équilibrage global et migrations complexes. Disponibilité non confirmée.
+Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel.
+
+## File de travail
+- SOL-01 — Audit grimoire/mana : cartographier équipement, recharge, commandes, worker, sauvegarde ; proposer un contrat et des tests. À faire.
+- SOL-02 — Lisibilité des sorts et ergonomie tactile : changements isolés après audit. À faire.
+- SOL-03 — Régressions sauvegarde, gestes, worker et repli Canvas : vérifier les tests existants et compléter les lacunes. À faire.
+- ASTRA-01 — Architecture grimoire/mana et intégration transversale si nécessaire. En attente du contrat.
+- ASTRA-02 — Simulation de masse, performances et grandes hordes. En attente.
+- ASTRA-03 — Équilibrage global et validation campagne. En attente.
+
+## Protocole commun
+1. Relire ce fichier, README et le code actuel ; vérifier le dernier commit et les branches avant de commencer.
+2. Choisir un ticket, annoncer le périmètre et inscrire le modèle, la branche et le SHA de départ. Un seul responsable par ticket ; ne pas modifier simultanément les mêmes fichiers.
+3. Isoler les changements sur une branche dédiée, préserver les sauvegardes et le jeu principal. Aucun camp d'entraînement parallèle. Ne pas écraser le travail d'un autre modèle.
+4. Exécuter les tests pertinents (node --test tests/*.test.cjs ; tests navigateur selon disponibilité). Distinguer tests exécutés, résultats et tests non exécutés. Ne pas annoncer une validation mobile sans mesure réelle.
+5. Avant transmission, renseigner le journal ci-dessous, le SHA final, les fichiers touchés, les risques et la prochaine action. Mettre à jour README pour tout changement joueur. Intégrer après validation ; ne pas fusionner automatiquement un gros chantier.
+6. Si Astra est indisponible, Sol poursuit les tickets indépendants ; ne pas entreprendre une refonte par défaut. À la reprise, Astra lit le journal et vérifie les changements depuis le SHA transmis.
+
+## Journal de transmission
+### 2026-12-18 — Initialisation documentaire
+- Responsable : Sol.
+- Périmètre : README et HANDOFF uniquement.
+- Code inspecté : index.html, app.js, engine.js.
+- Tests : non exécutés ; aucun changement gameplay.
+- Prochaine action : SOL-01.
+- SHA de référence : consulter le commit de création de ce fichier et le commit README associé.
+
+### Modèle de prochaine entrée
+- Date / modèle / ticket / statut :
+- Branche / SHA départ / SHA final :
+- Changements et fichiers :
+- Tests exécutés / résultats / non exécutés :
+- Risques, décisions et blocages :
+- Prochaine action / responsable :
