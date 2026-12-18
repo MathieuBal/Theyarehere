@@ -158,3 +158,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 ### 2026-12-18 — SOL-08, focus menus
 - SOL-07 PR #10 : Node vert sur dernier SHA, Chromium en cours. Non fusionnée.
 - SOL-08 branche sol/08-modal-focus, PR https://github.com/MathieuBal/Theyarehere/pull/11 : app.js, focus premier bouton actif et retour au déclencheur visible à fermeture, conservation à travers sous-menus. Tests clavier et CI à vérifier. Aucun changement gameplay.
+
+### 2026-12-18 — SOL-07 validé, SOL-08 test clavier
+- PR #10 et #11 fusionnées, quatre runs Node/Chromium verts chacune sur leur SHA final.
+- SOL-08 complément branche sol/08-keyboard-tests, PR https://github.com/MathieuBal/Theyarehere/pull/13 : test Enter/Escape et restauration focus options dans tests/browser.cjs. CI à vérifier. Aucun changement gameplay.
