@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.31 · chantier 0.32 sur `astra/11-vie`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.32 · chantier 0.33 sur `astra/12-place`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,12 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-12 · 18 décembre 2026
+
+Reprise Codex sur `astra/12-place`, base 718b07e, code 55d068278fc07a1013fb016d2718735087413ef4. Dans world.js, le cycle de neuf scènes dure 180 secondes et reste indépendant des saisons. Les voiliers entrent et sortent en fondu individuel. Les ballons traversent tout le cadre. Les versions des ressources sont alignées dans index.html, app.js et campaign-worker.js. README mis à jour.
+
+158 tests Node réussis. Chromium 138, cinq formats dans tests/browser.cjs avec contrôle du cycle et des légendes, deux formats dans tests/touch-browser.cjs. Vérification visuelle de deux phases des trois spectacles. À vérifier sur Safari physique, notamment la lisibilité des personnages au format réduit.
 
 ## ASTRA-11 · 18 décembre 2026
 
