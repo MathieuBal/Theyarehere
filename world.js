@@ -43,6 +43,8 @@ const World=(()=>{
 
   const plots=[['blade',90,230,48,'#386279'],['pike',141,201,43,'#426b94'],['bomb',267,229,44,'#ab6441'],['bow',56,194,43,'#537954'],['ward',433,240,52,'#685c91'],['vault',350,225,43,'#ad843d'],['gesture',320,192,34,'#7565a8']];
   const plotPosition=key=>plots.find(([id])=>id===key)?.[1]/480;
+  const seasonNames=['Printemps','Été','Automne','Hiver'];
+  const festivalSeed=Date.now()>>>0;
   function panorama(canvas,village){
     canvas.width=480;canvas.height=264;
     const bg=sheet(480,264),{box,disk,grad,glow,poly,pine,rand:R}=brush(bg,318);
@@ -248,6 +250,11 @@ const World=(()=>{
         if(role==='ash'){a.box(5,-16,1,16,'#f5a665');a.glow(5,-16,7,'#ff8745','#fc434300');a.disk(5,-16,2,'#ffda79')}
       }
       if(role==='guard'||role==='spear'){a.box(5,-17,1,18,'#c38958');a.poly('#fef2c6',3,-16,5,-21,7,-16);a.box(-4,-7,4,5,'#506287')}
+      if(role==='baker'){
+        a.box(-3,-16,7,4,'#fff5dc');a.box(-4,-17,9,3,'#fffbef');
+        a.box(1,-8,8,5,'#8e4d32');a.disk(5,-9,4,'#f5b054',.6);a.box(4,-11,2,2,'#fff1c8');
+      }
+      if(role==='fisher'){a.box(-5,-13,11,2,'#ffcb6e');a.box(-2,-16,6,3,'#ba8144')}
       if(role==='load'){a.box(2,-9,7,7,ink);a.box(3,-8,5,5,'#d58b47');a.box(5,-8,1,5,'#834330')}
       if(role==='mage'){a.poly('#9d72d8',-5,-12,0,-22,5,-12);a.box(-5,-13,11,2,'#eabb77')}
       if(role==='sword'||role==='smith'){
@@ -331,7 +338,106 @@ const World=(()=>{
         people.push([x,174,1,sin(age*9),'#bc6b40','load']);
       }
     }
-    return (t,event=null)=>{
+    // Végétation précalculée, superposée en fondu au changement de saison.
+    const scenery=seasonNames.map((name,index)=>{
+      const layer=sheet(480,264),b=brush(layer,719),random=b.rand;
+      if(index===3){
+        // Seulement les arêtes dégagées du donjon et du rempart.
+        for(const [x,y,w] of [[188,63,29],[225,85,24],[146,98,22],[262,118,22],[152,115,22],[223,112,22]]){
+          b.box(x-w/2-2,y-2,w+4,2,'#d3ebff');
+          for(let j=0;j<w;j+=6)b.box(x-w/2+j,y,2,2,'#a8c5ed');
+        }
+      }
+      const palette=[['#914564','#eb8498','#ffccc0'],['#195153','#359466','#abd268'],
+        ['#932f30','#df6536','#ffbc45'],['#354674','#95b6d2','#e1f4ff']][index];
+      for(const [x,y,h] of [[30,179,49],[98,150,29],[276,171,29],[390,161,39],[457,197,47],[42,246,33],[121,258,26],[412,261,21]]){
+        b.box(x-2,y-h,5,h,ink);b.box(x+1,y-h,1,h,'#88504b');
+        for(let j=0;j<15;j++){
+          const dx=Math.round((random()-.5)*h*.83),dy=Math.round(random()*h*.44);
+          const cx=x+dx,cy=y-h+dy+Math.abs(dx)*.34,r=Math.round(h*(.11+random()*.13));
+          b.disk(cx,cy,r,palette[0],.83);
+          b.disk(cx+1,cy-2,r*.89,palette[1],.78);
+          for(let k=0;k<6;k++)b.box(cx-r*.6+random()*r*1.25,cy-r*.72+random()*r*.55-1,2+random()*3,2,palette[2]);
+        }
+      }
+      for(let j=0;j<75;j++){
+        const x=52+random()*225,y=239+random()*22;
+        if(x>107&&x<220)continue;
+        b.box(x,y,2,2,palette[1]);b.box(x+1,y-2,2,2,palette[2]);
+      }
+      if(index===3){
+        for(const [x,y,w] of [[120,170,34],[247,175,35]]){
+          const top=y-.9*w;
+          for(let j=0;j<w*.34;j++){
+            const r=w*.27+j*.91;
+            for(const sign of [-1,1])b.box(x+sign*r-2,top+j-1,4,2,'#deefff');
+          }
+          b.box(x-w*.27,top-1,w*.54,2,'#fafaff');
+        }
+      }
+      return layer;
+    });
+    function weather(t,index,alpha){
+      if(alpha<=0)return;
+      c.globalAlpha=alpha;
+      if(index===1){
+        for(let i=0;i<8;i++){
+          const x=74+i*29+sin(t*.9+i)*16,y=226+sin(i*4+t*1.5)*15;
+          const wing=1+Math.abs(sin(14*t+i))*2;
+          a.disk(x-wing,y,wing,i%2?'#ffbd50':'#a0eaff',.65);
+          a.disk(x+wing,y,wing,i%2?'#ffbd50':'#a0eaff',.65);
+        }
+      }else{
+        const snow=index===3;
+        for(let i=0;i<(snow?99:36);i++){
+          const y=(i*67+t*(12+i%9))%272-4;
+          const x=(i*139+sin(t*1.4+i)*7+y*(snow?.17:.51))%480;
+          a.box(x,y,snow?1+i%2:2+sin(t*5+i),snow?1+i%2:2,snow?'#eff6ffcc':index?'#ffad41df':'#ffcdd9dd');
+        }
+      }
+      c.globalAlpha=1;
+    }
+    function festivities(t,night){
+      const slot=Math.floor(t/24),p=t%24;
+      if(p>14)return '';
+      const pick=rng(festivalSeed+Math.imul(slot,32452843));
+      // L'ordre varie entre les promenades. Aucun tirage de combat n'est consommé.
+      pick();
+      const kind=Math.floor(pick()*3);
+      c.globalAlpha=clamp(Math.min(p,14-p),0,1);
+      if(kind===0){
+        // Des lanternes de papier quittent la place.
+        for(let i=0;i<12;i++){
+          const u=p-i*.46;
+          if(u<0)continue;
+          const x=161+i*7+u*5+sin(u+i)*6,y=183-u*16;
+          c.drawImage(lantern,x-12,y-12);
+          a.box(x-3,y-4,7,8,'#ce5440');a.box(x-2,y-3,5,6,'#ffd676');a.box(x-1,y+4,3,2,ink);
+        }
+      }else if(kind===1){
+        // Une caravane de barques traverse le lac derrière le pont.
+        for(let i=0;i<3;i++){
+          const x=276+p*8-i*22,y=150+i*5+sin(t*2+i);
+          if(x<278||x>377)continue;
+          a.box(x-12,y+4,13,1,'#ffe9b577');
+          a.poly(ink,x-10,y,x+10,y,x+6,y+4,x-6,y+4);
+          a.box(x,y-17,1,18,ink);a.poly(i===1?'#e26e42':'#ffe6b1',x+2,y-16,x+9,y-2,x+2,y-2);
+        }
+      }else{
+        for(let i=0;i<3;i++){
+          const x=405-23*p+i*39,y=61+i*14+sin(t+i)*4;
+          a.disk(x,y,9,ink,1.18);a.disk(x,y,8,i===1?'#3981a9':'#d35352',1.15);
+          a.disk(x,y,3,'#ffcb71',3);a.box(x-3,y+10,1,4,ink);a.box(x+3,y+10,1,4,ink);
+          a.box(x-3,y+14,7,4,'#653439');
+          if(night)c.drawImage(lantern,x-12,y-3);
+        }
+      }
+      c.globalAlpha=1;
+      return ['Lâcher de lanternes','Voiliers sur le lac','Montgolfières'][kind];
+    }
+    return (t,event=null,quiet=false)=>{
+      const season=Math.floor(t/120)%4,next=(season+1)%4;
+      const blend=clamp((t%120-114)/6,0,1);
       const site=sites.get(event?.site);
       const age=event?.age||0;
       const raising=site&&event.kind==='build'&&age<5;
@@ -357,6 +463,9 @@ const World=(()=>{
         const height=Math.ceil((w+3)*(1-age/5));
         c.drawImage(under,0,0,under.width,height,x-Math.floor(under.width/2),y-w-3,under.width,height);
       }
+      c.globalAlpha=1-blend;c.drawImage(scenery[season],0,0);
+      if(blend){c.globalAlpha=blend;c.drawImage(scenery[next],0,0)}
+      c.globalAlpha=1;
       if(night)a.box(0,0,480,264,'rgba(9,19,64,'+night*.44+')');
 
       c.globalAlpha=.25+.7*night;
@@ -402,6 +511,21 @@ const World=(()=>{
       if(!returning&&open('pike'))for(let i=0;i<2;i++)route(crossing,t+12+i*1.15,built('gesture')?8:17,1.6,'#ed795b','spear');
       if(open('ward'))route([[420,238],[392,222],[402,203],[423,195]],t,7,2,'#9578c9','guard');
       if(open('vault'))route([[351,230],[379,229],[383,203],[380,186],[352,180]],t+5,9,2,'#ffd663','load');
+      if(rest<1&&!returning&&event?.site!=='pike'){
+        const [bx,by,bd,busy]=walk(t+4,[[121,172],[149,180],[165,199],[148,218],[136,226]],9,4);
+        people.push([bx+(121-bx)*rest,by+(172-by)*rest,bd,busy?sin(t*9):0,'#ede1bd','baker']);
+      }
+      // Le pêcheur lance sa ligne depuis le quai puis remonte sa prise.
+      if(!returning&&event?.site!=='vault'){
+        const cast=t%10,tip=clamp((cast-7)*.8,0,1)*clamp(10-cast,0,1);
+        const x=334+tip*9,y=249-tip*23;
+        people.push([349,236,-1,0,'#52b9a2','fisher']);
+        c.beginPath();c.moveTo(346,229);c.lineTo(333+tip*8,217-tip*8);
+        c.strokeStyle='#e2b279';c.lineWidth=1.5;c.stroke();
+        c.lineTo(x,y);c.strokeStyle='#ffedbd';c.lineWidth=.6;c.stroke();
+        a.box(x-1,y-1,3,3,'#ff6850');
+        if(tip>.12){a.disk(x,y+3,2,'#97e6ff',1.6);a.box(x-2,y+5,4,2,'#5d9bb4')}
+      }
       // Mannequin d'entraînement et lanceur de flèches.
       const strike=Math.max(0,cos(t*4))**5;
       a.box(218,201,2,14,'#5e372b');a.box(213+strike*2,200,9,10,'#b0783c');
@@ -485,6 +609,9 @@ const World=(()=>{
         const x=284+(i*47+sin(t+i)*6)%87;
         a.box(x,144+i*11%21,4+sin(i+t*2)*4,1,night>.5?'#b2dcff80':'#ffedb090');
       }
+      weather(t,season,1-blend);weather(t,next,blend);
+      const happening=quiet||event?'':festivities(t,night);
+      return seasonNames[season]+(happening?' · '+happening:'');
     };
   }
 
@@ -1290,6 +1417,6 @@ const World=(()=>{
       dispose(){if(!disposed){disposed=true;releaseLayers()}}
     };
   }
-  return {panorama,plotPosition,battlefield,sprite,qualityController,cameraFrame,visibleRange};
+  return {panorama,plots,plotPosition,battlefield,sprite,qualityController,cameraFrame,visibleRange};
 })();
 if(typeof module!=='undefined')module.exports=World;
