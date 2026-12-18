@@ -1,6 +1,32 @@
-# They Are Here · Valbrume 0.26
+# They Are Here · Valbrume 0.27
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0260`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0270`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+
+## Primes de campagne
+
+Au front actuel, les éliminations se cumulent entre les tentatives terminées par une victoire ou une défaite. Le village et les missions affichent le nombre restant pour la prochaine prime. Le bilan inclut l’or dans le total et propose un raccourci vers le premier bâtiment militaire disponible. Ouvrir la fiche ne déclenche aucun achat.
+
+| Niveau | Éliminations par prime | Or par prime | Nombre maximal |
+|---|---:|---:|---:|
+| 3 | 75 | 90 | 4 |
+| 4 | 150 | 160 | 4 |
+| 7 | 650 | 850 | 8 |
+
+Une retraite, une ancienne bataille reprise ou une mission déjà dépassée ne rapporte aucune prime. Le prestige conserve les paliers déjà payés et le cumul. Commencer une nouvelle expédition pour bénéficier des primes.
+
+### Mesure de progression
+
+Lancer `node tests/progression.cjs 1200 7 actif 32`, puis ajouter `sans-primes` en dernier argument pour le témoin. Les profils démarrent sans ressources, construisent les bâtiments militaires dans l’ordre et choisissent le rang le moins cher. Ils ouvrent le coffre dès que possible. Le profil auto joue sans geste. Le profil épargne investit aussi dans la Trésorerie. Les gestes sont simulés toutes les 0,5 s, sans prestige ni primes journalières.
+
+| Profil et graine | Combats sans primes | Avec primes | Niveau 7 seul, avant → après |
+|---|---:|---:|---:|
+| Actif 1 | 49 | 40 | 18 → 12 |
+| Actif 1200 | 46 | 38 | 17 → 12 |
+| Actif 1400 | 45 | 37 | 16 → 11 |
+| Auto 2 | 50 | 41 | 16 → 11 |
+| Épargne 2 | 42 | 32 | 12 → 7 |
+
+Ces cinq parcours couvrent les niveaux 1 à 7 inclus. Le nombre de combats baisse de 232 à 188 et le temps de combat simulé de 14 762 à 12 503 secondes. Les niveaux 5 et 6 demandent ensemble 35 essais contre 32 auparavant. Ces résultats dépendent des achats et des cartes tirées.
 
 ## Interrompre le porte-étendard
 
