@@ -15,6 +15,13 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
   try{
     await p.goto(game);
     await p.waitForFunction(()=>writable);
+    // Navigation clavier : le focus revient au déclencheur après fermeture.
+    await p.locator('#sound').focus();
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('#close');
+    assert.ok(await p.evaluate(()=>document.activeElement===$('box').querySelector('button:not(:disabled)')));
+    await p.keyboard.press('Escape');
+    assert.ok(await p.evaluate(()=>$('modal').hidden&&document.activeElement===$('sound')));
     assert.equal(await p.locator('.district').count(),5);
     assert.equal(await p.locator('.district.owned').count(),1);
     await p.tap('[data-tab=missions]');assert.equal(await p.locator('.challengeGroup').count(),1);
