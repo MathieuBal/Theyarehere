@@ -1,6 +1,14 @@
-# They Are Here · Valbrume 0.25
+# They Are Here · Valbrume 0.26
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0250`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0260`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+
+## Interrompre le porte-étendard
+
+Dans une nouvelle expédition dès le niveau 4, les traits violets montrent les huit ennemis au maximum que le porte-étendard prépare à accélérer. Tu as deux secondes pour toucher le cercle violet, lancer Foudre ou étourdir le porteur. Si ton héros est absent, l’interruption avance son arrivée de 6 s au maximum. Le délai restant apparaît sous les renforts et le bilan indique le temps gagné.
+
+Tu peux aussi disperser le groupe. Seuls les ennemis désignés au départ et encore à portée à la fin du signal accélèrent pendant 2,5 s. Aucun nouvel arrivant ne prend la place d’une cible perdue.
+
+Pour comparer les héros de rang 1 sur les mêmes cartes avec Foudre, lance `node tests/hero-balance.cjs 7 8 1` puis `node tests/hero-balance.cjs 7 8 1 signal`. La première stratégie balaie la tête de horde. La deuxième donne la priorité aux signaux après une demi-seconde. Ces simulations utilisent une armée fixe et des gestes idéalisés.
 
 ## Combiner un signe et un héros
 

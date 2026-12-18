@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.24 · chantier 0.25 sur `astra/04-hero-magic`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.25 · chantier 0.26 sur `astra/05-signal`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,12 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-05 · 18 décembre 2026
+
+Base 5ed4327 avec #13 et #14. Code 48a033f sur `astra/05-signal`. Les anciens combats gardent leur sélection à la fin du signal. Conserver l’absence de `tactics.rallies` et de `savedTime` à la reprise de ces parties. Les nouveaux combats à partir du niveau 4 figent les cibles au début du signal et accordent jusqu’à six secondes de rappel si le héros est absent au moment de l’interruption.
+
+151 tests Node, cinq formats Chromium et essai tactile local avec le worker en 390 × 844. Le tap interrompt le signal et les six secondes gagnées persistent après rechargement. Comparateur reproductible dans le README. Les armées de référence des niveaux 5 et 6 échouent sur les huit cartes pour les trois héros avec les deux stratégies testées entre 0.25 et 0.26. Revoir les rangs réalistes en sortie de village avant toute modification des statistiques des héros. Vérifier la lisibilité des liens sous Safari avec une forte densité.
 
 ## ASTRA-04 · 18 décembre 2026
 

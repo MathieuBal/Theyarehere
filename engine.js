@@ -16,7 +16,7 @@ const Siege = (() => {
     mob:{name:'Rôdeur',cost:3,trait:'Avance en groupe.',tip:'Balaie les rangs serrés avant le contact.'},
     imp:{name:'Éclaireur',cost:3,trait:'Rapide et fragile.',tip:'Touche les éclaireurs qui dépassent ta première ligne.'},
     brute:{name:'Brute',cost:6,trait:'Lente, résistante et puissante au contact.',tip:'Envoie des renforts avant qu’elle atteigne la porte.'},
-    herald:{name:'Porte-étendard',cost:4,trait:'Accélère jusqu’à 8 ennemis proches pendant 2,5 s.',tip:'Touche le cercle violet avant qu’il se ferme pour couper le signal.'},
+    herald:{name:'Porte-étendard',cost:4,trait:'Accélère jusqu’à 8 ennemis proches pendant 2,5 s.',tip:'Touche le cercle violet pour couper les liens. Si le héros est absent, il revient jusqu’à 6 s plus tôt.'},
     boss:{name:'Colosse',cost:20,trait:'Avance même au contact et frappe autour de lui.',tip:'Garde des renforts pour sa traversée. Son cercle annonce une frappe de zone.'}
   };
   const makeReport=()=>Object.fromEntries(Object.keys(bestiary).map(k=>[k,{kills:0,breaches:0,loss:0}]));
@@ -563,6 +563,10 @@ const Siege = (() => {
         this.s.report=makeReport();
         if(!options.capacity)this.s.front={weather:climate(n),endless:!!options.endless&&n>=10&&v.maxLevel>=10,cycle:1,echoes:[],shield:0,runic:0};
         this.s.tactics={mark:null,combos:0,damage:0,signals:0,stops:0,links:0,readyAt:0};
+      }
+      if(!saved&&this.s.front&&n>=4){
+        this.s.tactics.rallies=[];
+        this.s.tactics.savedTime=0;
       }
       if(!saved&&this.book&&this.s.front)this.s.front.magic={
         ready:0,answers:0,pushed:0,healed:0,damage:0,signals:0,defused:0,ashes:0,refund:0
@@ -1443,7 +1447,26 @@ const Siege = (() => {
       }
     }
     // special = 3 before the choke, 2..0 during the signal, -1 once spent.
+    signalPack(a,ids){
+      const distance=u=>(u.x-a.x)**2+(u.y-a.y)**2;
+      const pack=this.s.army.filter(u=>u.foe&&u.hp>0&&u.k!=='boss'&&u.k!=='herald'&&
+        (!ids||ids.includes(u.id))&&distance(u)<=45**2);
+      return ids?pack:pack.sort((u,v)=>distance(u)-distance(v)||u.id-v.id).slice(0,8);
+    }
+    clearSignal(a){
+      const list=this.s.tactics?.rallies;
+      if(!list)return;
+      const i=list.findIndex(r=>r.id===a.id);
+      if(i>=0)return list.splice(i,1)[0].ids;
+    }
     stopSignal(a){
+      if(a.special<=0||a.special>2)return;
+      const s=this.s;
+      this.clearSignal(a);
+      if(s.tactics.rallies&&this.hl&&s.hero>0&&!s.army.some(u=>u.k==='hero'&&u.hp>0)){
+        const gain=Math.min(6,s.hero);
+        s.hero-=gain;s.tactics.savedTime+=gain;
+      }
       a.special=-1;this.s.tactics.stops++;
       this.emit('silence',a.x,a.y,20,'#a4fff3');
     }
@@ -1454,15 +1477,12 @@ const Siege = (() => {
           if(a.y<18||!this.s.army.some(u=>!u.foe&&u.hp>0&&(u.x-a.x)**2+(u.y-a.y)**2<120**2))return;
         }
         a.special=2;
+        this.s.tactics.rallies?.push({id:a.id,ids:this.signalPack(a).map(u=>u.id)});
       }
       if(a.stun>0){this.stopSignal(a);return}
       if((a.special-=dt)>0)return;
       a.special=-1;this.s.tactics.signals++;
-      const pack=this.s.army.filter(u=>u.foe&&u.hp>0&&u.k!=='boss'&&u.k!=='herald'&&
-        (u.x-a.x)**2+(u.y-a.y)**2<=45**2);
-      const distance=u=>(u.x-a.x)**2+(u.y-a.y)**2;
-      pack.sort((u,v)=>distance(u)-distance(v)||u.id-v.id);
-      for(const u of pack.slice(0,8))u.haste=2.5;
+      for(const u of this.signalPack(a,this.clearSignal(a)))u.haste=Math.max(u.haste||0,2.5);
       this.emit('ring',a.x,a.y,45,'#ec91ff');
     }
     heroLink(target){
@@ -1683,6 +1703,7 @@ const Siege = (() => {
       for(const a of s.army)if(a.hp>0&&!(a.foe&&s.front?.prison?.ids.includes(a.id)))this.move(a,dt,a.contact);
       for(const a of s.army){
         if(a.hp>0)s.army[count++]=a;
+        else if(a.k==='herald')this.clearSignal(a);
       }
       s.army.length=count;
       if(s.hp<=0)this.settle('loss');
