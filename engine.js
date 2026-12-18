@@ -140,7 +140,7 @@ const Siege = (() => {
   const gemChance=(limit,rank=0)=>Math.min(.002,20/limit)*clamp(rank,0,10)/10;
   const eliteCount=(n,limit)=>n<7||limit<1000?0:Math.min(4,1+Math.floor((n-7)/2));
   const eliteAt=(n,limit,i)=>{const count=eliteCount(n,limit);return Array.from({length:count},(_,j)=>Math.floor(limit*(.35+.45*j/Math.max(1,count-1)))).includes(i)};
-  const challenges=[['kill10','Éliminer 10 % de la horde',5,.1],['kill25','Éliminer 25 % de la horde',5,.25],['kill50','Éliminer 50 % de la horde',10,.5],['kill75','Éliminer 75 % de la horde',10,.75],['first','Première victoire',10],['clean','Victoire sans brèche',15],['basic','Victoire sans héros ni pouvoir',20]];
+  const challenges=[['kill10','Éliminer 10 % de la horde',5,.1],['kill25','Éliminer 25 % de la horde',5,.25],['kill50','Éliminer 50 % de la horde',10,.5],['kill75','Éliminer 75 % de la horde',10,.75],['first','Première victoire',10],['clean','Victoire sans brèche',15],['basic','Gagner sans héros ni sort lancé',20]];
   const dropRate=v=>50+5*v.vault.chance;
   const incomeScale=n=>Math.min(1,Math.sqrt(1600/Math.min(40000,100*2**(n-1))));
   const lootValue=v=>1+.25*v.vault.value;
@@ -181,11 +181,13 @@ const Siege = (() => {
     const rank=k=>Math.min(gestureLimits[k],(v.gesture?.[k]||0)+(preview===k?1:0));
     return {max:60+8*rank('pool'),regen:(2+.15*rank('regen'))*(v.relic==='seal'?1.08:1),discount:rank('focus')};
   }
-  function spellInfo(v,k){
+  // Compensation additive liée à la carte, sans multiplier les rangs ni la forge.
+  const support=n=>clamp(n-2,0,10);
+  function spellInfo(v,k,stage=v.maxLevel){
     const n=v.collection.powers[k]||0,rank=Math.min(13,tier(n).lv),spare=rank===13?0:tier(n).part;
     const power=rank+spare/(rank+1),limit=arcLimit(rank),scale=1.23**(power-1);
     return {rank,spare,power,limit,cost:glyphs[k].cost-manaStats(v).discount,
-      damage:k==='storm'?12*scale*limit/stormLimit(rank):k==='wave'?9.6*scale:2.88*scale,
+      damage:k==='storm'?(12*scale+4*support(stage))*limit/stormLimit(rank):k==='wave'?9.6*scale+3*support(stage):2.88*scale+.8*support(stage),
       heal:Math.floor(6+4*(power-1)),shield:Math.min(24,3+2*(rank-1)),duration:2.5+.2*(power-1)};
   }
   function readGlyph(raw){
@@ -548,8 +550,10 @@ const Siege = (() => {
       this.s=saved||{n,mapSeed,t:0,seed:n*75371,id:0,hp:100,kills:0,breaches:0,coins:0,
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
         fires:[],result:null,auto:v.auto};
+      if(!saved&&!options.capacity)this.s.supportVersion=1;
+      if(this.s.supportVersion&&this.hl)this.valor+=.19*support(n);
       if((saved?saved.mana!==undefined:options.grimoire)&&learned(v).length){
-        this.book=Object.fromEntries(learned(v).map(k=>[k,spellInfo(v,k)]));
+        this.book=Object.fromEntries(learned(v).map(k=>[k,spellInfo(v,k,this.s.supportVersion?n:1)]));
         this.meter=manaStats(v);
         this.s.mana=clamp(this.s.mana??this.meter.max,0,this.meter.max);
         this.pl=this.book.storm?.rank||0;
@@ -605,6 +609,10 @@ const Siege = (() => {
       this.healthScale=(this.s.campaignVersion?1.48:1.32)**difficulty*(1+.09*clamp(n-7,0,10))*(balanceVersion&&this.s.campaignVersion?.90**Math.max(0,difficulty-3):1);
       // Offset the rising base HP without multiplying altar upgrades a second time.
       if(f&&n>=4)this.gestureSpec.damage+=Math.min(15,1.35*(this.healthScale-2));
+      if(this.s.supportVersion&&f){
+        this.gestureSpec.damage+=Math.min(22,2*support(n));
+        f.surgeAt??=0;f.surges??=0;
+      }
       this.damageScale=(this.s.campaignVersion?1.34:1.24)**difficulty*(balanceVersion&&this.s.campaignVersion?.94**Math.max(0,difficulty-3):1);
       if(!saved){
         this.roster.forEach((k,i)=>{this.s.timers[k]=i*.85});
@@ -704,9 +712,23 @@ const Siege = (() => {
       targets.sort((a,b)=>Number(interrupt(b))-Number(interrupt(a))||a.order-b.order||a.d-b.d||a.a.id-b.a.id);
       for(const {a,tap} of targets){
         if(s.swipeCredit<.025)break;
+        if(a.hp<=0)continue;
         const part=Math.min(1,s.swipeCredit),damage=spec.damage*part*(a.k==='boss'?.65:1);
         const parry=tap&&this.canParry(a)&&a.hp>damage;
         s.swipeCredit=parry?0:Math.max(0,s.swipeCredit-part);
+        // Un seul choc à jauge pleine, même si le doigt envoie plusieurs segments.
+        if(!tap&&s.front&&s.supportVersion&&this.n>=3&&part===1&&s.swipeCredit===1&&s.t>=s.front.surgeAt){
+          const nearby=this.areaTargets(a.x,a.y,28,true,7).filter(u=>u!==a&&u.k!=='boss'&&u.y>=0).slice(0,4);
+          if(nearby.length){
+            s.front.surgeAt=s.t+2.5;s.front.surges++;
+            this.emit('ring',a.x,a.y,28,'#78edff');
+            for(const u of nearby){
+              const shock=Math.min(damage*.65,5+support(this.n)*2);
+              s.swipeDamage+=Math.min(u.hp,shock);s.swipeHits++;this.hurt(u,shock);
+              if(u.hp<=0)s.swipeKills++;
+            }
+          }
+        }
         if(tap&&a.k==='herald'&&a.special>0&&a.special<=2)this.stopSignal(a);
         if(tap&&a.k==='fuse'&&a.special>0&&a.special<2){a.special=-1;this.emit('silence',a.x,a.y,18,'#8efaff')}
         if(parry){
@@ -1078,12 +1100,19 @@ const Siege = (() => {
       }else if(this.n>=8&&reason!=='retreat')gems+=Math.floor(s.kills/150);
       if(win){
         if(!s.breaches&&!rec.claimed.clean){gems+=15;rec.claimed.clean=true}
-        if(!this.hl&&!this.pl&&!rec.claimed.basic){gems+=20;rec.claimed.basic=true}
+        if(!this.hl&&(this.book?s.powerStats.casts===0:!this.pl)&&!rec.claimed.basic){gems+=20;rec.claimed.basic=true}
         rec.won=true;rec.best=Math.max(rec.best,s.hp);
         v.maxLevel=Math.max(v.maxLevel,this.n+1);
       }
       if(reason==='loss'){
         v.fallen++;
+        // Le front actuel amortit la baisse du rendement par ennemi dès la carte 6.
+        if(s.supportVersion&&s.front&&this.n===v.maxLevel&&this.n>=6){
+          // Réduire la prime près de la victoire pour préserver l'intérêt de finir.
+          const scale=incomeScale(this.n);
+          const recovery=Math.floor(Math.min(450,s.kills*(1-scale)*1.5,(this.limit-s.kills)*scale*.5));
+          s.coins+=recovery;s.front.recovery=recovery;
+        }
         // Une défaite avant le duel finance au moins un premier achat.
         if(s.boss==='waiting')s.coins=Math.max(30,s.coins+20);
       }
