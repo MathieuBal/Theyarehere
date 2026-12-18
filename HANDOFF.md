@@ -144,3 +144,6 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 ### 2026-12-18 — SOL-07, sécurité sauvegarde
 - SOL-06 PR #7 déjà fusionnée, quatre runs Node/Chromium réussis ; lecteur d’écran non vérifié.
 - SOL-07 branche sol/07-save-safety, PR https://github.com/MathieuBal/Theyarehere/pull/8 : sauvegarde fresh écrit principal puis backup avant suppression anciennes clés ; évite destruction préalable des copies si écriture principale échoue. Échec partiel entre écritures reste possible. Ajouter test injection quota avant fusion. Format inchangé.
+
+### 2026-12-18 — SOL-07, injection erreurs stockage
+- PR #8 intégrée. PR #10 sol/07-save-fault-tests : injection QuotaExceededError sur principal puis secondaire, vérification des copies et rechargement. Assertion de reprise alignée sur crowdCap (Astra a porté le scénario à 3000). Aucun changement moteur. CI du nouveau commit à vérifier avant fusion.
