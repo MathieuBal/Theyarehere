@@ -699,6 +699,9 @@ function start(n,saved,endless=false){
   castButton.hidden=!battle.book&&!battle.pl;
   castButton.classList.toggle('bookMeter',!!battle.book);
   castButton.disabled=false;
+  castButton.removeAttribute('aria-busy');
+  castButton.removeAttribute('aria-pressed');
+  castButton.removeAttribute('aria-label');
   if(battle.book)castButton.innerHTML='<span>Grimoire · <b id="manaText"></b></span><i><em id="manaFill"></em></i>';
   else
   if(battle.pl)$('enchant').innerHTML=icon(v.equippedPower)+'<span id="spellName"></span>';
@@ -727,6 +730,8 @@ function hud(){
     castButton.disabled=!!castPending;
     castButton.setAttribute('aria-busy',String(!!castPending));
     set($('manaText'),castPending?'En cours…':Math.floor(s.mana)+' / '+battle.meter.max+' mana');
+    const manaLabel='Ouvrir le grimoire · '+Math.floor(s.mana)+' sur '+battle.meter.max+' mana'+(castPending?' · lancement en cours':'');
+    if(castButton.getAttribute('aria-label')!==manaLabel)castButton.setAttribute('aria-label',manaLabel);
     $('manaFill').style.width=(s.mana/battle.meter.max*100)+'%';
     if(pointer?.sign){const k=pointer.sign;set($('hint'),powers[k].name+' · '+battle.book[k].cost+' mana · '+(s.mana>=battle.book[k].cost?'relâche pour lancer':'mana insuffisante'));return}
   }else if(battle.pl){
