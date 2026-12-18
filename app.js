@@ -216,7 +216,7 @@ function options(){
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
     '<button id="exportSave">Exporter la sauvegarde</button><button id="reset" class="danger">Réinitialiser la partie</button><button id="close">Fermer</button>');
   const density=Siege.hordeLimit(v.wide);
-  $('box').insertAdjacentHTML('afterbegin','<button id="wide">Densité niv. 14+ · '+fmt(density)+' ennemis</button><small>Appuie pour changer le plafond de la prochaine expédition.'+(density>900?' Plus d’ennemis à la fois augmente la difficulté. Reviens à 900 pour alléger le front.':'')+'</small>');
+  $('sfx').insertAdjacentHTML('afterend','<button id="wide">Densité niv. 14+ · '+fmt(density)+' ennemis</button><small>Appuie pour changer le plafond de la prochaine expédition.'+(density>900?' Plus d’ennemis à la fois augmente la difficulté. Reviens à 900 pour alléger le front.':'')+'</small>');
   $('wide').onclick=()=>{v.wide=density===900?true:density===1200?1800:density===1800?Siege.MAX_HORDE:false;save();options();$('wide').focus()};
   $('close').onclick=closeBox;
   $('sfx').onclick=()=>{v.sound=!v.sound;save();options()};
