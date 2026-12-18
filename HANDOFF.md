@@ -147,3 +147,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 
 ### 2026-12-18 — SOL-07, injection erreurs stockage
 - PR #8 intégrée. PR #10 sol/07-save-fault-tests : injection QuotaExceededError sur principal puis secondaire, vérification des copies et rechargement. Assertion de reprise alignée sur crowdCap (Astra a porté le scénario à 3000). Aucun changement moteur. CI du nouveau commit à vérifier avant fusion.
+
+### 2026-12-18 — SOL-08, focus menus
+- SOL-07 PR #10 : Node vert sur dernier SHA, Chromium en cours. Non fusionnée.
+- SOL-08 branche sol/08-modal-focus, PR https://github.com/MathieuBal/Theyarehere/pull/11 : app.js, focus premier bouton actif et retour au déclencheur visible à fermeture, conservation à travers sous-menus. Tests clavier et CI à vérifier. Aucun changement gameplay.
