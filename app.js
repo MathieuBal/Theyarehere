@@ -259,13 +259,32 @@ function confirmReset(keep){
   $('confirm').onclick=()=>{
     if(keep){if(!Siege.ascend(v))return}
     else{v=Siege.village();speed=1;tab='village';save(true);if(blocked)return}
-    closeBox();show('village');if(keep)prestige();
+    animateVillage(null);closeBox();show('village');if(keep)prestige();
   };
 }
 $('home').querySelector('h1').insertAdjacentHTML('afterbegin',icon('crest'));
 $('nav').innerHTML=Object.entries(tabs).map(([k,t])=>'<button data-tab="'+k+'">'+icon(t[2])+t[1]+'</button>').join('');
 $('nav').onclick=e=>{const el=e.target.closest('button');if(el){if(el.dataset.tab==='missions'&&tab!=='missions')missionPage=0;show(el.dataset.tab)}};
+// Horloge visuelle séparée de la simulation et des sauvegardes.
+let villageEvent=null;
+function animateVillage(kind,site=null){
+  villageEvent=kind&&!stillVillage.matches?{kind,site,age:0,last:null}:null;
+  panAt=0;
+}
+function villageMoment(t){
+  if(!villageEvent)return null;
+  const e=villageEvent;
+  if(stillVillage.matches){animateVillage(null);return null}
+  if(tab!=='village'){e.last=null;return null}
+  if(!$('modal').hidden&&!promenade){e.last=null;return e}
+  if(e.last!==null)e.age+=Math.min(.2,Math.max(0,t-e.last)/1000);
+  e.last=t;
+  if(e.age>=(e.site?6:11)){animateVillage(null);return null}
+  return e;
+}
 function show(k,keepScroll=false){
+  const reason=battle?.s.result?.reason;
+  if(k==='village'&&!trial&&!battle?.s.front?.endless&&(reason==='win'||reason==='loss'))animateVillage(reason);
   if(!trial)Siege.learn(v);
   const pos=keepScroll?$('content').scrollTop:0;
   disconnect();cancelGesture();tab=k;view?.dispose();view=null;battle=null;paused=false;
@@ -392,7 +411,10 @@ $('explore').onclick=()=>{
   }
   for(const btn of view.nextElementSibling.children)btn.onclick=()=>center(+btn.dataset.walk);
   $('leaveWalk').onclick=closeBox;
-  fitWalk();center(1,true);
+  fitWalk();
+  if(villageEvent?.site){
+    view.scrollLeft=World.plotPosition(villageEvent.site)*view.scrollWidth-view.clientWidth/2;
+  }else center(1,true);
   $('leaveWalk').focus({preventScroll:true});
 };
 function endWalk(){
@@ -435,7 +457,7 @@ function vaultMenu(){
   modal('Trésorerie','Ressources',html+'<button id="cancel">Retour au village</button>');
   $('cancel').onclick=closeBox;
   for(const btn of $('box').querySelectorAll('[data-vault]'))btn.onclick=()=>{
-    if(Siege.improve(v,btn.dataset.vault)){closeBox();show('village',true);vaultMenu();tone(790,.2)}
+    if(Siege.improve(v,btn.dataset.vault)){animateVillage(btn.dataset.vault==='built'?'build':'upgrade','vault');closeBox();show('village',true);vaultMenu();tone(790,.2)}
   };
   if(t.size){
     $('less').onclick=()=>{t.extra=Math.max(0,t.extra-1);save();vaultMenu()};
@@ -468,7 +490,7 @@ function gestureMenu(){
   modal('Autel du Geste','Quartier des arcanes',html+'<button id="cancel">Retour au village</button>');
   $('cancel').onclick=closeBox;
   for(const btn of $('box').querySelectorAll('[data-gesture]'))btn.onclick=()=>{
-    if(Siege.improveGesture(v,btn.dataset.gesture)){closeBox();show('village',true);gestureMenu();tone(790,.2)}
+    if(Siege.improveGesture(v,btn.dataset.gesture)){animateVillage(btn.dataset.gesture==='built'?'build':'upgrade','gesture');closeBox();show('village',true);gestureMenu();tone(790,.2)}
   };
 }
 function purchase(k){
@@ -489,6 +511,7 @@ function purchase(k){
   $('cancel').onclick=closeBox;
   function buy(id){
     if(!Siege.build(v,k,id))return;
+    animateVillage(id?'upgrade':'build',k);
     closeBox();show('village',true);tone(950,.28);
     if(id)purchase(k);else toast(t.building+' disponible');
   }
@@ -691,7 +714,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0280');
+    const w=simulation=new Worker('campaign-worker.js?v=0290');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -748,7 +771,7 @@ function chooseCamera(mode){
 $('lens').onclick=()=>{if(battle&&!paused&&!pointer&&!castPending)chooseCamera((cameraMode+1)%3)};
 function start(n,saved,endless=false){
   if(n<1||n>v.maxLevel)return;
-  disconnect();
+  animateVillage(null);disconnect();
   cancelGesture();closeBox();main.classList.add('playing');$('toast').hidden=true;
   $('game').hidden=false;$('home').hidden=true;
   view?.dispose();battle=new Battle(v,n,saved,trial?73917:1+Math.floor(Math.random()*2147483646),{grimoire:!trial,endless,wide:v.wide});view=World.battlefield($('battle'),battle,{renderer:new URLSearchParams(location.search).get('renderer')==='canvas'?'canvas':'auto'});
@@ -1111,7 +1134,12 @@ function frame(t){
   if(!battle){
     if(document.hidden)return;
     if(t>=panAt){
-      pan(stillVillage.matches?0:t/1000);copyVillage();
+      const event=villageMoment(t);
+      const label=event?.site?(troops[event.site]?.building||(event.site==='vault'?'Trésorerie':'Autel du Geste')):
+        event?.kind==='win'?'Défilé de victoire':event?.kind==='loss'?'Réparation de la porte':null;
+      set($('region'),label||'Valbrume · Niveau '+v.maxLevel);
+      $('village').style.objectPosition=event?.site?Math.round(World.plotPosition(event.site)*100)+'% 83%':'';
+      pan(stillVillage.matches?0:t/1000,event);copyVillage();
       panAt=t+(stillVillage.matches?1000:promenade?50:75);
     }
     return;
