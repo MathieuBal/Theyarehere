@@ -470,6 +470,17 @@ function shopBack(){
   $('cancel').textContent=walkReturn?'Retour à la promenade':'Retour au village';
   $('cancel').onclick=returnFromShop;
 }
+function activityPosition(){
+  if(stillVillage.matches)return null;
+  if(villageEvent?.site)return World.plotPosition(villageEvent.site);
+  if(villageEvent)return .5;
+  return World.festivalPosition(villageTime);
+}
+function refreshSceneButton(){
+  const button=$('walkActivity');
+  const inactive=activityPosition()===null;
+  if(button.disabled!==inactive)button.disabled=inactive;
+}
 function fitWalk(){
   if(!promenade)return;
   const scene=$('walkView');
@@ -484,16 +495,21 @@ $('explore').onclick=()=>openWalk();
 function openWalk(from=null){
   const stops=[['Quartiers',.22],['Place',.43],['Pont',.77]];
   modal('Valbrume',walkCaption, '<div id="walkView" tabindex="0" aria-label="Panorama défilant de Valbrume"><div id="walkStage"><canvas width="1440" height="792" id="walkScene" role="img" aria-label="Habitants de Valbrume"></canvas>'+visitPlots()+'</div></div>'+
-    '<div class="walkStops">'+stops.map(([label],i)=>'<button data-walk="'+i+'">'+label+'</button>').join('')+'</div>'+
+    '<div class="walkStops">'+stops.map(([label],i)=>'<button data-walk="'+i+'">'+label+'</button>').join('')+'<button id="walkActivity" aria-label="Centrer la scène en cours">Scène</button></div>'+
     '<small class="walkHint">Touche ◆ pour gérer ou + pour construire.</small><button id="leaveWalk">Retour au village</button>');
   $('box').classList.add('walking');
   const view=$('walkView');
   promenade=$('walkScene').getContext('2d');
   copyVillage();
-  function center(i,instant=false){
-    view.scrollTo({left:stops[i][1]*view.scrollWidth-view.clientWidth/2,behavior:instant||stillVillage.matches?'instant':'smooth'});
+  function center(x,instant=false){
+    view.scrollTo({left:x*view.scrollWidth-view.clientWidth/2,behavior:instant||stillVillage.matches?'instant':'smooth'});
   }
-  for(const btn of view.nextElementSibling.children)btn.onclick=()=>center(+btn.dataset.walk);
+  for(const btn of view.nextElementSibling.querySelectorAll('[data-walk]'))btn.onclick=()=>center(stops[+btn.dataset.walk][1]);
+  $('walkActivity').onclick=()=>{
+    const x=activityPosition();
+    if(x!==null)center(x);
+  };
+  refreshSceneButton();
   $('leaveWalk').onclick=closeBox;
   for(const btn of view.querySelectorAll('[data-plot]'))btn.onclick=()=>{
     const k=btn.dataset.plot;
@@ -506,7 +522,7 @@ function openWalk(from=null){
   if(from)view.scrollLeft=from.x*view.scrollWidth-view.clientWidth/2;
   else if(villageEvent?.site){
     view.scrollLeft=World.plotPosition(villageEvent.site)*view.scrollWidth-view.clientWidth/2;
-  }else if(villageEvent)center(1,true);
+  }else if(villageEvent)center(.5,true);
   else view.scrollLeft=.32*view.scrollWidth-view.clientWidth/2;
   const target=from&&view.querySelector('[data-plot="'+from.key+'"]');
   (target||$('leaveWalk')).focus({preventScroll:true});
@@ -840,7 +856,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0330');
+    const w=simulation=new Worker('campaign-worker.js?v=0331');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -1270,7 +1286,10 @@ function frame(t){
       walkCaption=pan(villageTime,event,stillVillage.matches);
       const activity=tab==='village'&&walkCaption.split(' · ')[1];
       set($('region'),label||activity||'Valbrume · Niveau '+v.maxLevel);
-      if(promenade)set($('box').querySelector('.eyebrow'),walkCaption);
+      if(promenade){
+        set($('box').querySelector('.eyebrow'),label||walkCaption);
+        refreshSceneButton();
+      }
       copyVillage();
       panAt=t+(stillVillage.matches?1000:30);
     }

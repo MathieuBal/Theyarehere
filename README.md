@@ -1,6 +1,6 @@
-# They Are Here · Valbrume 0.33
+# They Are Here · Valbrume 0.33.1
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0330`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0331`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
 
 ## Mode admin local
 
@@ -16,7 +16,7 @@ Les améliorations successives gardent la ligne achetée au même endroit dans l
 
 Valbrume utilise un rendu vectoriel en cel-shading. Chaque bâtiment conserve sa propre parcelle à tous les rangs. Les améliorations changent ses ornements. Les habitants empruntent des chemins fixes à vitesse régulière, y compris pendant les défilés. La caméra du village reste fixe lors des travaux. La promenade permet de se rapprocher du chantier.
 
-Depuis le village, touche **Explorer** pour agrandir le panorama. Sur téléphone, fais glisser la scène ou utilise les boutons Quartiers, Place et Pont. Quand tout le village tient à l’écran, la vue complète remplace les boutons de déplacement. Retour au village ou Échap ferme la promenade.
+Depuis le village, touche **Explorer** pour agrandir le panorama. Sur téléphone, fais glisser la scène ou utilise les boutons Quartiers, Place et Pont. Le bouton **Scène** centre la vue sur le spectacle, le chantier ou le retour des troupes. Il se grise pendant les pauses. La caméra garde ensuite le cadrage choisi. Quand tout le village tient à l’écran, la vue complète remplace les boutons de déplacement. Retour au village ou Échap ferme la promenade.
 
 Dans la promenade, touche **◆** pour consulter un bâtiment ou **+** pour voir une construction disponible. Les emplacements militaires encore verrouillés restent sans bouton. Seule la validation de l’achat dépense l’or. Le bouton de retour ou Échap retrouve le même cadrage. Les fiches de la Caserne, de la Trésorerie et de l’Autel du Geste utilisent les mêmes règles que dans le village.
 

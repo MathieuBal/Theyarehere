@@ -35,3 +35,14 @@ test('Chaque cycle propose toutes les animations sans répétition, même entre 
     assert.equal(cycle.size,festivities.length);
   }
 });
+test('La caméra vise la scène visible et se désactive entre deux spectacles',()=>{
+  const {festivalPosition}=require('../world.js');
+  for(let i=0;i<festivities.length;i++){
+    const t=i*20,k=festival(i);
+    assert.equal(festivalPosition(t+16),null);
+    if(k===1){
+      assert.equal(festivalPosition(t+5),340/480);
+      assert.equal(festivalPosition(t+10),140/480);
+    }else assert.equal(festivalPosition(t+8),(k===0?350:[2,4,7].includes(k)?264:215)/480);
+  }
+});

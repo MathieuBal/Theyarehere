@@ -77,7 +77,26 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
         assert.equal(await p.innerText('#modalTitle'),'Lames');
         await p.keyboard.press('Escape');
         assert.ok(await p.evaluate(x=>Math.abs($('walkView').scrollLeft-x)<=1&&document.activeElement.dataset.plot==='blade',position));
-        await p.tap('[data-walk="2"]');
+        await p.evaluate(()=>{villageTime=17;panAt=0});
+        await p.waitForFunction(()=>$('walkActivity').disabled);
+        await p.evaluate(()=>{villageTime=5;panAt=0});
+        await p.waitForFunction(()=>!$('walkActivity').disabled);
+        assert.ok(await p.evaluate(x=>Math.abs($('walkView').scrollLeft-x)<=1,position));
+        // Attendre la fin du défilement natif avant de commander le suivant.
+        async function tapStop(selector){
+          await p.evaluate(()=>{
+            window.walkSettled=false;
+            $('walkView').addEventListener('scrollend',()=>window.walkSettled=true,{once:true});
+          });
+          await p.tap(selector);
+          await p.waitForFunction(()=>window.walkSettled);
+        }
+        await tapStop('#walkActivity');
+        await p.waitForFunction(()=>{
+          const el=$('walkView');
+          return Math.abs(el.scrollLeft+el.clientWidth/2-World.festivalPosition(villageTime)*el.scrollWidth)<2;
+        });
+        await tapStop('[data-walk="2"]');
         await p.waitForFunction(()=>{
           const el=$('walkView');
           return Math.abs(el.scrollLeft+el.clientWidth/2-.77*el.scrollWidth)<2;
@@ -86,10 +105,10 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
         const center=await p.evaluate(()=>walkReturn.x);
         assert.ok(await p.isDisabled('[data-vault=built]'));
         await p.tap('#cancel');
-        assert.ok(await p.evaluate(x=>{
+        await p.waitForFunction(x=>{
           const el=$('walkView');
           return el.scrollLeft>400&&Math.abs(el.scrollLeft+el.clientWidth/2-x*el.scrollWidth)<=1;
-        },center));
+        },center);
         await p.tap('[data-plot=gesture]');
         assert.ok(await p.isDisabled('[data-gesture=built]'));
         await p.tap('#cancel');
