@@ -52,6 +52,18 @@ const World=(()=>{
   const plotPosition=key=>plots.find(([id])=>id===key)?.[1]/480;
   const seasonNames=['Printemps','Été','Automne','Hiver'];
   const festivalSeed=Date.now()>>>0;
+  const festivities=['Voiliers sur le lac','Montgolfières','Jonglage sur la place','Duel de la garde','Partie de balle','Bal du marché'];
+  // Un tirage par cycle, indépendant de la sauvegarde et des tirages de combat.
+  function festival(slot){
+    const cycle=Math.floor(slot/festivities.length),pick=rng(festivalSeed+Math.imul(cycle,32452843));
+    const order=[2,3,4,5];
+    for(let i=3;i>0;i--){
+      const j=Math.floor(pick()*(i+1));
+      [order[i],order[j]]=[order[j],order[i]];
+    }
+    const sky=pick()<.5?0:1;
+    return [order[0],order[1],sky,order[2],order[3],1-sky][slot%6];
+  }
   // Distance parcourue en unités de décor, y compris au demi-tour et après une pause.
   function itinerary(points,speed,wait=1){
     const distances=[0];
@@ -375,6 +387,17 @@ const World=(()=>{
           if(role==='smith')rect(-3,-11,7,4,'#899fae',ink);else line(wood,1.5,-2,-3,2,-3);
           c.restore();
         }
+        if(role==='fan'||role==='juggler'){
+          for(const d of [-1,1]){
+            const h=-8-(role==='fan'?5:d*2)*action;
+            line(tint,2.2,d*2,-8,d*6,h);oval(d*6,h,1.3,1.3,'#fcbd81',wood,.45);
+          }
+          return;
+        }
+        if(role==='drummer'){
+          rect(0,-8,8,6,'#de5445',ink);oval(4,-8,4,1.5,cream,ink);
+          for(const d of [-1,1])line(wood,1,1,-10,4+d*2,-10+d*action*2);
+        }
         oval(3,-7+stride,1.4,1.4,'#fcbd81',wood,.45);
       });
     }
@@ -391,12 +414,56 @@ const World=(()=>{
       rect(r-16,y-lift-7,13,6,'#df9f51',wood);
       person(l+5,y-h/4,1,0,'#e69035','smith',Math.max(0,cos(age*6))**4);
     }
-    function celebration(t,night){
-      const slot=Math.floor(t/24),p=t%24;
-      if(p>14)return '';
-      const pick=rng(festivalSeed+Math.imul(slot,32452843));pick();
-      const boats=pick()<.5;
-      c.save();c.globalAlpha=clamp(Math.min(p,14-p),0,1);
+    // Le public rejoint la place, réagit au spectacle puis se disperse.
+    function square(kind,p,people){
+      const x=kind===2||kind===4?264:215,y=x===215?166:232;
+      const arrive=clamp(Math.min(p,16-p)/3,0,1),u=clamp(p-3,0,10);
+      const live=clamp(Math.min(u,10-u)*2,0,1);
+      const opacity=clamp(arrive*3,0,1);
+      const beat=sin(u*PI*2);
+      function actor(dx,dy,dir,color,role,action=0,move=0){
+        const side=dx<0?-1:1;
+        people.push([x+dx+side*(1-arrive)*19,y+dy+(1-arrive)*4,
+          arrive<1?(p<8?-side:side):dir,arrive<1?sin(p*11):move,color,role,action,opacity]);
+      }
+      for(const d of [-1,1]){
+        const cheer=live*Math.max(0,cos(u*PI*2+d*.3))**4;
+        actor(d*24,4-cheer*3,-d,d===1?'#36bda1':'#ffb34e','fan',cheer);
+      }
+      const red='#e55452',blue='#429ad7';
+      if(kind===2){
+        // Trois lancers croisés, avec une main à chaque extrémité de la parabole.
+        actor(0,0,1,'#9757c8','juggler',beat*live);
+        if(live)for(let i=0;i<3;i++){
+          const q=(u*1.35+2*i/3)%2,h=q%1;
+          const bx=x+(q<1?1:-1)*(h*14-7),by=y-8-4*h*(1-h)*(22+2*i);
+          oval(bx,by,2.4*live,2.4*live,[red,'#ffde42','#48e1fe'][i],ink,.6);
+          oval(bx-.6,by-.8,.75*live,.65*live,cream);
+        }
+      }else if(kind===3){
+        const clash=live*Math.max(0,cos(u*PI*2))**4;
+        for(const d of [-1,1])actor(d*(12-3*clash),0,-d,d===1?blue:red,'sword',.3+.39*clash,beat);
+        if(clash>.6)for(const d of [-1,1])line('#ffdf53',1.5,x-3*d,y-15,x+3*d,y-9);
+      }else if(kind===4){
+        for(const d of [-1,1])actor(d*17,-2,-d,d===1?red:blue,'player',0,live*beat);
+        if(live){
+          const h=u%1,bx=x+(Math.floor(u)%2?1:-1)*(14-28*h);
+          oval(bx,y,3*live,1,'#2c274755');
+          oval(bx,y-5-4*h*(1-h)*16,3*live,3*live,cream,ink);
+          oval(bx+sin(u*10),y-5-4*h*(1-h)*16,1.3*live,1.3*live,red);
+        }
+      }else{
+        const a=u*PI*.6;
+        for(const d of [-1,1])actor(d*13*cos(a),d*7*sin(a)-Math.abs(beat)*2,-d*Math.sign(cos(a)||1),d===1?red:blue,'fan',live,beat);
+        actor(0,-10,1,'#e69039','drummer',live*beat);
+      }
+    }
+    function celebration(t,night,people){
+      const p=t%20,kind=festival(Math.floor(t/20));
+      if(p>=16)return '';
+      if(kind>=2){square(kind,p,people);return festivities[kind]}
+      const boats=kind===0;
+      c.save();c.globalAlpha=clamp(Math.min(p,16-p),0,1);
       if(boats){
         for(let i=0;i<3;i++){
           const x=350+sin(t*.46+i)*8,y=95+p*4-i*18;
@@ -414,7 +481,7 @@ const World=(()=>{
           if(night)light(x,y+10,9,'#ffd77c99');
         }
       }
-      c.restore();return boats?'Voiliers sur le lac':'Montgolfières';
+      c.restore();return festivities[kind];
     }
     return (t,event=null,quiet=false)=>{
       const phase=t*tau/120,night=clamp((sin(phase)-.06)*1.6,0,1);
@@ -567,6 +634,7 @@ const World=(()=>{
       for(const {k,x,y,w} of sites)if(event?.site===k&&age<6){
         c.globalAlpha=clamp((6-age)*2,0,1);works(x,y,w,age);c.globalAlpha=1;
       }
+      const happening=quiet?'':celebration(t,night,people);
       people.sort((x,y)=>x[1]-y[1]);for(const p of people){
         person(...p);
         if(night&&p[5]==='guard'){
@@ -612,8 +680,7 @@ const World=(()=>{
         c.globalAlpha=night*(.5+.5*sin(t*2+j));oval(86+j*22+sin(t+j)*6,174+j*19%74,1,1,'#f9ff88');
       }
       c.globalAlpha=1;
-      const happening=quiet||event?'':celebration(t,night);
-      return seasonNames[season]+(happening?' · '+happening:'');
+      return seasonNames[season]+(happening&&!event?' · '+happening:'');
     };
   }
   function landscape(b){
@@ -1418,6 +1485,6 @@ const World=(()=>{
       dispose(){if(!disposed){disposed=true;releaseLayers()}}
     };
   }
-  return {panorama,paths,plots,plotPosition,battlefield,sprite,qualityController,cameraFrame,visibleRange};
+  return {panorama,festival,festivities,paths,plots,plotPosition,battlefield,sprite,qualityController,cameraFrame,visibleRange};
 })();
 if(typeof module!=='undefined')module.exports=World;
