@@ -95,3 +95,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 ### 2026-12-18 — SOL-05, correction environnement
 - Runs 50281965963 et 50281956580 en échec ; job 155090257668 confirme incompatibilité Playwright avec ubuntu26.04-x64 à l'installation Chromium. Tests navigateur non exécutés.
 - Workflow corrigé sur sol/05-browser-ci : runner ubuntu-24.04 explicite. Attendre nouveau run avant fusion. Tests Node du ticket réussis.
+
+### 2026-12-18 — SOL-04, couverture HUD équipé
+- Ajout dans tests/browser.cjs sur sol/04-mobile-hud (48acb47f4b1b6b7a1ec4f98b67abd50cae887288) : vérifie débordement des commandes et libellé de sort équipé sur 320/375/390px et paysage 844x390 ; restaure viewport avant geste.
+- SOL-05 : deux runs Node verts après correction Ubuntu, runs navigateur 50282345611 et 50282339745 en cours au moment de la revue. Aucun test navigateur confirmé pour SOL-04. PR #3 et #4 non fusionnées.
