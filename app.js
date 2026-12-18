@@ -636,15 +636,17 @@ function hud(){
   if(battle.pl){
     const ready=s.skill<=0&&(v.equippedPower!=='repair'||s.hp<100||battle.s.powerVersion&&!s.ward);
     if(!ready&&aiming)cancelGesture();
-    $('enchant').disabled=!ready;
+    $('enchant').disabled=!ready||castPending;
     $('enchant').classList.toggle('aiming',aiming);$('enchant').setAttribute('aria-pressed',String(aiming));
-    set($('spellName'),(aiming?'Annuler · ':'')+powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':battle.s.swipeVersion&&!aiming?' · Viser':''));
+    $('enchant').setAttribute('aria-busy',String(castPending));
+    set($('spellName'),castPending?powers[v.equippedPower].name+' · En cours…':(aiming?'Annuler · ':'')+powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':battle.s.swipeVersion&&!aiming?' · Viser':''));
   }
   if(battle.s.swipeVersion){
     $('gestureStatus').style.setProperty('--charge',Math.floor(s.swipeCredit*50)+'%');
     const support=battle.hl&&s.tactics?.readyAt!==undefined&&s.army.some(a=>a.k==='hero'&&a.hp>0)
       ?' · Soutien '+(s.tactics.readyAt>s.t?Math.ceil(s.tactics.readyAt-s.t)+' s':'prêt'):'';
     set($('gestureStatus'),(s.swipeHits?'Geste · '+fmt(Math.round(s.swipeDamage))+' dégâts · '+s.swipeKills+' élim.':'Geste · '+rate(battle.gestureSpec.damage)+' dégâts par coup')+support);
+    if(castPending){set($('hint'),'Lancement en cours · confirmation du moteur.');return}
     if(aiming){
       const key=v.equippedPower;
       if(battle.pl>=2&&s.front&&runeHints[key]&&!quick?.drag){
