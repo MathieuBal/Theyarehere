@@ -289,3 +289,9 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 #practice{display:block;width:100%;height:130px;touch-action:none;user-select:none;cursor:crosshair}
 #feedback{position:absolute;bottom:4px;left:0;right:0;text-align:center;pointer-events:none;color:#b4eaff;font-size:12px;text-shadow:0 1px 3px #001}
 #box .counterTip{border-left:3px solid #78d4f7;background:#13243e;color:#d4edf9;text-align:left;padding:8px 11px;border-radius:4px 10px 10px 4px;font-size:13px;line-height:1.4;margin:8px 0}
+.bounty{margin:10px 0;padding:10px 12px;border:1px solid #746041;border-radius:12px;background:linear-gradient(115deg,#342e2b,#1a293c);color:#e2ebf5;font-size:12px;text-align:left}
+.bounty div{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.bounty b{font-size:13px}
+.bounty strong,#box .paidBounty{color:#ffe09a}
+.bounty progress{display:block;width:100%;height:8px;margin:6px 0;accent-color:#ffc664}
+#box .paidBounty{font-size:13px;margin:4px 0 10px}

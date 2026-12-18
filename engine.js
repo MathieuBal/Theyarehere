@@ -140,6 +140,19 @@ const Siege = (() => {
   const gemChance=(limit,rank=0)=>Math.min(.002,20/limit)*clamp(rank,0,10)/10;
   const eliteCount=(n,limit)=>n<7||limit<1000?0:Math.min(4,1+Math.floor((n-7)/2));
   const eliteAt=(n,limit,i)=>{const count=eliteCount(n,limit);return Array.from({length:count},(_,j)=>Math.floor(limit*(.35+.45*j/Math.max(1,count-1)))).includes(i)};
+  // Un contrat par front, sans renouvellement après prestige.
+  const contracts={
+    3:{step:75,gold:90,count:4},
+    4:{step:150,gold:160,count:4},
+    7:{step:650,gold:850,count:8}
+  };
+  function contract(v,n){
+    const c=contracts[n];
+    if(!c||n!==v.maxLevel)return null;
+    const value=v.records[n]?.claimed?.contract??0,limit=c.step*c.count;
+    if(!Number.isSafeInteger(value)||value<0||value>=limit)return null;
+    return {...c,value,limit,left:c.step-value%c.step};
+  }
   const challenges=[['kill10','Éliminer 10 % de la horde',5,.1],['kill25','Éliminer 25 % de la horde',5,.25],['kill50','Éliminer 50 % de la horde',10,.5],['kill75','Éliminer 75 % de la horde',10,.75],['first','Première victoire',10],['clean','Victoire sans brèche',15],['basic','Gagner sans héros ni sort lancé',20]];
   const dropRate=v=>50+5*v.vault.chance;
   const incomeScale=n=>Math.min(1,Math.sqrt(1600/Math.min(40000,100*2**(n-1))));
@@ -564,6 +577,7 @@ const Siege = (() => {
         if(!options.capacity)this.s.front={weather:climate(n),endless:!!options.endless&&n>=10&&v.maxLevel>=10,cycle:1,echoes:[],shield:0,runic:0};
         this.s.tactics={mark:null,combos:0,damage:0,signals:0,stops:0,links:0,readyAt:0};
       }
+      if(!saved&&this.s.front&&!this.s.front.endless&&contract(v,n))this.s.front.contract=true;
       if(!saved&&this.s.front&&n>=4){
         this.s.tactics.rallies=[];
         this.s.tactics.savedTime=0;
@@ -1152,6 +1166,13 @@ const Siege = (() => {
       }
       const rec=v.records[this.n]??={tries:0,best:-1,claimed:{}};
       rec.claimed??={};rec.tries++;rec.last=s.hp;rec.kills=s.kills;
+      const c=s.front?.contract&&s.hordeMode&&contract(v,this.n);
+      if(c&&(win||reason==='loss')){
+        const value=Math.min(c.limit,c.value+s.kills);
+        const bonus=(Math.floor(value/c.step)-Math.floor(c.value/c.step))*c.gold;
+        rec.claimed.contract=value;
+        s.front.bounty=bonus;
+      }
       let gems=0;
       // Une seule prime de passage, conservée avec les défis au prestige.
       if(win&&this.n===7&&!rec.claimed.entry){rec.claimed.entry=true;gems+=60}
@@ -1192,6 +1213,7 @@ const Siege = (() => {
         s.coins+=bonus+defense;
         rec.duel=Math.max(previous,pct);
       }
+      if(c&&(win||reason==='loss'))s.coins+=s.front.bounty;
       rec.lastRun={map:s.mapSeed,count:this.limit,seconds:Math.round(s.t),gold:s.coins,reason,breaches:s.breaches,report:s.report};
       v.gems+=gems;v.gold+=s.coins;
       s.result={reason,gems};
@@ -1719,6 +1741,6 @@ const Siege = (() => {
       }
     }
   }
-  return {MAX_HORDE,hordeLimit,slots,learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {contract,MAX_HORDE,hordeLimit,slots,learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

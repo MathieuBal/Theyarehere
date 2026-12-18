@@ -48,6 +48,8 @@ function valid(data){
   if(s.supportVersion!==undefined&&s.supportVersion!==1)return false;
   if(s.front){
     const f=s.front,p=f.prison,m=f.magic;
+    if(f.contract!==undefined&&f.contract!==true||
+       f.bounty!==undefined&&(!f.contract||!s.result||!num(f.bounty)||f.bounty>6800||f.bounty>s.coins))return false;
     if(m!==undefined&&(!m||!Number.isFinite(s.mana)||!Number.isFinite(m.ready)||m.ready<0||m.ready>s.t+8.01||
       !['answers','pushed','signals','defused','ashes'].every(k=>num(m[k]))||
       !['damage','healed','refund'].every(k=>Number.isFinite(m[k])&&m[k]>=0)))return false;
@@ -327,6 +329,14 @@ function counsel(section='academy',unit='blade'){
   };
 }
 
+function bountyPanel(n){
+  const c=Siege.contract(v,n);
+  if(!c||trial)return '';
+  const paid=Math.floor(c.value/c.step);
+  return '<div class="bounty"><div><b>Prime de campagne</b><strong>+'+fmt(c.gold)+' or</strong></div>'+
+    '<progress aria-label="Éliminations pour la prochaine prime" value="'+(c.value%c.step)+'" max="'+c.step+'"></progress>'+
+    '<div><span>Encore '+fmt(c.left)+(c.left===1?' élimination':' éliminations')+'</span><span>'+paid+' / '+c.count+' primes</span></div></div>';
+}
 function village(){
   const built=keys.filter(k=>v.levels[k]).length+Number(v.vault.built)+Number(v.gesture?.built);
   const gs=Siege.gestureStats(v);
@@ -335,6 +345,7 @@ function village(){
   let html='<div class="villageOverview"><div><small>Campagne</small><strong>Niv. '+v.maxLevel+'</strong></div><div><small>Quartiers</small><strong>'+built+' / 7</strong></div><button id="legacy">★ '+v.stars+'<small>Prestige</small></button></div>';
   const journal=Siege.calendar(v),available=journal.day.count===150&&!journal.day.paid||journal.week.count===5&&!journal.week.paid;
   html+='<button id="counsel" class="councilGate">'+icon('swords')+'<span><b>Conseil de Valbrume</b><small>'+(available?'Récompense disponible':'Académie · Reliques · Contrats')+'</small></span><b>›</b></button>';
+  html+=bountyPanel(v.maxLevel);
   if(open.length)html+='<p class="notice">'+open.map(k=>troops[k].building).join(', ')+' · Construction disponible</p>';
   html+=heading('Quartier militaire',''+(built-Number(v.vault.built)-Number(v.gesture?.built))+' / 5')+'<div class="districts">';
   for(const [i,k] of keys.entries()){
@@ -476,6 +487,8 @@ function missions(){
     const r=v.records[n],claimed=r?.claimed||{},done=Siege.challenges.filter(([id])=>claimed[id]).length;
     const remaining=Siege.challenges.reduce((sum,[id,,value])=>sum+(claimed[id]?0:value),0);
     html+='<div class="mission '+(n===v.maxLevel?'currentMission':'')+'"><div class="line between"><div><div class="eyebrow">Niveau '+n+(n===v.maxLevel?' · Front actuel':'')+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n,v))+' créatures'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
+    const contractPanel=bountyPanel(n);
+    if(contractPanel)html+=contractPanel+'<small class="missionRecord">Tes éliminations se cumulent entre les essais de ce niveau. La retraite ne compte pas. Chaque prime est versée une seule fois, même après un prestige.</small>';
     if(n===v.maxLevel&&n>=6)html+='<small class="missionRecord">En cas de défaite, jusqu’à 450 or de soutien selon les éliminations.</small>';
     if(r?.lastRun)html+='<small class="missionRecord">Dernier essai · '+fmt(r.lastRun.gold)+' or · '+r.lastRun.seconds+' s · '+(r.lastRun.reason==='win'?'Victoire':r.lastRun.reason==='loss'?'Défaite':'Retraite')+'</small>';
     const [sky,effect]=Siege.seasons[Siege.climate(n)];
@@ -642,7 +655,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0260');
+    const w=simulation=new Worker('campaign-worker.js?v=0270');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -1024,17 +1037,23 @@ function result(){
   const comboReport=s.tactics?.combos?'<p class="gestureReport">Frappes coordonnées · '+fmt(s.tactics.combos)+' · +'+rate(s.tactics.damage)+' dégâts</p>':'';
   const spellReport=ps?.casts?'<p class="gestureReport">Pouvoir · '+fmt(ps.casts)+' lancement(s)'+(ps.hits?' · '+fmt(Math.round(ps.damage))+' dégâts · '+fmt(ps.kills)+' éliminations':'')+(ps.healed||ps.prevented?' · '+fmt(ps.healed)+' PC restaurés · '+fmt(ps.prevented)+' PC protégés':'')+'</p>':'';
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
-  const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
+  const building=trial?null:keys.find((key,i)=>i<v.maxLevel&&!v.levels[key]);
+  const missing=building?quote(v,building)-v.gold:0;
+  const shortcut=building&&missing<=0?'<button id="reviewBuild">Voir la construction · '+troops[building].building+'</button>':'';
+  const tip=building?(missing>0?'Il manque '+fmt(missing)+' or pour construire le bâtiment « '+troops[building].building+' ».':'Tu peux construire le bâtiment « '+troops[building].building+' » pour '+fmt(quote(v,building))+' or.'):win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
   if(s.front?.endless){
     modal('Veille terminée','Vague '+s.front.cycle,magicReport(s)+'<p>'+fmt(s.kills)+' éliminations · '+s.breaches+' brèches</p><p>Record · '+fmt(v.survival||0)+' éliminations</p><div class="prize">'+currency(s.coins)+'</div>'+reportView(s.report,n)+'<button id="backVillage">Retour au village</button><button id="next">Rejouer la survie</button>');
     $('backVillage').onclick=()=>show('village');$('next').onclick=()=>start(10,null,true);return;
   }
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n,!s.mapVersion),
-    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+aid+runes+comboReport+supportReport+spellReport+detail+reportView(s.report,n)+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
+    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+aid+runes+comboReport+supportReport+spellReport+detail+reportView(s.report,n)+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div>'+
+    (s.front?.bounty?'<p class="paidBounty">Dont '+fmt(s.front.bounty)+' or de prime de campagne</p>':'')+
+    (!win&&s.front?.contract?bountyPanel(n):'')+'<p>'+tip+'</p>'+shortcut+'<button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   if(trial){
     trialControls();$('backVillage').textContent='Quitter l’essai';$('next').textContent='Rejouer l’essai';
     $('backVillage').onclick=()=>location.replace('./');$('next').onclick=()=>location.reload();return;
   }
+  if(shortcut)$('reviewBuild').onclick=()=>{show('village');if(!blocked)purchase(building)};
   $('backVillage').onclick=()=>{closeBox();show('village')};
   $('next').onclick=()=>start(win?n+1:n);
   tone(win?830:133,.6,'triangle',.08);
