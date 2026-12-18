@@ -91,3 +91,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 ### 2026-12-18 — SOL-05, CI navigateur
 - SOL-04 : trois runs Node réussis (50281736763, 50281730744, 50281719053). Pas de validation visuelle.
 - SOL-05 : workflow browser.yml sur sol/05-browser-ci, PR https://github.com/MathieuBal/Theyarehere/pull/4 ; Playwright 1.58.2, Chromium, script browser.cjs existant. Premier run à vérifier. Pas de Safari ni appareil réel. PR #1 et #3 restent non fusionnées.
+
+### 2026-12-18 — SOL-05, correction environnement
+- Runs 50281965963 et 50281956580 en échec ; job 155090257668 confirme incompatibilité Playwright avec ubuntu26.04-x64 à l'installation Chromium. Tests navigateur non exécutés.
+- Workflow corrigé sur sol/05-browser-ci : runner ubuntu-24.04 explicite. Attendre nouveau run avant fusion. Tests Node du ticket réussis.
