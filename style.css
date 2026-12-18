@@ -259,3 +259,32 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 #box .chosen{border-color:#f6cb75;color:#ffdf92;background:#44384a;opacity:1}
 #box .plan{text-align:left;padding:12px 14px;line-height:1.4}
 #box .plan progress{width:100%;accent-color:#70dbbe;display:block;margin:7px 0 2px}
+
+/* Compact combat HUD: allow spell labels to wrap instead of widening the field. */
+.spells button,#reserve{min-width:0}
+#spellName{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+#enchant>.icon{flex-shrink:0}
+@media(max-width:365px){
+  .spells{gap:6px}
+  #reserve{gap:6px}
+  #reserve .charges{gap:3px}
+  #reserve .charges span{width:20px}
+}
+
+/* Grimoire */
+#enchant.bookMeter{display:grid;align-content:center;gap:4px;padding:4px 8px;color:#e3f7ff;background:linear-gradient(150deg,#183a61,#261d49);border-color:#5e90cb;line-height:1.15;font-size:12px}
+.bookMeter i{display:block;height:6px;border-radius:8px;overflow:hidden;background:#080e1c}
+.bookMeter em{display:block;height:100%;background:linear-gradient(90deg,#845cff,#56cafa,#a2ffff);border-radius:8px}
+.runeHead{display:flex;align-items:center;text-align:left;gap:12px;margin:12px 0;padding:10px;border:1px solid #536387;border-radius:16px;background:radial-gradient(circle at 15% 50%,#284569,#101b30 55%)}
+.runeHead small{display:block;font-size:12px;margin-top:5px;color:#b1defc}
+.glyph{width:80px;flex-shrink:0;filter:drop-shadow(0 0 5px #7cbfff85)}
+.glyph polyline{fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:.22}
+.glyph .ink{opacity:1;stroke-dasharray:1;animation:drawGlyph 2.8s ease-in-out infinite}
+@keyframes drawGlyph{0%,10%{stroke-dashoffset:1}78%,100%{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.glyph .ink{animation:none}}
+.bookTabs{display:flex;flex-wrap:wrap;gap:4px}
+#box .bookTabs button{flex:1;width:auto;font-size:12px;padding:5px;margin:0;min-height:40px}
+.bookTabs .selected{color:#fff3bd;border-color:#ffc861}
+.inkPad{position:relative;border:1px dashed #5985aa;border-radius:15px;overflow:hidden;background:radial-gradient(#466486 1px,transparent 1px) center/18px 18px,#0b172a}
+#practice{display:block;width:100%;height:130px;touch-action:none;user-select:none;cursor:crosshair}
+#feedback{position:absolute;bottom:4px;left:0;right:0;text-align:center;pointer-events:none;color:#b4eaff;font-size:12px;text-shadow:0 1px 3px #001}

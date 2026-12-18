@@ -1,5 +1,5 @@
 'use strict';
-importScripts('engine.js?v=0200','campaign-sync.js?v=0200');
+importScripts('engine.js?v=0210','campaign-sync.js?v=0210');
 let b,rate=1,prev,debt=0,timer,pool=[],answers=[],finished=false;
 function pump(){
   if(finished)return;
@@ -27,5 +27,5 @@ self.onmessage=({data:m})=>{
   if(m.type==='return'){pool.push(m.buffer);return}
   if(m.type==='speed'){rate=m.rate;return}
   const ok=CampaignSync.command(b,m);
-  if(m.type==='pack'||m.type==='cast')answers.push({type:m.type,ok});
+  if(m.type==='pack'||m.type==='cast')answers.push(b.book&&m.type==='cast'?{type:m.type,ok,requestId:m.requestId,spell:m.spell,reason:ok?'':!b.book[m.spell]?'unknown':b.s.mana<b.book[m.spell].cost?'mana':'target'}:{type:m.type,ok});
 };

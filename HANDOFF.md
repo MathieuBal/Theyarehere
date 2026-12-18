@@ -1,14 +1,13 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base observée : main, assets v=0200 (0.20). Ce fichier est le point de passage commun entre Sol et Astra 6.3, indépendamment de leur disponibilité.
+Branche de travail `astra/01-grimoire-mana` · base main 01fe3a2 · ressources v=0210. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
-- engine.js : simulation à 40 Hz, bestiaire spécialisé (Berserker, Protecteur, Incendiaire, Nécromancien, Porte-étendard), gestes et sorts.
-- app.js : sauvegarde locale format 3, worker de campagne sous conditions à partir du niveau 7, repli local, un pouvoir équipé avec recharge.
-- index.html : assets v=0200.
-- Le grimoire et le mana sont des travaux à instruire, pas des fonctionnalités confirmées.
-- Aucun test exécuté lors de cette revue documentaire.
+
+- La campagne intègre le grimoire, les gestes directs et la mana. La branche est à valider avant intégration.
+- La sauvegarde format 3 distingue les expéditions 0.20 en cours des nouvelles expéditions avec mana. Le mode d’essai historique reste indépendant.
+- Les contrôles Chromium portent sur des tailles d’écran simulées. Safari sur iPhone reste à mesurer.
 
 ## Répartition
 Sol : audit ciblé, documentation, corrections isolées, ergonomie mobile, lisibilité, tests de régression. Préparer le grimoire et le mana sans modifier leur économie ni le moteur avant validation du contrat.
@@ -17,9 +16,9 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 
 ## File de travail
 - SOL-01 — [Audit grimoire/mana](SOL-01-grimoire-mana.md) : audit statique moteur/UI/worker réalisé ; inventaire des tests et arbitrages à compléter.
-- SOL-02 — Lisibilité des sorts et ergonomie tactile : changements isolés après audit. À faire.
-- SOL-03 — Régressions sauvegarde, gestes, worker et repli Canvas : vérifier les tests existants et compléter les lacunes. À faire.
-- ASTRA-01 — Architecture grimoire/mana et intégration transversale si nécessaire. En attente du contrat.
+- SOL-02 — Lisibilité des sorts et ergonomie tactile : changements isolés après audit. Voir journal de transmission.
+- SOL-03 — Régressions sauvegarde, gestes, worker et repli Canvas : vérifier les tests existants et compléter les lacunes. Voir journal de transmission.
+- ASTRA-01 — Architecture grimoire/mana et intégration transversale si nécessaire. Implémenté sur la branche dédiée, en revue.
 - ASTRA-02 — Simulation de masse, performances et grandes hordes. En attente.
 - ASTRA-03 — Équilibrage global et validation campagne. En attente.
 
@@ -103,3 +102,14 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 ### 2026-12-18 — SOL-05 intégré, validation UI lancée
 - Deux runs Chromium et deux Node réussis sur 6a16d3d3927dc3a0724ad3f74a534ed809443eda. PR #4 fusionnée dans main : 801075e7c4210c2ddde1e4b19cca2f077205ea66.
 - Workflow navigateur identique ajouté à SOL-02 (3d3936812bff0297791b83e0aee10fc349786b3b) et SOL-04 (3ed04d441442b6ebd0a94ea9025b5580c514be4f). Attendre résultats spécifiques avant fusion des PR #1 et #3. Safari et appareil réel non validés.
+
+### 2026-12-18 — ASTRA-01 · Codex · revue
+
+- Départ `main` à `01fe3a2af33bf20f15112b37dda7b9419778c010`. Branche `astra/01-grimoire-mana`, code `55c714c2f2af352c8ed701e00237cf1858f6c810`.
+- Moteur et affichage dans engine.js, app.js, world.js, index.html et style.css. Transport dans campaign-sync.js et campaign-worker.js. Tests dans tests/grimoire.test.cjs, tests/campaign-sync.test.cjs et tests/browser.cjs.
+- La demande de Mathieu remplace la sélection de sort par la reconnaissance au relâchement. Le moteur revalide le signe, la cible, la carte et la réserve. Le même ordre versionné est utilisé localement et dans le worker. Le dernier numéro traité est sauvegardé. Après perte du worker, reprise de la dernière trame publiée sans rejouer les ordres restés sans confirmation.
+- Chaque doublon progresse vers le rang suivant. Plafond XIII. Les sorts restent manuels en auto. Aucun coût de mana pour les frappes ordinaires. Voir README pour les coûts de départ.
+- Attention, la sauvegarde retire la propriété transitoire flow. Utiliser regen pour l’amélioration permanente. Test de rechargement ajouté.
+- Reprise des contrôles Sol #1 et #3 sur cette branche avec adaptation au grimoire. Les branches Sol restent intactes. Éviter de réintroduire l’ancien test qui exige un sort équipé dans les nouvelles parties.
+- Tests locaux réussis avec 132 tests Node et tests/browser.cjs sur Chromium 138, dont tutoriel, geste tactile, affichage compact, reprise et achats. Les tests de laboratoire de la vallée longue ne font pas partie de cette suite.
+- Suite pour Sol et Mathieu, revoir la sensation des quatre tracés et les coûts sur appareil réel. Safari et équilibre à haut rang restent à vérifier. Examiner les contrôles GitHub avant intégration. ASTRA-02 et ASTRA-03 restent séparés.

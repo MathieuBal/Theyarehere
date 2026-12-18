@@ -1,15 +1,23 @@
-# They Are Here · Valbrume 0.20
+# They Are Here · Valbrume 0.21
 
-> État documentaire vérifié le 18 décembre 2026. La version 0.20 est identifiée par les assets v=0200 sur main. Le journal historique ci-dessous contient des règles anciennes et ne constitue pas une spécification actuelle exhaustive.
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0210`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
 
-## État actuel et coordination
+## Grimoire de campagne
 
-- [Jouer](https://mathieubal.github.io/Theyarehere/)
-- [Handoff Sol / Astra](HANDOFF.md) : responsabilités, backlog, protocole de reprise et journal de transmission.
-- Le moteur conserve une simulation à 40 Hz, des sorts gestuels et un bestiaire spécialisé : Berserker, Protecteur, Incendiaire, Nécromancien et Porte-étendard, en plus des ennemis historiques.
-- Le code de campagne prévoit un worker à partir du niveau 7 sous conditions, avec repli local. La sauvegarde reste au format 3.
-- Le système observé utilise encore un pouvoir équipé et une recharge. Grimoire et mana sont des chantiers à instruire, non des fonctionnalités annoncées comme livrées.
-- Aucun test de jeu n'a été exécuté pour cette mise à jour documentaire. Les notes historiques et leurs résultats sont conservés sans les présenter comme des résultats de la 0.20.
+Le premier pouvoir obtenu au Sanctuaire ouvre le grimoire et une réserve de 60 mana. Chaque nouvelle découverte affiche le tracé animé et une zone d’essai gratuite. Dans le Sanctuaire, ouvre le grimoire pour revoir tes sorts. En combat, touche la jauge de mana pour consulter le livre en pause.
+
+Trace directement sur le terrain et relâche le doigt. Les gestes ordinaires et les signes ratés ne dépensent aucune mana. Le mode auto laisse le lancement des sorts au joueur.
+
+| Sort | Signe | Mana initiale | Effet |
+|---|---|---:|---|
+| Onde | Cercle fermé | 28 | Repousse les ennemis. Au rang II, les immobilise aussi pendant deux secondes. |
+| Foudre | Z | 36 | L’arc remonte la horde de proche en proche. |
+| Brasier | Pointe ∧ | 40 | Enflamme une voie. Une météorite s’ajoute au rang II. |
+| Rempart | V | 46 | Répare et protège la porte depuis toute la carte. |
+
+La réserve récupère 2 mana par seconde simulée. L’Autel du Geste permet d’augmenter la réserve, d’accélérer la régénération et de réduire les coûts. Les doublons renforcent les sorts jusqu’au rang XIII. Les paliers de fusion sont automatiques pour les sorts et manuels pour les héros.
+
+Les expéditions déjà en cours conservent leurs règles jusqu’au retour au village. La sauvegarde reste au format 3. La campagne utilise un moteur à 40 Hz, avec un worker à partir du niveau 7 si disponible.
 
 ## Historique et documentation des versions précédentes
 

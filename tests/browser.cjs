@@ -62,17 +62,28 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     assert.equal(await q.evaluate(()=>v.gold),752);
     await q.tap('#build-pike');await q.tap('#buy');
     await q.tap('[data-tab=collection]');assert.ok(await q.isEnabled('#draw'));
-    await q.tap('#draw');await q.tap('#closeLoot');
+    await q.evaluate(()=>{
+      const draw=Siege.openChest;
+      Siege.openChest=v=>{Siege.openChest=draw;return draw(v,()=>.6)};
+    });
+    await q.tap('#draw');await q.waitForSelector('#practice');
+    assert.match(await q.locator('#box').innerText(),/mana est débloquée/);
+    const pad=await q.locator('#practice').boundingBox();
+    await q.mouse.move(pad.x+pad.width/2-40,pad.y+100);await q.mouse.down();
+    await q.mouse.move(pad.x+pad.width/2,pad.y+20,{steps:10});
+    await q.mouse.move(pad.x+pad.width/2+40,pad.y+100,{steps:10});await q.mouse.up();
+    assert.match(await q.locator('#feedback').innerText(),/maîtrisé/);
+    await shotQ('grimoire');await q.tap('#closeBook');
     await q.evaluate(()=>{
       v.maxLevel=8;v.gems=1000;
       Siege.openChest(v,()=>0);for(let i=0;i<3;i++)Siege.draw(v,'powers',()=>0);
       show('collection');
     });
-    await q.tap('[data-fuse=storm]');await q.reload();await q.waitForFunction(()=>writable);
+    await q.tap('[data-spell=storm]');await q.tap('#closeBook');await q.reload();await q.waitForFunction(()=>writable);
     assert.ok(await q.evaluate(()=>Siege.card(v,'powers','storm').level>=2));
     await q.tap('#heroGear');await q.tap('#gearOpen');await q.tap('#closeGearLoot');await q.tap('#cancel');
     await q.tap('[data-tab=missions]');await q.tap('#older');await q.tap('#mission-1');
-    assert.ok(await q.evaluate(()=>battle.roster.length===2&&!!v.equippedHero&&!!v.equippedPower));
+    assert.ok(await q.evaluate(()=>battle.roster.length===2&&!!v.equippedHero&&!v.equippedPower&&!!battle.book.storm));
     await q.tap('#speed');await q.tap('#pause');await q.reload();await q.waitForFunction(()=>writable);
     assert.ok(await q.evaluate(()=>paused&&speed===2&&battle.s.n===1));
     await q.tap('#resume');
@@ -115,6 +126,7 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     await q.reload();await q.waitForFunction(()=>writable);
     assert.deepEqual(await q.evaluate(()=>[v.gesture.built,v.gesture.impact,v.gold]),[true,1,30]);
     await q.tap('#launch');
+    assert.ok(await q.isHidden('#enchant'));
     const target=await q.evaluate(()=>{
       battle.s.next=999;battle.s.timers.blade=999;battle.s.army=[];
       battle.add('mob',0,120);battle.s.spawned=1;
@@ -135,19 +147,40 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       v.maxLevel=2;v.equippedPower='fire';v.collection.powers.fire=1;start(2);
       battle.s.skill=0;battle.s.next=999;battle.s.timers.blade=999;hud();
     });
+    // Vérifier le HUD avec la barre de mana, pas seulement la campagne initiale.
+    for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){
+      await q.setViewportSize({width,height});
+      await q.waitForTimeout(140);
+      assert.ok(await q.evaluate(()=>{
+        const orders=$('orders'),button=$('enchant'),label=$('manaText');
+        const b=button.getBoundingClientRect(),l=label.getBoundingClientRect();
+        return orders.scrollWidth<=orders.clientWidth+1&&b.width>0&&l.left>=b.left-1&&l.right<=b.right+1&&label.scrollWidth<=label.clientWidth+1;
+      }), 'HUD sort hors limites à '+width+'×'+height);
+    }
+    await q.setViewportSize({width:390,height:844});
+    await q.waitForTimeout(140);
     const target2=await q.evaluate(()=>{
       const y=120,x=battle.map.branches[0][y].x;
       const rect=$('battle').getBoundingClientRect(),scale=Math.min(rect.width/Siege.W,rect.height/battle.height);
       return {x:rect.left+(rect.width-Siege.W*scale)/2+x*scale,y:rect.top+(rect.height-battle.height*scale)/2+y*scale,scale};
     });
-    await q.tap('#enchant');
-    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:target2.x,y:target2.y}]});
-    for(let i=1;i<=8;i++)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:target2.x,y:target2.y+4*i*target2.scale}]});
+    await shotQ('mana');await q.tap('#enchant');await q.waitForSelector('#practice');
+    assert.ok(await q.evaluate(()=>paused&&battle.s.mana===60));
+    await q.tap('#closeBook');
+    for(const [x,y] of [[-25,25],[0,-25],[25,25]]){
+      await touch.send('Input.dispatchTouchEvent',{type:x===-25?'touchStart':'touchMove',touchPoints:[{x:target2.x+x*target2.scale,y:target2.y+y*target2.scale}]});
+    }
     await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    await q.waitForFunction(()=>battle.s.fires[0]?.path?.length>1);
-    assert.ok(await q.evaluate(()=>battle.s.fires[0].length>5&&battle.s.fires[0].length<=Siege.spellLength('fire',1)));
+    await q.waitForFunction(()=>battle.s.fires[0]?.path?.length===1);
+    assert.ok(await q.evaluate(()=>battle.s.mana<25&&battle.s.powerStats.casts===1));
     await q.tap('#pause');await q.reload();await q.waitForFunction(()=>writable);
-    assert.ok(await q.evaluate(()=>paused&&battle.s.fires[0]?.path?.length>1));
+    assert.ok(await q.evaluate(()=>paused&&battle.s.fires[0]?.path?.length===1&&battle.s.mana<25));
+    await q.tap('#quit');
+    await q.evaluate(()=>{v.gold=500;show('village')});
+    await q.tap('#gestureHall');
+    for(const k of ['pool','regen','focus'])await q.tap('[data-gesture='+k+']');
+    await q.tap('#cancel');await q.reload();await q.waitForFunction(()=>writable);
+    assert.deepEqual(await q.evaluate(()=>Siege.manaStats(v)),{max:68,regen:2.15,discount:1});
     assert.deepEqual(errors,[]);
     console.log('Migration, achats, équipement, pause, reprise, choix et règlement OK');
   }finally{await browser.close()}

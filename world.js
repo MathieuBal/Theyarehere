@@ -914,7 +914,10 @@ const World=(()=>{
           ctx.strokeStyle='#ffcb70';ctx.lineWidth=2.5;ctx.stroke();
         }
       }
-      if(preview){
+      if(preview?.k==='glyph'){
+        const color=({storm:'#a5eaff',wave:'#84d9ff',fire:'#ffac61',repair:'#91ffc0'})[preview.hold];
+        strokePath(preview.path,5,color||'#78cdff',.23);strokePath(preview.path,1.5,color||'#e4faff');
+      }else if(preview){
         const {k,length,hold}=preview,raw=preview.path,rune=b.rune(raw,hold);
         const path=Siege.spellPath(raw,k,b.pl,b.height)?.path||raw;
         if(rune){
