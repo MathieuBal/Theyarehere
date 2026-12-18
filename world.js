@@ -41,6 +41,8 @@ const World=(()=>{
     return {c,box,disk,grad,glow,poly,pine,rand};
   }
 
+  const plots=[['blade',90,230,48,'#386279'],['pike',141,201,43,'#426b94'],['bomb',267,229,44,'#ab6441'],['bow',56,194,43,'#537954'],['ward',433,240,52,'#685c91'],['vault',350,225,43,'#ad843d'],['gesture',320,192,34,'#7565a8']];
+  const plotPosition=key=>plots.find(([id])=>id===key)?.[1]/480;
   function panorama(canvas,village){
     canvas.width=480;canvas.height=264;
     const bg=sheet(480,264),{box,disk,grad,glow,poly,pine,rand:R}=brush(bg,318);
@@ -177,12 +179,16 @@ const World=(()=>{
       if(x%12===8)box(x,185,4,h+5,ink);
       box(x,183,6,h,'#503747');box(x,183,5,h-2,'#9b6155');
     }
-    const plots=[['blade',90,230,48,'#386279'],['pike',141,201,43,'#426b94'],['bomb',267,229,44,'#ab6441'],['bow',56,194,43,'#537954'],['ward',433,240,52,'#685c91'],['vault',350,225,43,'#ad843d'],['gesture',320,192,34,'#7565a8']];
+    const sites=new Map();
     for(const [k,x,y,size,color] of plots){
       const lv=k==='vault'?Number(!!village?.vault.built):k==='gesture'?(village?.gesture?.built?1+village.gesture.impact+village.gesture.width+village.gesture.tempo:0):village?.levels[k]||0;
       if(!lv){disk(x,y,size*.48,'#252d39',.32);box(x-9,y-4,18,2,'#787066');continue}
       const tier=Math.min(3,1+Math.floor((lv-1)/6));
-      house(x,y,size+(tier-1)*7,color);
+      const w=size+(tier-1)*7;
+      const under=sheet(w+12,w+6);
+      under.getContext('2d').drawImage(bg,-x+Math.floor(under.width/2),-y+w+3);
+      sites.set(k,{x,y,w,under});
+      house(x,y,w,color);
       if(tier>=2){box(x-2,y-size*.88-5,3,11,'#211934');flags.push([x,y-size*.88-8])}
       if(tier>=3){glow(x,y-size*.34,18,'#ffb95a88','#ff934900')}
     }
@@ -265,7 +271,70 @@ const World=(()=>{
       box(112+5*i,202,5,8,tint);disk(114+5*i,210,2.6,tint);
       box(116+i*4,215,3,3,i%2?'#e98b46':'#90ba57');
     }
-    return t=>{
+    // Un chantier utilise uniquement le rectangle de terrain caché par la maison.
+    function scaffold(x,y,w,h,age){
+      const timber='#ae6d3e',edge='#ffd082',dark='#462a32';
+      const left=x-w/2,right=x+w/2;
+      for(const post of [left,right]){
+        a.box(post-1,y-h,4,h+2,dark);a.box(post,y-h,2,h,timber);
+        a.box(post,y-h,1,h,edge);
+      }
+      for(let j=1;j<=3;j++){
+        const py=y-Math.round(h*j/4);
+        a.box(left-3,py,w+7,4,dark);a.box(left-3,py,w+7,1,edge);
+        a.box(left-3,py+1,w+7,1,timber);
+      }
+      // Poulie et charge de madriers.
+      a.box(right-14,y-h,22,3,dark);a.box(right-14,y-h,22,1,edge);
+      const lift=(1-cos(age*2))*.5*(h-13);
+      a.disk(right-9,y-h+1,3,dark);a.disk(right-9,y-h+1,1.5,edge);
+      a.box(right-9,y-h+3,1,h-10-lift,edge);
+      for(let i=0;i<3;i++){
+        a.box(right-16,y-lift-9+3*i,15,3,dark);
+        a.box(right-15,y-lift-9+3*i,14,2,i===1?timber:edge);
+      }
+      const hit=Math.max(0,cos(age*6))**4;
+      person(left+4,y-Math.round(h/4),1,0,'#e69035','smith',hit);
+      for(let i=0;i<4;i++){
+        const q=(age*6/turn+i*.04)%1;
+        if(q<.32)a.box(left+14+sin(i*4)*q*23,y-h/4-5-26*q+65*q*q,2,2,'#ffec99');
+      }
+    }
+    function homecoming(age,won,people){
+      // La troupe remonte la route du pont. La bannière franchit la porte en premier.
+      for(let i=0;i<5;i++){
+        const q=(age-i*.72)/7;
+        if(q<0||q>1)continue;
+        const x=296-109*Math.min(1,q*1.35);
+        const y=187+sin(q*PI)*5-30*clamp((q-.72)/.28,0,1);
+        people.push([x,y,-1,sin(age*11+i),won?'#f4af40':'#8195bb',i===0&&!won?'load':'guard']);
+        if(!i&&won){
+          a.box(x-5,y-32,1,29,'#ffe1a0');
+          for(let j=0;j<16;j++){
+            const top=y-32+sin(age*6-j*.45)*j*.12;
+            a.box(x-4+j,top,1,j<12?10:7,'#c5364b');a.box(x-4+j,top,1,1,'#ffcf6e');
+          }
+          a.box(x+1,y-29,3,4,'#ffe391');
+        }
+      }
+      if(won){
+        for(let i=0;i<58;i++){
+          const q=(age-i*.085)/3.1;
+          if(q<0||q>1)continue;
+          const x=185+sin(37*i)*(22+64*q)+sin(q*14+i)*5;
+          const y=150-270*q*(1-q)+36*q;
+          a.box(x,y,1+Math.abs(sin(age*7+i))*2,2,['#ffdb67','#76ffdb','#ff8499'][i%3]);
+        }
+      }else{
+        scaffold(187,157,31,34,age);
+        const x=173-26*clamp((age-5)*.8,0,1);
+        people.push([x,174,1,sin(age*9),'#bc6b40','load']);
+      }
+    }
+    return (t,event=null)=>{
+      const site=sites.get(event?.site);
+      const age=event?.age||0;
+      const raising=site&&event.kind==='build'&&age<5;
       const phase=t*turn/120,night=clamp(sin(phase)*1.6,0,1),day=clamp(-sin(phase)*1.6,0,1);
       c.drawImage(sky,0,0);
       if(night||day){c.globalAlpha=night||day;c.drawImage(night?nightSky:daySky,0,0);c.globalAlpha=1}
@@ -283,47 +352,74 @@ const World=(()=>{
         for(let j=0;j<4;j++)a.box(x+j*7,y+j*2,36+j*7,2,day>.4?'#fff5ce80':'#eda5c334');
       }
       c.drawImage(bg,0,0);
+      if(raising){
+        const {x,y,w,under}=site;
+        const height=Math.ceil((w+3)*(1-age/5));
+        c.drawImage(under,0,0,under.width,height,x-Math.floor(under.width/2),y-w-3,under.width,height);
+      }
       if(night)a.box(0,0,480,264,'rgba(9,19,64,'+night*.44+')');
 
       c.globalAlpha=.25+.7*night;
-      for(const [x,y,r] of lamps)c.drawImage(lantern,x-r,y-r,2*r,2*r);
+      for(const [x,y,r] of lamps){
+        if(raising&&Math.abs(x-site.x)<site.w/2&&y>site.y-site.w&&y<site.y)continue;
+        c.drawImage(lantern,x-r,y-r,2*r,2*r);
+      }
       c.globalAlpha=1;
       // Relève des gardes, livraison des vivres et promeneurs.
       const people=[];
+      // Le marché ferme ses volets le soir, les poules rejoignent le perchoir.
+      const rest=clamp((sin(phase)-.42)*3,0,1);
+      const shutter=Math.floor(rest*11);
+      for(let i=0;i<shutter;i++)a.box(115,210+i,24,1,i%3?'#7b4840':'#402735');
+      if(shutter)a.box(115,209+shutter,24,1,'#d7a268');
+      if(site&&age<6){
+        c.globalAlpha=clamp((6-age)*2,0,1);
+        scaffold(site.x,site.y,site.w,site.w,age);
+        c.globalAlpha=1;
+      }
+      const returning=event?.kind==='win'||event?.kind==='loss';
+      const open=k=>built(k)&&event?.site!==k;
+      if(returning){
+        homecoming(age,event.kind==='win',people);
+        people.push([174,193,1,0,'#4699c5','guard'],[201,193,-1,0,'#4699c5','guard']);
+      }
       function route(path,time,duration,wait,color,role){
         const [x,y,d,moving]=walk(time,path,duration,wait);
         people.push([x,y,d,moving?sin(time*10):0,color,role]);
       }
       const hero=village?.equippedHero;
       if(hero&&village.maxLevel>=2&&village.collection?.heroes?.[hero]){
-        route([[187,157],[192,181],[183,201],[165,217],[198,224]],t+1,10,3,
+        route(returning?[[148,211],[157,212],[171,210]]:[[187,157],[192,181],[183,201],[165,217],[198,224]],t+1,10,3,
           {watch:'#5e99e9',iron:'#51cbba',ash:'#f26041'}[hero],hero);
       }
-      route(road,t+3,10,1.8,'#da6247','load');
-      route(approach,t+6,built('gesture')?9:17,1.6,'#4699c5','guard');
-      route([[138,226],[157,219],[177,209],[194,193]],t+1,6,2.8,'#d789bf','villager');
-      route(yard,t+2,11,2,'#62b39b','villager');
-      if(built('pike'))for(let i=0;i<2;i++)route(crossing,t+12+i*1.15,built('gesture')?8:17,1.6,'#ed795b','spear');
-      if(built('ward'))route([[420,238],[392,222],[402,203],[423,195]],t,7,2,'#9578c9','guard');
-      if(built('vault'))route([[351,230],[379,229],[383,203],[380,186],[352,180]],t+5,9,2,'#ffd663','load');
+      if(!returning){
+        route(road,t+3,10,1.8,'#da6247','load');
+        route(approach,t+6,built('gesture')?9:17,1.6,'#4699c5','guard');
+      }
+      const [mx,my,md,shopping]=walk(t+1,[[138,226],[157,219],[177,209],[194,193]],6,2.8);
+      if(rest<1)people.push([mx+(187-mx)*rest,my+(156-my)*rest,md,shopping||rest?sin(t*10):0,'#d789bf','villager']);
+      if(!returning)route(yard,t+2,11,2,'#62b39b','villager');
+      if(!returning&&open('pike'))for(let i=0;i<2;i++)route(crossing,t+12+i*1.15,built('gesture')?8:17,1.6,'#ed795b','spear');
+      if(open('ward'))route([[420,238],[392,222],[402,203],[423,195]],t,7,2,'#9578c9','guard');
+      if(open('vault'))route([[351,230],[379,229],[383,203],[380,186],[352,180]],t+5,9,2,'#ffd663','load');
       // Mannequin d'entraînement et lanceur de flèches.
       const strike=Math.max(0,cos(t*4))**5;
       a.box(218,201,2,14,'#5e372b');a.box(213+strike*2,200,9,10,'#b0783c');
       a.box(214+strike*2,201,9,2,'#ffda80');a.box(211,205,15,2,'#865030');
       people.push([205,215,1,0,'#52b2ce','sword',strike]);
-      if(built('bow')){
+      if(open('bow')){
         const u=(t%3)/3;
         people.push([105,186,-1,0,'#87c454','archer']);
         a.disk(75,177,6,'#ffe7b0');a.disk(75,177,4,'#a44b41');a.disk(75,177,2,'#ffdf95');
         a.box(96,174,1,10,'#ffda88');a.box(94-19*clamp((u-.35)*4,0,1),177,7,1,'#fbead6');
       }
-      if(built('bomb')){
+      if(open('bomb')){
         people.push([246,235,1,0,'#ed8e44','smith',strike]);
         a.box(255,226,11,4,'#718196');a.box(258,229,5,5,ink);
         const u=(t*4/turn)%1;
         if(u<.36)for(let i=0;i<6;i++)a.box(257+sin(i*8)*u*30,226-u*(32+i*5)+u*u*90,2,2,'#ffd869');
       }
-      if(built('gesture')){
+      if(open('gesture')){
         people.push([303,194,1,0,'#aa77ee','mage']);
         for(let i=0;i<3;i++){
           const x=319+sin(t*2+i*turn/3)*14,y=154+cos(t*2+i*turn/3)*5;
@@ -342,7 +438,11 @@ const World=(()=>{
       }
       // Au bord de l'eau, les poules picorent et se suivent.
       for(let i=0;i<3;i++){
-        const [x,y,d,moving]=walk(t+i*.8,[[155,236],[173,223],[192,229],[222,236]],8,2);
+        const [px,py,d,moving]=walk(t+i*.8,[[155,236],[173,223],[192,229],[222,236]],8,2);
+        const x=px+(99+8*i-px)*rest,y=py+(235-py)*rest;
+        if(rest===1){
+          a.disk(x,y,4,i?'#f8cb77':'#fff3d4',.55);a.box(x+1,y-3,3,2,'#ffe2a6');continue;
+        }
         const h=moving?sin(t*14+i):2+sin(t*5);
         a.disk(x,y+1,4,'#18112d66',.45);a.box(x-3,y-4,6,4,i?'#f8cb77':'#fff3d4');
         a.box(x+d*3-1,y-6+h,3,3,'#fff3d4');a.box(x+d*3,y-7+h,2,1,'#ff6752');
@@ -367,6 +467,7 @@ const World=(()=>{
       }
       for(const [x,y] of fires)a.glow(x,y,9+3*Math.sin(t*5+x),'#ffed8b88','#ff934900');
       for(const [x,y] of smoke)for(let i=0;i<4;i++){
+        if(raising&&Math.abs(x-site.x)<site.w/2&&Math.abs(y-site.y)<site.w+4)continue;
         const q=(t*.37+x+i*.25)%1;
         c.globalAlpha=(1-q)*.3;
         a.disk(x+2+q*7,y-q*18,1+q*3,'#ffdfc5');
@@ -1189,6 +1290,6 @@ const World=(()=>{
       dispose(){if(!disposed){disposed=true;releaseLayers()}}
     };
   }
-  return {panorama,battlefield,sprite,qualityController,cameraFrame,visibleRange};
+  return {panorama,plotPosition,battlefield,sprite,qualityController,cameraFrame,visibleRange};
 })();
 if(typeof module!=='undefined')module.exports=World;
