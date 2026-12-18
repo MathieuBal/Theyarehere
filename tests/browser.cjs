@@ -77,6 +77,16 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
         assert.equal(await p.innerText('#modalTitle'),'Lames');
         await p.keyboard.press('Escape');
         assert.ok(await p.evaluate(x=>Math.abs($('walkView').scrollLeft-x)<=1&&document.activeElement.dataset.plot==='blade',position));
+        await p.evaluate(()=>{villageTime=17;panAt=0});
+        await p.waitForFunction(()=>$('walkActivity').disabled);
+        await p.evaluate(()=>{villageTime=5;panAt=0});
+        await p.waitForFunction(()=>!$('walkActivity').disabled);
+        assert.ok(await p.evaluate(x=>Math.abs($('walkView').scrollLeft-x)<=1,position));
+        await p.tap('#walkActivity');
+        await p.waitForFunction(()=>{
+          const el=$('walkView');
+          return Math.abs(el.scrollLeft+el.clientWidth/2-World.festivalPosition(villageTime)*el.scrollWidth)<2;
+        });
         await p.tap('[data-walk="2"]');
         await p.waitForFunction(()=>{
           const el=$('walkView');

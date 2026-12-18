@@ -66,6 +66,14 @@ const World=(()=>{
     order.push(1-sky);
     return order[slot%order.length];
   }
+  const squareX=kind=>kind===2||kind===4||kind===7?264:215;
+  const balloonX=(p,i)=>500-40*p+i*40;
+  function festivalPosition(t){
+    const p=t%20;
+    if(p>=16)return null;
+    const kind=festival(Math.floor(t/20));
+    return (kind===0?350:kind===1?clamp(balloonX(p,1),0,480):squareX(kind))/480;
+  }
   // Distance parcourue en unités de décor, y compris au demi-tour et après une pause.
   function itinerary(points,speed,wait=1){
     const distances=[0];
@@ -418,7 +426,7 @@ const World=(()=>{
     }
     // Le public rejoint la place, réagit au spectacle puis se disperse.
     function square(kind,p,people){
-      const x=kind===2||kind===4||kind===7?264:215,y=x===215?166:232;
+      const x=squareX(kind),y=x===215?166:232;
       const arrive=clamp(Math.min(p,16-p)/3,0,1),u=clamp(p-3,0,10);
       const live=clamp(Math.min(u,10-u)*2,0,1);
       const opacity=clamp(arrive*3,0,1);
@@ -514,7 +522,7 @@ const World=(()=>{
         }
       }else{
         for(let i=0;i<3;i++){
-          const x=500-40*p+i*40,y=23+i*11+sin(t+i)*4;
+          const x=balloonX(p,i),y=23+i*11+sin(t+i)*4;
           oval(x,y,8,10,i===1?'#3981a9':'#d35352',ink);
           oval(x,y,3,10,'#ffcf71');line(ink,.7,x-3,y+9,x-2,y+14,x+2,y+14,x+3,y+9);
           rect(x-3,y+13,6,4,wood,ink);
@@ -1525,6 +1533,6 @@ const World=(()=>{
       dispose(){if(!disposed){disposed=true;releaseLayers()}}
     };
   }
-  return {panorama,festival,festivities,paths,plots,plotPosition,battlefield,sprite,qualityController,cameraFrame,visibleRange};
+  return {panorama,festival,festivalPosition,festivities,paths,plots,plotPosition,battlefield,sprite,qualityController,cameraFrame,visibleRange};
 })();
 if(typeof module!=='undefined')module.exports=World;

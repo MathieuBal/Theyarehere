@@ -349,3 +349,5 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
   #box:has(>#expandPad[aria-expanded=true]) .glyph{width:46px}
   #box:has(>#expandPad[aria-expanded=true]) .runeHead small{display:none}
 }
+.walkStops button:first-child{flex:1.35}
+#walkActivity:enabled{color:#ffdc87;border-color:#ffc878;background:#342b34}
