@@ -79,10 +79,11 @@ const HordeGPU=(()=>{
       const u={vp:gl.getUniformLocation(program,'viewport'),res:gl.getUniformLocation(program,'resolution'),alpha:gl.getUniformLocation(program,'alpha'),time:gl.getUniformLocation(program,'time')};
       gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);
       const data=new Float32Array(capacity*stride);
-      let count=0,lastDraw=0;
+      let count=0,lastDraw=0,source=data,offset=0;
       return {
         get active(){return active&&!gl.isContextLost()},get count(){return lastDraw},
-        begin(){count=0},
+        begin(){count=0;source=data;offset=0},
+        usePacked(instances,n,first=0){if(!(instances instanceof Float32Array)||!Number.isInteger(n)||n<0||n>capacity||!Number.isInteger(first)||first<0||instances.length<(first+n)*stride)throw new RangeError('Lot GPU invalide');source=instances;offset=first*stride;count=n},
         add(a){if(count>=capacity)throw new RangeError('Capacité GPU dépassée');pack(data,count++,a)},
         draw(width,height,v,alpha,t){
           if(!this.active)return false;
@@ -91,7 +92,7 @@ const HordeGPU=(()=>{
           gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
           gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
           gl.uniform4f(u.vp,v.scale,v.x,v.y,0);gl.uniform2f(u.res,width,height);gl.uniform1f(u.alpha,alpha);gl.uniform1f(u.time,t);
-          if(count){gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,count*stride);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,count)}
+          if(count){gl.bufferSubData(gl.ARRAY_BUFFER,0,source,offset,count*stride);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,count)}
           lastDraw=count;return this.active;
         },
         dispose:cleanup

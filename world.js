@@ -499,6 +499,20 @@ const World=(()=>{
       }
     };
   }
+  function cameraFrame(width,height,H,focus=null){
+    const scale=Math.min(width/W,height/(focus==null?H:Math.min(H,470)));
+    const y=height>=H*scale?(height-H*scale)/2:clamp(height/2-focus*scale,height-H*scale,0);
+    return {scale,x:(width-W*scale)/2,y,low:Math.floor(-y/scale)-64,high:Math.ceil((height-y)/scale)+64};
+  }
+  // Les instantanés sont triés par ligne entière. Marge pour les pieds et les effets du colosse.
+  function visibleRange(snap,v){
+    function lower(y){
+      let lo=0,hi=snap.count;
+      while(lo<hi){const mid=(lo+hi)>>1;if((snap.instances[mid*12+3]|0)<y)lo=mid+1;else hi=mid}
+      return lo;
+    }
+    return [lower(v.low),lower(v.high+1)];
+  }
   function battlefield(canvas,b,options={}){
     const H=b.height;
     const {bg,lights}=landscape(b),baseCtx=canvas.getContext('2d',{alpha:false});
@@ -531,10 +545,9 @@ const World=(()=>{
     // Le fond est indépendant de la simulation. Les positions sont interpolées
     // entre les deux derniers pas, même à 60, 90 ou 120 Hz.
     const rows=new Int32Array(H+80),links=new Int32Array(b.links.length),quality=qualityController();
-    let preview=null;
+    let preview=null,focus=null,submitted=0;
     function viewport(width,height){
-      const scale=Math.min(width/W,height/H);
-      return {scale,x:(width-W*scale)/2,y:(height-H*scale)/2};
+      return cameraFrame(width,height,H,focus);
     }
     function point(clientX,clientY){
       const rect=canvas.getBoundingClientRect(),v=viewport(rect.width,rect.height);
@@ -592,16 +605,25 @@ const World=(()=>{
           for(let i=0;i<(quality.tier>=2?8:23);i++)ctx.drawImage(halo,f.x+Math.sin(i*12)*i*2-16,f.y+Math.cos(i*13+t)*i*2-16,32,32);
         }
       }
-      rows.fill(-1);
-      for(let i=0;i<s.army.length;i++){
-        const a=s.army[i],row=(a.y|0)+48;
-        links[i]=rows[row];rows[row]=i;
+      const snap=b.renderSnapshot||null;
+      const [first,end]=snap?visibleRange(snap,v):[0,0];
+      submitted=0;
+      if(!snap){
+        rows.fill(-1);
+        for(let i=0;i<s.army.length;i++){
+          const a=s.army[i],row=(a.y|0)+48;
+          if(row-48<v.low||row-48>v.high)continue;
+          links[i]=rows[row];rows[row]=i;submitted++;
+        }
       }
       let gpuDrawn=false;
       if(gpu?.active){
         try{
-          gpu.begin();
-          for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i])gpu.add(s.army[i]);
+          if(snap)gpu.usePacked(snap.instances,end-first,first);
+          else{
+            gpu.begin();
+            for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i])gpu.add(s.army[i]);
+          }
           gpuDrawn=gpu.draw(width,height,v,alpha,t);
         }catch(error){gpuDrawn=false}
       }
@@ -610,9 +632,8 @@ const World=(()=>{
         ctx=overlayCtx;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,width,height);
         ctx.setTransform(v.scale,0,0,v.scale,v.x,v.y);ctx.imageSmoothingEnabled=false;
       }else if(gpuCanvas){releaseLayers()}
-      for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i]){
-        const a=s.army[i];
-        if(gpuDrawn&&a.guard<=0&&a.k!=='hero'&&a.k!=='boss')continue;
+      function drawAgent(a){
+        if(gpuDrawn&&a.guard<=0&&a.k!=='hero'&&a.k!=='boss')return;
         const x=a.px+(a.x-a.px)*alpha,y=a.py+(a.y-a.py)*alpha;
         const motion=Math.min(1,(Math.abs(a.vx)+Math.abs(a.vy))/40);
         const bob=Math.sin(t*16+a.id*5)*motion, swing=Math.sin(a.swing*17)*(a.foe?1:-1)*2;
@@ -631,6 +652,14 @@ const World=(()=>{
           ctx.fillStyle=a.foe?'#ff5463':'#ffde6e';ctx.fillRect(x-14,y-r-1,28*a.hp/a.max,3);
         }
       }
+      if(snap){
+        const reusable={};
+        submitted=end-first;
+        for(let i=first;i<end;i++){
+          if(gpuDrawn&&!CrowdSnapshot.decorated(snap,i))continue;
+          drawAgent(CrowdSnapshot.unpack(snap,i,reusable));
+        }
+      }else for(let j=0;j<rows.length;j++)for(let i=rows[j];i!==-1;i=links[i])drawAgent(s.army[i]);
       for(const w of s.waves||[]){
         const p=Siege.pathPoint(w.path,w.travel),angle=Math.atan2(p.dy,p.dx),r=w.radius;
         ctx.save();ctx.translate(p.x,p.y);ctx.rotate(angle);
@@ -727,10 +756,12 @@ const World=(()=>{
     }
     return {paint,consume,point,trace,clearTrail,setPreview,quality,
       get backend(){return gpu?.active?'WebGL 2':'Canvas 2D'},
-      get spriteCount(){return gpu?.active?gpu.count:b.s.army.length},
+      follow(y){focus=clamp(y,0,H)},
+      setFocus(y){focus=Number.isFinite(y)?clamp(y,0,H):null;clearTrail()},
+      get spriteCount(){return gpu?.active?gpu.count:submitted},
       dispose(){if(!disposed){disposed=true;releaseLayers()}}
     };
   }
-  return {panorama,battlefield,sprite,qualityController};
+  return {panorama,battlefield,sprite,qualityController,cameraFrame,visibleRange};
 })();
 if(typeof module!=='undefined')module.exports=World;

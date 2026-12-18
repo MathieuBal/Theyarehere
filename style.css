@@ -236,3 +236,5 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 #gestureStatus{font-size:11px;color:#b9e8ff;text-align:center;margin-top:3px;font-weight:650}
 #enchant.aiming{border-color:#a9eaff;box-shadow:inset 0 0 14px #4ba8bb44,0 0 8px #61dfff44}
 .gestureReport{color:#c3eaff}
+#lens{position:absolute;z-index:2;right:6px;top:6px;min-height:36px;padding:5px 10px;border:1px solid #dcb8759e;background:#121d30ee;color:#ffdf9a;font-size:12px;touch-action:manipulation}
+#lens[hidden]{display:none}

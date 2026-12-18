@@ -1,0 +1,54 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{Worker}=require('node:worker_threads');
+const g=require('../engine.js'),sync=require('../campaign-sync.js');
+function fixture(){
+ const v=g.village();v.maxLevel=13;v.auto=false;v.equippedPower='fire';v.collection.powers.fire=1;
+ const b=new g.Battle(v,13,null,193);
+ for(let i=0;i<900;i++)b.invade(30+i%750);
+ b.s.energy=2;b.s.skill=0;
+ return b;
+}
+function checkpoint(s){return JSON.parse(JSON.stringify(s,(k,v)=>['ax','ay','dist','to','block','flow','flowX','gx','gy','density','contact'].includes(k)?undefined:v))}
+test('Campagne : sauvegarder 900 ennemis avec geste, sort et renfort, puis reprendre sans divergence',()=>{
+ const b=fixture(),u=b.s.army[100],p={x:u.x,y:u.y};
+ assert.ok(sync.command(b,{type:'pack',k:'blade'}));
+ assert.ok(sync.command(b,{type:'tap',a:p,z:p}));
+ assert.ok(sync.command(b,{type:'cast',path:[p,{x:p.x,y:p.y+20}]}));
+ b.step();assert.ok(b.s.swipeHits>0);
+ const msg=structuredClone(sync.encode(b.s,new ArrayBuffer(sync.bytes(b.links.length))));
+ const decoded=sync.decode(msg,[]);assert.deepEqual(checkpoint(decoded),checkpoint(b.s));
+ const next=new g.Battle(structuredClone(b.v),13,checkpoint(decoded));
+ for(let i=0;i<40;i++){next.step();b.step()}
+ assert.deepEqual(checkpoint(next.s),checkpoint(b.s));
+});
+function thread(){
+ return new Worker(`
+ const {parentPort,workerData}=require('node:worker_threads'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+ global.self=global;global.postMessage=(m,list)=>parentPort.postMessage(m,list);
+ global.importScripts=(...names)=>names.forEach(name=>vm.runInThisContext(fs.readFileSync(path.join(workerData,name.split('?')[0]),'utf8'),{filename:name}));
+ importScripts('campaign-worker.js');parentPort.on('message',data=>self.onmessage({data}));`,{eval:true,workerData:require('node:path').resolve(__dirname,'..')});
+}
+test('Worker campagne : commandes et transferts aller-retour, mêmes états que le moteur local',{timeout:8000},async()=>{
+ const b=fixture(),w=thread(),army=[];
+ try{await new Promise((resolve,reject)=>{
+  let frames=0,packed=false;
+  w.on('error',reject);w.on('message',m=>{
+   try{
+    const s=sync.decode(m,army);while(b.s.t<s.t-1e-8)b.step();
+    assert.deepEqual(checkpoint(s),checkpoint(b.s));packed ||= m.answers.some(a=>a.type==='pack'&&a.ok);
+    w.postMessage({type:'return',buffer:m.buffer},[m.buffer]);assert.equal(m.buffer.byteLength,0);
+    if(++frames===5){assert.ok(packed);resolve()}
+   }catch(e){reject(e)}
+  });
+  w.postMessage({type:'init',s:b.s,v:b.v,rate:1});
+  const pack={type:'pack',k:'blade'};w.postMessage(pack);sync.command(b,pack);
+ })}finally{await w.terminate()}
+});
+test('Fin de partie dans le Worker : une seule récompense et résultat persistant',{timeout:8000},async()=>{
+ const b=fixture(),w=thread();b.s.army=[];b.s.spawned=b.s.limit;b.s.kills=b.s.limit;
+ try{
+  const m=await new Promise((resolve,reject)=>{w.once('error',reject);w.once('message',resolve);w.postMessage({type:'init',s:b.s,v:b.v,rate:1})});
+  b.step();assert.equal(m.state.result.reason,'win');assert.deepEqual(m.village,b.v);
+  const resumed=new g.Battle(m.village,13,sync.decode(m,[]));resumed.step();resumed.settle('win');assert.deepEqual(resumed.v,b.v);
+ }finally{await w.terminate()}
+});
