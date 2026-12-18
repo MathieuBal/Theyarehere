@@ -386,7 +386,7 @@ function village(){
 }
 // La promenade réutilise le panorama du village, sans seconde simulation.
 const stillVillage=matchMedia('(prefers-reduced-motion: reduce)');
-let promenade=null,walkReturn=null,walkCaption='Printemps';
+let promenade=null,walkReturn=null,walkCaption='Printemps',villageTime=0,lastPaint=null;
 function visitPlots(){
   return World.plots.map(([key,x,y,w])=>{
     const unit=troops[key],owned=unit?v.levels[key]:v[key].built;
@@ -418,7 +418,7 @@ function copyVillage(){
 $('explore').onclick=()=>openWalk();
 function openWalk(from=null){
   const stops=[['Quartiers',.22],['Place',.43],['Pont',.77]];
-  modal('Valbrume',walkCaption, '<div id="walkView" tabindex="0" aria-label="Panorama défilant de Valbrume"><div id="walkStage"><canvas width="480" height="264" id="walkScene" role="img" aria-label="Habitants de Valbrume"></canvas>'+visitPlots()+'</div></div>'+
+  modal('Valbrume',walkCaption, '<div id="walkView" tabindex="0" aria-label="Panorama défilant de Valbrume"><div id="walkStage"><canvas width="1440" height="792" id="walkScene" role="img" aria-label="Habitants de Valbrume"></canvas>'+visitPlots()+'</div></div>'+
     '<div class="walkStops">'+stops.map(([label],i)=>'<button data-walk="'+i+'">'+label+'</button>').join('')+'</div>'+
     '<small class="walkHint">Touche ◆ pour gérer ou + pour construire.</small><button id="leaveWalk">Retour au village</button>');
   $('box').classList.add('walking');
@@ -743,7 +743,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0300');
+    const w=simulation=new Worker('campaign-worker.js?v=0301');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -800,7 +800,7 @@ function chooseCamera(mode){
 $('lens').onclick=()=>{if(battle&&!paused&&!pointer&&!castPending)chooseCamera((cameraMode+1)%3)};
 function start(n,saved,endless=false){
   if(n<1||n>v.maxLevel)return;
-  animateVillage(null);disconnect();
+  lastPaint=null;animateVillage(null);disconnect();
   cancelGesture();closeBox();main.classList.add('playing');$('toast').hidden=true;
   $('game').hidden=false;$('home').hidden=true;
   view?.dispose();battle=new Battle(v,n,saved,trial?73917:1+Math.floor(Math.random()*2147483646),{grimoire:!trial,endless,wide:v.wide});view=World.battlefield($('battle'),battle,{renderer:new URLSearchParams(location.search).get('renderer')==='canvas'?'canvas':'auto'});
@@ -1153,6 +1153,7 @@ document.addEventListener('keydown',e=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{
+  lastPaint=null;
   if(!blocked&&document.hidden){pause();save()}
   prev=performance.now();acc=0;
 });
@@ -1167,11 +1168,12 @@ function frame(t){
       const label=event?.site?(troops[event.site]?.building||(event.site==='vault'?'Trésorerie':'Autel du Geste')):
         event?.kind==='win'?'Défilé de victoire':event?.kind==='loss'?'Réparation de la porte':null;
       set($('region'),label||'Valbrume · Niveau '+v.maxLevel);
-      $('village').style.objectPosition=event?.site?Math.round(World.plotPosition(event.site)*100)+'% 83%':'';
-      walkCaption=pan(stillVillage.matches?0:t/1000,event,stillVillage.matches);
+      if(lastPaint!==null&&!stillVillage.matches)villageTime+=clamp((t-lastPaint)/1000,0,.08);
+      lastPaint=t;
+      walkCaption=pan(villageTime,event,stillVillage.matches);
       if(promenade)set($('box').querySelector('.eyebrow'),walkCaption);
       copyVillage();
-      panAt=t+(stillVillage.matches?1000:promenade?50:75);
+      panAt=t+(stillVillage.matches?1000:30);
     }
     return;
   }
