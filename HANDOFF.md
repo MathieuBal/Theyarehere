@@ -58,3 +58,9 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - Contrat de lancement corrélé et matrice de tests ajoutés au dossier SOL-01.
 - Aucun test exécuté ; aucun code gameplay modifié.
 - Suite Sol : inventaire des tests, puis SOL-02 sur ergonomie indépendante. Astra : implémentation du contrat après arbitrage.
+
+### 2026-12-18 — SOL-02, retour visuel du lancement
+- Branche sol/02-spell-feedback ; départ 67c4661de36cf1e182d64c20bccbc427eefc6607 ; commit 82700d38aaae9305de6710d83680a08dead685b5.
+- app.js : bouton de sort désactivé pendant confirmation worker, libellé En cours…, aria-busy et indication contextuelle. Aucun changement de règles.
+- Non fusionné ; tests non exécutés. Vérifier sur navigateur le lancement accepté/refusé, le repli local et les interactions tactiles ; vérifier aussi la syntaxe JS avant intégration.
+- SOL-01 inventaire tests toujours incomplet. SOL-02 en validation.
