@@ -16,7 +16,7 @@ Astra 6.3 : architecture du grimoire/mana si transversale, refonte simulation/wo
 Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel.
 
 ## File de travail
-- SOL-01 — Audit grimoire/mana : cartographier équipement, recharge, commandes, worker, sauvegarde ; proposer un contrat et des tests. À faire.
+- SOL-01 — [Audit grimoire/mana](SOL-01-grimoire-mana.md) : première passe statique réalisée ; protocole worker et arbitrages à compléter.
 - SOL-02 — Lisibilité des sorts et ergonomie tactile : changements isolés après audit. À faire.
 - SOL-03 — Régressions sauvegarde, gestes, worker et repli Canvas : vérifier les tests existants et compléter les lacunes. À faire.
 - ASTRA-01 — Architecture grimoire/mana et intégration transversale si nécessaire. En attente du contrat.
@@ -47,3 +47,8 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - Tests exécutés / résultats / non exécutés :
 - Risques, décisions et blocages :
 - Prochaine action / responsable :
+
+### 2026-12-18 — SOL-01, première passe
+- Audit statique des dépendances moteur/UI ; contrat proposé dans SOL-01-grimoire-mana.md.
+- Aucun test exécuté, aucun changement gameplay.
+- Suite : vérifier le protocole worker et les tests existants ; arbitrer les règles de mana avant implémentation.
