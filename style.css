@@ -327,3 +327,11 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
   .walkHint{display:none}
 }
 #box.walking .eyebrow{white-space:nowrap;letter-spacing:1px;font-size:clamp(8px,2.6vw,10px)}
+
+.adminBadge{font-size:10px;letter-spacing:.06em;color:#ffe599}
+#adminLevelForm,#adminGate{display:grid;align-items:center;gap:8px;margin:10px 0}
+#adminLevelForm{grid-template-columns:auto minmax(0,1fr) auto;background:#203347;color:#fff4d2;padding:10px;border-radius:14px;font-weight:700}
+#adminLevelForm button{margin:0;width:auto;padding:8px 14px}
+#adminLevel,#adminPin{box-sizing:border-box;min-width:0;width:100%;padding:10px;border:1px solid #d6bc84;border-radius:9px;font:700 16px system-ui;color:#192f43;background:#fff9e8;text-align:center}
+#adminPin{margin-top:7px;letter-spacing:.25em}
+#adminError{color:#ffb19a}
