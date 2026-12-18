@@ -25,7 +25,7 @@ test('50 000 ennemis et 32 alliés envoyés dans un seul lot GPU, perte du conte
   global.document={createElement:()=>({getContext:()=>({drawImage:()=>atlasTiles++})})};
   try{
     const renderer=gpu.create(canvas,()=>({}),b.links.length);
-    assert.ok(renderer);assert.equal(atlasTiles,88);
+    assert.ok(renderer);assert.equal(atlasTiles,120);
     renderer.begin();for(const a of b.s.army)renderer.add(a);
     assert.equal(renderer.draw(780,900,{scale:1,x:0,y:0},.5,b.s.t),true);
     assert.equal(renderer.count,50032);

@@ -248,3 +248,14 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 .practice small,.practice button:last-child{grid-column:1/-1}
 #box .practice button{margin:0;min-height:44px;font-size:13px}
 #box .practice .selected{border-color:#86dfff;color:#acebff}
+.councilGate{display:flex;gap:12px;align-items:center;width:100%;margin:12px 0;padding:12px 14px;text-align:left;background:linear-gradient(115deg,#27334a,#1a3e48);border:1px solid #547579;border-radius:12px;color:#ffe7ab}
+.councilGate span{flex:1}
+.councilGate small,#box .plan small{display:block;color:#b9cede;margin-top:3px}
+.councilGate svg{width:24px;height:24px}
+.council{display:flex;gap:5px;margin:12px 0;flex-wrap:wrap}
+.council button{flex:1;min-width:72px;font-size:12px;padding:8px 4px;min-height:44px}
+.council.units button{flex:1 0 27%;font-size:11px}
+.council.units img{display:block;width:32px;height:32px;margin:auto}
+#box .chosen{border-color:#f6cb75;color:#ffdf92;background:#44384a;opacity:1}
+#box .plan{text-align:left;padding:12px 14px;line-height:1.4}
+#box .plan progress{width:100%;accent-color:#70dbbe;display:block;margin:7px 0 2px}

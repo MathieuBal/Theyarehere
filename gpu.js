@@ -2,7 +2,7 @@
    Aucune logique de combat ni dépendance aux sauvegardes. */
 'use strict';
 const HordeGPU=(()=>{
-  const types=['blade','pike','bomb','bow','ward','hero','mob','imp','brute','boss','herald'];
+  const types=['blade','pike','bomb','bow','ward','hero','mob','imp','brute','boss','herald','rage','aegis','fuse','grave'];
   const typeIndex=Object.fromEntries(types.map((k,i)=>[k,i]));
   const stride=12, tile=40, cols=8, atlasWidth=cols*tile,atlasHeight=types.length*tile;
   const vertex=`#version 300 es
@@ -25,7 +25,7 @@ const HordeGPU=(()=>{
       vec2 px=world*viewport.x+viewport.yz;
       gl_Position=vec4(px.x/resolution.x*2.0-1.0,1.0-px.y/resolution.y*2.0,0.0,1.0);
       float variant=style.y*4.0+(bob>0.0?2.0:0.0)+(style.z>0.0?1.0:0.0);
-      uv=(vec2(variant,style.x)*40.0+vec2(0.5)+corner*39.0)/vec2(320.0,440.0);
+      uv=(vec2(variant,style.x)*40.0+vec2(0.5)+corner*39.0)/vec2(320.0,600.0);
     }`;
   const fragment=`#version 300 es
     precision mediump float;

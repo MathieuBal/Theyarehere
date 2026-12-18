@@ -2,7 +2,7 @@
 // Transfert sans arrondir les coordonnées ni les PV. Conserver l'ordre exact
 // des combattants permet de reprendre localement, y compris au milieu d'un sort.
 const CampaignSync=(()=>{
-  const types=['mob','imp','brute','boss','blade','pike','bow','ward','bomb','hero','herald'];
+  const types=['mob','imp','brute','boss','blade','pike','bow','ward','bomb','hero','herald','rage','aegis','fuse','grave'];
   const keys=['id','branch','x','y','px','py','r','lane','vx','vy','speed','hp','max','hit','range','cd','flash','swing','guard','special','stun','pushX','swipedUntil','haste'];
   const width=keys.length+1,bytes=n=>n*width*8;
   function encode(s,buffer){
@@ -21,7 +21,7 @@ const CampaignSync=(()=>{
     let p=0;
     for(let i=0;i<msg.count;i++){
       const a=army[i]??={},type=data[p++];
-      a.k=types[type];a.foe=type<4||a.k==='herald';
+      a.k=types[type];a.foe=type<4||type>=10;
       for(const key of keys){const value=data[p++];if(Number.isNaN(value)){if(key in a)delete a[key]}else a[key]=value}
     }
     army.length=msg.count;return {...msg.state,army};
@@ -30,7 +30,7 @@ const CampaignSync=(()=>{
     switch(m.type){
       case 'tap':return b.queueSwipe(m.a,m.z);
       case 'pack':return b.pack(m.k);
-      case 'cast':{const ok=b.castGesture(m.path);b.manualAim=!ok;return ok}
+      case 'cast':{const ok=b.castGesture(m.path,m.hold);b.manualAim=!ok;return ok}
       case 'aim':b.manualAim=m.value;if(!m.value)b.clearSwipe();break;
       case 'auto':b.v.auto=b.s.auto=m.value;break;
     }
