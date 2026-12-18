@@ -545,7 +545,7 @@ const World=(()=>{
     // Le fond est indépendant de la simulation. Les positions sont interpolées
     // entre les deux derniers pas, même à 60, 90 ou 120 Hz.
     const rows=new Int32Array(H+80),links=new Int32Array(b.links.length),quality=qualityController();
-    let preview=null,focus=null,submitted=0;
+    let preview=null,prediction=null,predictAt=0,focus=null,submitted=0;
     function viewport(width,height){
       return cameraFrame(width,height,H,focus);
     }
@@ -556,7 +556,7 @@ const World=(()=>{
     function trace(a,z,color){
       trail.push({a,z,color,t:performance.now()});if(trail.length>90)trail.shift();
     }
-    function setPreview(path,k,length=0){preview=path?{path:path.map(p=>({x:p.x,y:p.y})),k,length}:null}
+    function setPreview(path,k,length=0){if(!path||!preview)prediction=null;preview=path?{path,k,length}:null}
     function clearTrail(){trail.length=0;preview=null}
     function strokePath(path,r,color,alpha=1){
       if(!path?.length)return;
@@ -723,10 +723,41 @@ const World=(()=>{
         if(f.a.x===f.z.x&&f.a.y===f.z.y){ctx.beginPath();ctx.arc(f.z.x,f.z.y,5+q*7,0,Math.PI*2);ctx.stroke()}
       }
       ctx.lineCap='butt';ctx.lineJoin='miter';ctx.globalAlpha=1;
+      // Mark only the foremost breakthrough. Keep the centre of the sprite clear.
+      if(s.hordeMode&&!preview){
+        let near=null;
+        for(const a of s.army)if(a.foe&&a.hp>0&&a.y>b.gate-65&&(!near||a.y>near.y))near=a;
+        if(near){
+          const x=near.x,y=near.y-near.r-6;
+          ctx.beginPath();ctx.moveTo(x-6,y-5);ctx.lineTo(x,y);ctx.lineTo(x+6,y-5);
+          ctx.strokeStyle='#36152a';ctx.lineWidth=5;ctx.stroke();
+          ctx.strokeStyle='#ffcb70';ctx.lineWidth=2.5;ctx.stroke();
+        }
+      }
       if(preview){
-        const {path,k,length}=preview,c={storm:'#92eaff',wave:'#7ed4ff',fire:'#ff9b4a',repair:'#7bffc3'}[k];
+        const {path,k,length}=preview;
+        if(!prediction||now>=predictAt){prediction=b.forecast(path);predictAt=now+65}
+        const c=!prediction.valid?'#ff957c':{storm:'#92eaff',wave:'#7ed4ff',fire:'#ff9b4a',repair:'#7bffc3'}[k];
         const radius=k==='fire'?(length<5?22+3*(b.pl-1):12+1.6*(b.pl-1)):k==='wave'?(length<5?26+3*(b.pl-1):18+2*(b.pl-1)):k==='repair'?8:4;
+        if(k==='repair'){
+          ctx.fillStyle='#73ffd02b';ctx.fillRect(115,b.gate-60,170,120);
+          ctx.strokeStyle='#adffda';ctx.lineWidth=1.5;ctx.strokeRect(115,b.gate-60,170,120);
+        }
         strokePath(path,radius,c,.24);
+        if(k==='storm'){
+          const links=prediction.points;
+          if(links.length>1){strokePath(links,3,'#051c41',.8);strokePath(links,1.3,c)}
+          for(let i=0;i<links.length;i++){
+            const p=links[i];ctx.beginPath();ctx.arc(p.x,p.y,i?3:9,0,7);
+            ctx.strokeStyle='#122441';ctx.lineWidth=4;ctx.stroke();
+            ctx.strokeStyle=i?c:'#fff';ctx.lineWidth=2;ctx.stroke();
+          }
+        }
+        if(!prediction.valid){
+          const p=path[0];ctx.strokeStyle=c;ctx.lineWidth=3;ctx.beginPath();
+          ctx.moveTo(p.x-6,p.y-6);ctx.lineTo(p.x+6,p.y+6);
+          ctx.moveTo(p.x+6,p.y-6);ctx.lineTo(p.x-6,p.y+6);ctx.stroke();
+        }
         strokePath(path,1.8,c,.9);
         const end=path.at(-1),q=Math.min(1,length/Siege.spellLength(k,b.pl));
         ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.arc(end.x,end.y,8,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(.04,q));ctx.stroke();

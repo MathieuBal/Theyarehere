@@ -242,3 +242,9 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 .scouts summary{cursor:pointer;color:var(--gold);padding:10px 0 4px;font-weight:650}
 .scout{display:flex;align-items:center;gap:8px;padding:8px 0}
 .scout small{display:block;color:#bbcde0;line-height:1.45;margin-top:3px}
+#enchant{touch-action:none;user-select:none;-webkit-touch-callout:none}
+#gestureStatus:before{content:"";display:inline-block;width:36px;height:5px;margin:0 6px 2px 0;border-radius:4px;background:linear-gradient(90deg,transparent 47%,#12243b 47% 53%,transparent 53%),linear-gradient(90deg,#97edff var(--charge),#405575 var(--charge))}
+.practice{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+.practice small,.practice button:last-child{grid-column:1/-1}
+#box .practice button{margin:0;min-height:44px;font-size:13px}
+#box .practice .selected{border-color:#86dfff;color:#acebff}

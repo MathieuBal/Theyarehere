@@ -124,3 +124,26 @@ test('Renforts limités à 52 alliés, jamais 900 + armée débordante',()=>{
   b.s.energy=1;assert.equal(b.pack('blade'),false);
   assert.equal(b.s.energy,1);assert.ok(b.s.army.length<g.MAX_AGENTS);
 });
+test('La prévision respecte les cibles des quatre sorts sans modifier le combat',()=>{
+  for(const k of ['storm','fire','repair','wave']){
+    for(const ok of [true,false]){
+      const b=make(k),y=100,x=b.map.branches[0][y].x;
+      foe(b,x,y);
+      const path=ok?[k==='repair'?{x:200,y:b.gate}:{x,y}]:[{x:0,y:0}];
+      const before=JSON.stringify(b.s),events=b.events.length;
+      assert.equal(b.forecast(path).valid,ok,k);
+      assert.equal(JSON.stringify(b.s),before);assert.equal(b.events.length,events);
+      assert.equal(b.castGesture(path),ok,k);
+      assert.equal(b.forecast(path).valid,false);
+    }
+  }
+});
+test('Les relais prévus suivent les impacts sur une horde immobile',()=>{
+  const b=make('storm'),y=100,x=b.map.branches[0][y].x;
+  for(let i=0;i<6;i++)foe(b,x,y-i*13);
+  const path=[{x,y},{x,y:y-50}],pred=b.forecast(path);
+  assert.equal(pred.points.length,5);assert.ok(b.castGesture(path));
+  const chain=b.s.chain;
+  while(b.s.chain)b.jump();
+  assert.deepEqual(chain.ids.map(id=>{const {x,y}=b.s.army.find(a=>a.id===id);return {x,y}}),pred.points);
+});

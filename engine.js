@@ -587,9 +587,7 @@ const Siege = (() => {
       const s=this.s;
       if(s.result||s.choice!==null||this.v.equippedPower!=='storm'||!this.pl||s.skill>0)return false;
       if(x==null){const f=this.focus();if(!f)return false; x=f.x;y=f.y}
-      const dist=a=>(a.x-x)**2+(a.y-y)**2;
-      let first=null,best=32**2;
-      for(const a of s.army)if(a.foe&&a.hp>0&&a.y>=0&&dist(a)<best){first=a;best=dist(a)}
+      const first=this.firstRelay(x,y);
       if(!first)return false;
       s.skill=this.cooldown('storm');s.powerStats.casts++;
       s.chain={x:first.x,y:first.y,ids:[],wait:0};
@@ -608,26 +606,35 @@ const Siege = (() => {
       }
       return true;
     }
+    firstRelay(x,y){
+      const dist=a=>(a.x-x)**2+(a.y-y)**2;
+      let first=null,best=32**2;
+      for(const a of this.s.army)if(a.foe&&a.hp>0&&a.y>=0&&dist(a)<best){first=a;best=dist(a)}
+      return first;
+    }
+    nextRelay(c){
+    let target=null;
+      const radius=20+this.pl*1.6;
+      // Pendant le tracé, le relais suit le prochain point du geste.
+      // Après celui-ci, il reprend son trajet à contre-courant.
+      const guide=c.guide;
+      if(guide)while(c.guideIndex<guide.length&&Math.hypot(guide[c.guideIndex].x-c.x,guide[c.guideIndex].y-c.y)<Math.max(8,radius*.65))c.guideIndex++;
+      const waypoint=guide?.[c.guideIndex],gx=waypoint?waypoint.x-c.x:0,gy=waypoint?waypoint.y-c.y:-1,gn=Math.hypot(gx,gy)||1;
+      let best=-Infinity;
+      for(const a of this.s.army){
+        if(!a.foe||a.hp<=0||a.y<0||c.ids.includes(a.id))continue;
+        const up=c.y-a.y,d=Math.hypot(c.x-a.x,up);
+        if(d>radius)continue;
+        const forward=((a.x-c.x)*gx+(a.y-c.y)*gy)/gn;
+        if(forward< -6)continue;
+        const score=waypoint?forward-.36*d-.23*Math.hypot(waypoint.x-a.x,waypoint.y-a.y):up-.36*d;
+        if(score>best&&this.conducts(c,a)){target=a;best=score}
+      }
+      return target;
+    }
     jump(target){
       const s=this.s,c=s.chain;
-      if(!target){
-        const radius=20+this.pl*1.6;
-        // Pendant le tracé, le relais suit le prochain point du geste.
-        // Après celui-ci, il reprend son trajet à contre-courant.
-        const guide=c.guide;
-        if(guide)while(c.guideIndex<guide.length&&Math.hypot(guide[c.guideIndex].x-c.x,guide[c.guideIndex].y-c.y)<Math.max(8,radius*.65))c.guideIndex++;
-        const waypoint=guide?.[c.guideIndex],gx=waypoint?waypoint.x-c.x:0,gy=waypoint?waypoint.y-c.y:-1,gn=Math.hypot(gx,gy)||1;
-        let best=-Infinity;
-        for(const a of s.army){
-          if(!a.foe||a.hp<=0||a.y<0||c.ids.includes(a.id))continue;
-          const up=c.y-a.y,d=Math.hypot(c.x-a.x,up);
-          if(d>radius)continue;
-          const forward=((a.x-c.x)*gx+(a.y-c.y)*gy)/gn;
-          if(forward< -6)continue;
-          const score=waypoint?forward-.36*d-.23*Math.hypot(waypoint.x-a.x,waypoint.y-a.y):up-.36*d;
-          if(score>best&&this.conducts(c,a)){target=a;best=score}
-        }
-      }
+      if(!target)target=this.nextRelay(c);
       if(!target){s.chain=null;return}
       this.emit('arc',c.x,c.y,1,'#93ecff',target.x,target.y);
       c.x=target.x;c.y=target.y;c.ids.push(target.id);
@@ -665,6 +672,40 @@ const Siege = (() => {
       }
       return hits.sort((a,b)=>a.along-b.along||a.d-b.d||a.a.id-b.a.id);
     }
+    crossesRoad(path,length){
+        const onRoad=path.some(p=>p.y<=this.gate&&this.map.rows[Math.round(p.y)]?.some(r=>p.x>=r.l&&p.x<=r.h)&&(p.x-this.map.rock.x)**2+(p.y-this.map.rock.y)**2>this.map.rock.r**2);
+        // Un trait peut aussi traverser une voie étroite entre deux échantillons.
+        const intersects=onRoad||Array.from({length:Math.ceil(length/5)+1},(_,i)=>pathPoint(path,Math.min(length,i*5))).some(p=>p.y<=this.gate&&this.map.rows[Math.round(p.y)]?.some(r=>p.x>=r.l&&p.x<=r.h)&&(p.x-this.map.rock.x)**2+(p.y-this.map.rock.y)**2>this.map.rock.r**2);
+        return intersects;
+    }
+    canWard(path){
+      return !this.s.ward&&path.some(p=>Math.abs(p.y-this.gate)<60&&Math.abs(p.x-200)<85);
+    }
+    // Predict on the current positions only. Never advance the fight or RNG.
+    forecast(raw){
+      const k=this.v.equippedPower,trace=spellPath(raw,k,this.pl,this.height);
+      const points=[],out={valid:false,points};
+      if(!trace||this.s.skill>0||this.s.result||this.s.choice!==null)return out;
+      const {path,length}=trace;
+      if(k==='storm'){
+        const c={ids:[],guide:path,guideIndex:1};
+        let a=this.firstRelay(path[0].x,path[0].y);
+        while(a){
+          points.push({x:a.x,y:a.y});c.ids.push(a.id);c.x=a.x;c.y=a.y;
+          if(points.length>=Math.min(8,stormLimit(this.pl)))break;
+          a=this.nextRelay(c);
+        }
+        out.valid=points.length>0;
+      }else if(k==='repair')out.valid=this.canWard(path);
+      else if(k==='fire')out.valid=this.crossesRoad(path,length);
+      else if(k==='wave'){
+        const radius=length<5?26+3*(this.pl-1):18+2*(this.pl-1);
+        for(const a of this.s.army){
+          if(a.foe&&a.hp>0&&a.y>=0&&a.y<=this.gate&&pathDistance(a,path).d<(radius+a.r*.25)**2){out.valid=true;break}
+        }
+      }
+      return out;
+    }
     castGesture(raw){
       const s=this.s,k=this.v.equippedPower;
       if(!this.pl||s.skill>0||s.result||s.choice!==null||!k)return false;
@@ -675,17 +716,14 @@ const Siege = (() => {
       if(k==='storm')return this.strike(first.x,first.y,path);
       if(k==='repair'){
         // Le bouclier n'est créé que par un geste réellement placé devant la porte.
-        if(s.ward||!path.some(p=>Math.abs(p.y-this.gate)<60&&Math.abs(p.x-200)<85))return false;
+        if(!this.canWard(path))return false;
         const heal=Math.min(100-s.hp,this.heal());s.hp+=heal;s.powerStats.healed+=heal;
         s.ward={time:2.5+.2*(this.pl-1),hp:Math.min(24,3+2*(this.pl-1))};
         this.emit('ring',200,this.gate,65,'#89ffb7');
       }else if(k==='fire'){
         const radius=length<5?22+3*(this.pl-1):12+1.6*(this.pl-1);
         // Il est permis de poser du feu dans un passage avant que la horde n'arrive.
-        const onRoad=path.some(p=>p.y<=this.gate&&this.map.rows[Math.round(p.y)]?.some(r=>p.x>=r.l&&p.x<=r.h)&&(p.x-this.map.rock.x)**2+(p.y-this.map.rock.y)**2>this.map.rock.r**2);
-        // Un trait peut aussi traverser une voie étroite entre deux échantillons.
-        const intersects=onRoad||Array.from({length:Math.ceil(length/5)+1},(_,i)=>pathPoint(path,Math.min(length,i*5))).some(p=>p.y<=this.gate&&this.map.rows[Math.round(p.y)]?.some(r=>p.x>=r.l&&p.x<=r.h)&&(p.x-this.map.rock.x)**2+(p.y-this.map.rock.y)**2>this.map.rock.r**2);
-        if(!intersects)return false;
+        if(!this.crossesRoad(path,length))return false;
         s.fires.push({x:first.x,y:first.y,path,length,radius,time:4,tick:0});
         this.emit('ring',first.x,first.y,radius,'#ffc075');
       }else if(k==='wave'){

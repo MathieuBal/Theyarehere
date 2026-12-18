@@ -14,6 +14,7 @@ const bar=(id,p)=>$(id).style.transform='scaleX('+clamp(p,0,1)+')';
 let v=Siege.village(),battle=null,view=null,paused=false,speed=1,tab='village',message='',audio,toastTimer;
 let prev=0,acc=0,hudAt=0,saveAt=0,panAt=0;
 let pan=World.panorama($('village'),v),panKey='';
+let quick=null,skipClick=false;
 let missionPage=0,pointer=null,aiming=false;
 const portraits=new Map();
 const unitArt=k=>{if(!portraits.has(k))portraits.set(k,World.sprite(k,false,0).toDataURL());return '<img class="unitPortrait" alt="" src="'+portraits.get(k)+'">'};
@@ -186,7 +187,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.13.4',
+  modal('Options','Valbrume · 0.13.5',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -457,7 +458,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0134');
+    const w=simulation=new Worker('campaign-worker.js?v=0135');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -491,7 +492,7 @@ function queueAttack(a,z){
 
 let cameraMode=0,frontY=null;
 function frameCamera(elapsed){
-  if(!cameraMode||pointer)return;
+  if(!cameraMode||pointer||quick?.drag)return;
   if(cameraMode===2||aiming&&v.equippedPower==='repair'){view.follow(battle.gate);return}
   let lead=0;
   for(const a of battle.s.army)if(a.foe&&a.hp>0&&a.y>lead)lead=a.y;
@@ -513,9 +514,11 @@ function start(n,saved){
   disconnect();
   cancelGesture();closeBox();main.classList.add('playing');$('toast').hidden=true;
   $('game').hidden=false;$('home').hidden=true;
-  view?.dispose();battle=new Battle(v,n,saved,1+Math.floor(Math.random()*2147483646));view=World.battlefield($('battle'),battle,{renderer:new URLSearchParams(location.search).get('renderer')==='canvas'?'canvas':'auto'});
+  view?.dispose();battle=new Battle(v,n,saved,trial?73917:1+Math.floor(Math.random()*2147483646));view=World.battlefield($('battle'),battle,{renderer:new URLSearchParams(location.search).get('renderer')==='canvas'?'canvas':'auto'});
   if(trial&&!saved){
-    for(let i=0;i<Math.min(600,battle.s.crowdCap);i++)battle.invade(12+((i*137)%540));
+    const dense=new URLSearchParams(location.search).get('horde')==='900';
+    if(dense)battle.s.crowdCap=900;
+    for(let i=0;i<(dense?900:600);i++)battle.invade(12+((i*137)%540));
     battle.s.energy=2;battle.s.skill=0;
   }
   $('lens').hidden=battle.height<700;chooseCamera(trial?1:0);
@@ -561,10 +564,11 @@ function hud(){
     set($('spellName'),(aiming?'Annuler · ':'')+powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':battle.s.swipeVersion&&!aiming?' · Viser':''));
   }
   if(battle.s.swipeVersion){
+    $('gestureStatus').style.setProperty('--charge',Math.round(s.swipeCredit*50)+'%');
     set($('gestureStatus'),s.swipeHits?'Geste · '+fmt(Math.round(s.swipeDamage))+' dégâts · '+s.swipeKills+' élim.':'Geste · '+rate(battle.gestureSpec.damage)+' dégâts par coup');
     if(aiming){
       const instructions={repair:'Trace devant la porte pour la protéger.',storm:'Trace depuis un ennemi, dirige les ricochets.',wave:'Balaie le front pour propager l’onde.',fire:'Dessine le feu sur le passage.'};
-      set($('hint'),battle.s.powerVersion?instructions[v.equippedPower]:'Vise le groupe d’ennemis.');return
+      set($('hint'),quick?.drag?'Relâche sur la carte · hors carte pour annuler':battle.s.powerVersion?instructions[v.equippedPower]:'Vise le groupe d’ennemis.');return
     }
   }
   if(boss){
@@ -594,11 +598,47 @@ $('auto').onclick=()=>{
   battle.s.auto=v.auto=!v.auto;sendOrder({type:"auto",value:v.auto});hud();save();
   toast(v.auto?'La défense est automatisée.':'Tu commandes les renforts et les tactiques.');
 };
-$('enchant').onclick=()=>{
+const castButton=$('enchant');
+castButton.onpointerdown=e=>{
+  skipClick=false;
+  if(!battle?.s.powerVersion||paused||pointer||quick||castPending||e.button!==0||!e.isPrimary||castButton.disabled)return;
+  quick={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false};
+  castButton.setPointerCapture(e.pointerId);
+};
+function quickMove(e){
+  if(!quick||quick.id!==e.pointerId)return;
+  if(!quick.drag){
+    if(Math.hypot(e.clientX-quick.x,e.clientY-quick.y)<10)return;
+    if(!aiming)beginAim();
+    quick.drag=true;skipClick=true;
+  }
+  const p=view.point(e.clientX,e.clientY),r=field.getBoundingClientRect();
+  quick.target=inside(p)&&e.clientY>=r.top&&e.clientY<=r.bottom&&e.clientX>=r.left&&e.clientX<=r.right?p:null;
+  view.setPreview(quick.target?[p]:null,v.equippedPower);
+}
+castButton.onpointermove=quickMove;
+castButton.onpointerup=e=>{
+  if(quick?.id!==e.pointerId)return;
+  quickMove(e);
+  const g=quick;quick=null;
+  if(!g.drag)return;
+  if(!g.target){cancelGesture();hud();return}
+  view.setPreview(null);
+  releaseSpell({spell:v.equippedPower,start:g.target,path:[g.target]},g.target);
+};
+castButton.onpointercancel=castButton.onlostpointercapture=e=>{
+  if(quick?.id===e.pointerId){cancelGesture();hud()}
+};
+castButton.onclick=e=>{
+  if(skipClick&&e.detail){skipClick=false;return}
+  if(pointer||quick)return;
   if(paused||!battle||castPending)return;
   if(!battle.s.swipeVersion){if(battle.power()){tone(310,.5);hud()}return}
   if(aiming){cancelGesture();hud();return}
   if(battle.s.skill>0)return;
+  beginAim();
+};
+function beginAim(){
   aiming=true;battle.manualAim=true;sendOrder({type:"aim",value:true});frameCamera(0);hud();
 };
 function zap(x,y){
@@ -609,6 +649,8 @@ function zap(x,y){
 }
 const field=$('battle');
 function cancelGesture(){
+  const capture=quick?.id;quick=null;
+  if(capture!=null&&castButton.hasPointerCapture(capture))castButton.releasePointerCapture(capture);
   const id=pointer?.id;pointer=null;aiming=false;
   if(id!=null&&field.hasPointerCapture?.(id))field.releasePointerCapture(id);
   if(battle){battle.clearSwipe();battle.manualAim=false;sendOrder({type:"aim",value:false})}
@@ -617,7 +659,7 @@ function cancelGesture(){
 const inside=p=>p&&p.x>=0&&p.x<=Siege.W&&p.y>=0&&p.y<=battle.height;
 const spellColors={storm:'#a5eaff',wave:'#84d9ff',fire:'#ffac61',repair:'#91ffc0'};
 field.onpointerdown=e=>{
-  if(paused||castPending||!battle||!view||battle.s.result||battle.s.choice!==null||pointer||e.isPrimary===false||e.button!==0)return;
+  if(paused||castPending||!battle||!view||battle.s.result||battle.s.choice!==null||pointer||quick||e.isPrimary===false||e.button!==0)return;
   const p=view.point(e.clientX,e.clientY);
   if(!inside(p))return;
   if(!battle.s.swipeVersion){zap(p.x,p.y);return}
@@ -660,25 +702,40 @@ field.onpointerup=e=>{
   if(field.hasPointerCapture?.(e.pointerId))field.releasePointerCapture(e.pointerId);
   view?.setPreview(null);
   if(!inside(p)||paused||g.spell&&g.outside)return;
-  if(g.spell){
+  if(g.spell)releaseSpell(g,p);
+  else if(!g.moved)queueAttack(p,p);
+};
+function releaseSpell(g,p){
     const dest=g.spell==='storm'?g.start:p;
     if(sendOrder({type:'cast',path:g.path})){castPending=true;return}
     const cast=battle.s.powerVersion?battle.castGesture(g.path):battle.power(dest.x,dest.y);
     if(cast){aiming=false;battle.manualAim=false;tone(310,.22,'triangle',.06);hud()}
     else toast(g.spell==='repair'?'Trace devant la porte.':g.spell==='fire'?'Trace sur un passage de la horde.':'Vise un groupe d’ennemis.');
-  }else if(!g.moved){queueAttack(p,p)}
-};
+}
 field.onpointercancel=e=>{if(pointer?.id===e.pointerId)cancelGesture()};
 field.onlostpointercapture=e=>{if(pointer?.id===e.pointerId)cancelGesture()};
 function resume(){closeBox();paused=false;acc=0;prev=performance.now();hud()}
+function trialControls(){
+  const box=document.createElement('div');box.className='practice';
+  const url=new URL(location.href),dense=battle.s.crowdCap===900;
+  box.innerHTML='<small>Recommencer sur la même carte</small>';
+  for(const key of [...Object.keys(powers),'density']){
+    const btn=document.createElement('button'),more=key==='density';
+    btn.textContent=more?'Passer à '+(dense?600:900)+' ennemis':powers[key].name;
+    btn.classList.toggle('selected',key===v.equippedPower);
+    btn.onclick=()=>{url.searchParams.set(more?'horde':'sort',more?(dense?'600':'900'):key);if(location.href===url.href)location.reload();else location.replace(url.href)};
+    box.append(btn);
+  }
+  $('box').append(box);
+}
 function pause(){
   if(!battle||paused||battle.s.result||battle.s.choice!==null)return;
   const backend=(simulation?'Worker':'Local')+' · '+view.backend;
   disconnect();cancelGesture();paused=true;save();
-  modal('En pause',place(battle.n,!battle.s.mapVersion)+' · '+backend,'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Balaie ou touche la horde pour l’attaquer directement dans les nouvelles expéditions. Les pouvoirs équipés se visent avec leur bouton. Le mode auto conserve les renforts et les tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
+  modal('En pause',place(battle.n,!battle.s.mapVersion)+' · '+backend,'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>Touche une troupe pour dépenser une charge de renforts. Balaie ou touche la horde pour l’attaquer directement dans les nouvelles expéditions. Glisse le pouvoir sur une cible ou touche son bouton puis trace. Une croix indique une cible invalide. Le chevron signale l’ennemi le plus proche de la porte. Le mode auto conserve les renforts et les tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
   $('resume').onclick=resume;
   $('audio').onclick=()=>{v.sound=!v.sound;set($('audio'),v.sound?'Couper le son':'Activer le son');save()};
-  if(trial)$('quit').textContent='Quitter l’essai';
+  if(trial){$('quit').textContent='Quitter l’essai';trialControls()}
   $('quit').onclick=()=>{if(trial){location.replace('./');return}battle.settle('retreat');closeBox();show('village')};
 }
 $('pause').onclick=pause;
@@ -699,7 +756,7 @@ function result(){
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n,!s.mapVersion),
     '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+spellReport+detail+reportView(s.report,n)+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   if(trial){
-    $('backVillage').textContent='Quitter l’essai';$('next').textContent='Rejouer l’essai';
+    trialControls();$('backVillage').textContent='Quitter l’essai';$('next').textContent='Rejouer l’essai';
     $('backVillage').onclick=()=>location.replace('./');$('next').onclick=()=>location.reload();return;
   }
   $('backVillage').onclick=()=>{closeBox();show('village')};
@@ -752,7 +809,8 @@ function frame(t){
 }
 function boot(){
   if(trial){
-    v.maxLevel=7;v.sound=false;v.equippedPower='storm';v.collection.powers.storm=6;
+    v.maxLevel=7;v.sound=false;const spell=new URLSearchParams(location.search).get('sort');
+    v.equippedPower=Object.hasOwn(powers,spell)?spell:'storm';v.collection.powers[v.equippedPower]=6;
     v.levels={blade:16,bow:10,pike:10};start(7);return;
   }
   if(!navigator.locks){restore();return}
