@@ -238,3 +238,7 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 .gestureReport{color:#c3eaff}
 #lens{position:absolute;z-index:2;right:6px;top:6px;min-height:36px;padding:5px 10px;border:1px solid #dcb8759e;background:#121d30ee;color:#ffdf9a;font-size:12px;touch-action:manipulation}
 #lens[hidden]{display:none}
+.scouts{margin:8px 0;border-top:1px solid var(--rim);font-size:13px;text-align:left}
+.scouts summary{cursor:pointer;color:var(--gold);padding:10px 0 4px;font-weight:650}
+.scout{display:flex;align-items:center;gap:8px;padding:8px 0}
+.scout small{display:block;color:#bbcde0;line-height:1.45;margin-top:3px}

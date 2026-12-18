@@ -37,6 +37,7 @@ function valid(data){
   if(u.gear!==undefined&&(!u.gear||typeof u.gear!=='object'||!Object.entries(u.gear).every(([k,r])=>Object.hasOwn(heroes,k)&&r&&typeof r==='object'&&Object.entries(r).every(([slot,rank])=>Object.hasOwn(Siege.gearSlots,slot)&&num(rank)&&rank<=5))))return false;
   if(u.gesture!==undefined&&(!u.gesture||typeof u.gesture.built!=='boolean'||!Object.keys(Siege.gestureLimits).every(k=>num(u.gesture[k])&&u.gesture[k]<=Siege.gestureLimits[k]&&(u.gesture.built||u.gesture[k]===0))))return false;
   if(!s)return true;
+  if(s.report!==undefined&&!Object.keys(Siege.bestiary).every(k=>['kills','breaches','loss'].every(f=>num(s.report?.[k]?.[f]))))return false;
   if(s.powerVersion!==undefined&&![0,1].includes(s.powerVersion)||s.densityVersion!==undefined&&![0,1].includes(s.densityVersion))return false;
   const finite=n=>Number.isFinite(n)&&n>=0,point=p=>p&&finite(p.x)&&p.x<=Siege.W&&finite(p.y)&&p.y<=Siege.H+600;
   const path=p=>Array.isArray(p)&&p.length>=1&&p.length<=192&&p.every(point);
@@ -185,7 +186,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.13.3',
+  modal('Options','Valbrume · 0.13.4',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -351,6 +352,23 @@ function purchase(k){
   if(!lv)$('buy').onclick=()=>buy();
   else for(const id of ['hit','hp','rate'])$('train-'+id).onclick=()=>buy(id);
 }
+function reportView(report,n,guide=false){
+  const kinds=Object.keys(Siege.bestiary).filter(k=>k!=='boss'||Siege.eliteCount(n,Siege.total(n,v))>0);
+  const top=kinds.filter(k=>Number.isFinite(report?.[k]?.loss)&&report[k].loss>0).sort((a,b)=>report[b].loss-report[a].loss)[0];
+  const summary=guide?'Bestiaire'+(report?' · dernier combat':''):top?Siege.bestiary[top].name+' · −'+fmt(report[top].loss)+' PC':'Bilan par créature';
+  if(!guide&&!report)return '';
+  let html='<details class="scouts"><summary>'+summary+'</summary>';
+  for(const k of kinds){
+    const t=Siege.bestiary[k],r=report?.[k];
+    if(!guide&&!r?.kills&&!r?.breaches)continue;
+    html+='<div class="scout">'+unitArt(k)+'<div><b>'+t.name+'</b> · '+t.cost+' PC par brèche';
+    if(guide)html+='<small>'+t.trait+'</small>';
+    if(r&&[r.kills,r.breaches,r.loss].every(Number.isSafeInteger))html+='<small>'+fmt(r.kills)+' élim. · '+fmt(r.breaches)+' brèche(s) · −'+fmt(r.loss)+' PC</small>';
+    if(guide||k===top)html+='<small>'+t.tip+'</small>';
+    html+='</div></div>';
+  }
+  return html+'</details>';
+}
 function missions(){
   const pageSize=6,lastPage=Math.max(0,Math.ceil(v.maxLevel/pageSize)-1);
   missionPage=clamp(missionPage,0,lastPage);
@@ -361,6 +379,7 @@ function missions(){
     const remaining=Siege.challenges.reduce((sum,[id,,value])=>sum+(claimed[id]?0:value),0);
     html+='<div class="mission '+(n===v.maxLevel?'currentMission':'')+'"><div class="line between"><div><div class="eyebrow">Niveau '+n+(n===v.maxLevel?' · Front actuel':'')+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n,v))+' créatures'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
     if(r?.lastRun)html+='<small class="missionRecord">Dernier essai · '+fmt(r.lastRun.gold)+' or · '+r.lastRun.seconds+' s · '+(r.lastRun.reason==='win'?'Victoire':r.lastRun.reason==='loss'?'Défaite':'Retraite')+'</small>';
+    html+=reportView(r?.lastRun?.report,n,true);
     html+='<details class="challengeGroup" '+(n===v.maxLevel?'open':'')+'><summary><span>Défis · '+done+' / '+Siege.challenges.length+'</span><span class="reward">'+icon('gem')+remaining+' restantes</span></summary>';
     for(const [id,name,reward] of Siege.challenges)html+='<div class="line between row">'+name+(claimed[id]?'<span class="line claimed">'+icon('check')+'Acquis</span>':'<span class="line reward">'+icon('gem')+reward+'</span>')+'</div>';
     html+='</details></div>';
@@ -438,7 +457,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0133');
+    const w=simulation=new Worker('campaign-worker.js?v=0134');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -678,7 +697,7 @@ function result(){
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
   const tip=win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n,!s.mapVersion),
-    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+spellReport+detail+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
+    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+spellReport+detail+reportView(s.report,n)+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   if(trial){
     $('backVillage').textContent='Quitter l’essai';$('next').textContent='Rejouer l’essai';
     $('backVillage').onclick=()=>location.replace('./');$('next').onclick=()=>location.reload();return;

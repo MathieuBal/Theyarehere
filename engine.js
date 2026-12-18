@@ -8,6 +8,13 @@ const Siege = (() => {
     return ()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
   }
   const balance={bossHP:825,bruteShare:.10,duel:45,milestone:12,bladeBonus:.115};
+  const bestiary={
+    mob:{name:'Rôdeur',cost:3,trait:'Avance en groupe.',tip:'Balaie les rangs serrés avant le contact.'},
+    imp:{name:'Éclaireur',cost:3,trait:'Rapide et fragile.',tip:'Touche les éclaireurs qui dépassent ta première ligne.'},
+    brute:{name:'Brute',cost:6,trait:'Lente, résistante et puissante au contact.',tip:'Envoie des renforts avant qu’elle atteigne la porte.'},
+    boss:{name:'Colosse',cost:20,trait:'Avance même au contact et frappe autour de lui.',tip:'Garde des renforts pour sa traversée. Son cercle annonce une frappe de zone.'}
+  };
+  const makeReport=()=>Object.fromEntries(Object.keys(bestiary).map(k=>[k,{kills:0,breaches:0,loss:0}]));
   const troops={
     blade:{name:'Lames',building:'Campement',role:'Mêlée rapide',rate:.25,hp:34,hit:10,range:14,period:.56,cost:0,price:30,pack:1},
     pike:{name:'Piquiers',building:'Caserne',role:'Frappe deux cibles',rate:.19,hp:34,hit:17,range:24,period:.76,cost:365,price:175,pack:2},
@@ -361,7 +368,8 @@ const Siege = (() => {
   class Battle {
     constructor(v,n,saved,mapSeed=0,options={}) {
       mapSeed=saved?saved.mapSeed||0:mapSeed;
-      this.v=v;this.n=n;this.map=terrain(n,mapSeed,saved?saved.mapExtra??0:mapExtra(n),saved?saved.mapVersion??0:1);
+      const extra=!saved&&options.longMap===true?1710:mapExtra(n);
+      this.v=v;this.n=n;this.map=terrain(n,mapSeed,saved?saved.mapExtra??0:extra,saved?saved.mapVersion??0:1);
       this.gate=this.map.gate;this.height=this.map.height;
       this.line=this.map.throat+8;
       this.spec={};this.roster=keys.filter(k=>v.levels[k]);
@@ -392,6 +400,7 @@ const Siege = (() => {
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
         fires:[],result:null,auto:v.auto};
       this.s.hordeMode??=!saved;
+      if(!saved)this.s.report=makeReport();
       this.s.swipeVersion??=saved?0:1;
       this.s.powerVersion??=saved?0:1;
       this.s.densityVersion=densityVersion;
@@ -518,7 +527,7 @@ const Siege = (() => {
         if(a.k==='boss'&&!s.hordeMode){
           s.boss='down';s.coins+=65+15*this.n;
         }else{
-          s.kills++;
+          s.kills++;if(s.report)s.report[a.k].kills++;
           if(s.hordeMode){
             s.gemSeed=(Math.imul(s.gemSeed,1664525)+1013904223)>>>0;
             if(s.gemSeed/4294967296<s.gemRate){s.gemLoot++;this.emit('coin',a.x,a.y,3,'#b99aff')}
@@ -760,7 +769,7 @@ const Siege = (() => {
         s.coins+=bonus+defense;
         rec.duel=Math.max(previous,pct);
       }
-      rec.lastRun={map:s.mapSeed,count:this.limit,seconds:Math.round(s.t),gold:s.coins,reason,breaches:s.breaches};
+      rec.lastRun={map:s.mapSeed,count:this.limit,seconds:Math.round(s.t),gold:s.coins,reason,breaches:s.breaches,report:s.report};
       v.gems+=gems;v.gold+=s.coins;
       s.result={reason,gems};
     }
@@ -1112,7 +1121,11 @@ const Siege = (() => {
         if(a.k==='boss')s.bossLeft=Math.ceil(a.hp);
         a.hp=0;
         if(a.k==='boss'&&!s.hordeMode){s.boss='escaped';s.hp=0}
-        else {s.breaches++;this.absorbBreach(s.hordeMode?(a.k==='boss'?20:a.k==='brute'?6:3):(a.k==='brute'?5:2))}
+        else {
+          const before=s.hp;s.breaches++;
+          this.absorbBreach(s.hordeMode?bestiary[a.k].cost:(a.k==='brute'?5:2));
+          if(s.report){const stats=s.report[a.k];stats.breaches++;stats.loss+=before-s.hp}
+        }
         this.emit('breach',a.x,this.gate,23,'#ff7461');
       }
     }
@@ -1146,6 +1159,6 @@ const Siege = (() => {
       }
     }
   }
-  return {stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

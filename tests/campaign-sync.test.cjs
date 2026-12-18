@@ -52,3 +52,13 @@ test('Fin de partie dans le Worker : une seule récompense et résultat persista
   const resumed=new g.Battle(m.village,13,sync.decode(m,[]));resumed.step();resumed.settle('win');assert.deepEqual(resumed.v,b.v);
  }finally{await w.terminate()}
 });
+test('Bestiaire : brèche protégée et dégâts réels plafonnés aux PC disponibles',()=>{
+ const b=fixture(),s=b.s;s.army=[];s.hp=5;s.ward={hp:4,time:2};
+ for(const k of ['mob','brute']){
+  b.add(k,0,b.gate);const a=s.army.at(-1);b.neighbors();b.move(a,g.DT,false);
+ }
+ assert.equal(s.report.mob.breaches,1);assert.equal(s.report.mob.loss,0);
+ assert.equal(s.report.brute.loss,5);assert.equal(s.hp,0);
+ b.add('imp',0,50);b.hurt(s.army.at(-1),1e8);assert.equal(s.report.imp.kills,1);
+ b.settle('loss');assert.deepEqual(b.v.records[13].lastRun.report,s.report);
+});
