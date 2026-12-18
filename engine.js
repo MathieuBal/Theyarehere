@@ -278,11 +278,11 @@ const Siege = (() => {
     p.paid=true;if(daily)v.gold+=20;else v.gems+=6;return true;
   }
   function academy(v,k,branch){
-    if(!keys.includes(k)||!(v.levels[k]>=3)||!Object.hasOwn(schools,branch))return false;
+    if(!keys.includes(k)||!(v.levels[k]>=(v.admin?1:3))||!Object.hasOwn(schools,branch))return false;
     const book=v.academy??={},prior=book[k];
     if(prior?.branch===branch&&prior.rank>=2)return false;
     const upgrade=prior?.branch===branch,cost=upgrade?180:60;
-    if(v.gold<cost||upgrade&&v.levels[k]<6)return false;
+    if(v.gold<cost||upgrade&&!v.admin&&v.levels[k]<6)return false;
     v.gold-=cost;book[k]={branch,rank:upgrade?2:1};return true;
   }
   function forge(v,slot){
@@ -345,7 +345,7 @@ const Siege = (() => {
     return Math.floor(troops[k].price*(k==='blade'?1.22:1.27)**rank*1.04**Math.max(0,rank-8)*1.06**Math.max(0,rank-15));
   }
   function build(v,k,stat){
-    if(!keys.includes(k)||(!v.levels[k]&&v.maxLevel<=keys.indexOf(k)))return false;
+    if(!keys.includes(k)||(!v.levels[k]&&!access(v,keys.indexOf(k)+1)))return false;
     if(v.levels[k]&&!['rate','hit','hp'].includes(stat))return false;
     const cost=quote(v,k,stat);
     if(v.gold<cost)return false;
@@ -357,6 +357,7 @@ const Siege = (() => {
     v.levels[k]=(v.levels[k]||0)+1;
     return true;
   }
+  const access=(v,level)=>v.admin===true||v.maxLevel>=level;
   const gate=2,drawCost=120;
   const gearSlots={weapon:'Arme',armor:'Armure',relic:'Relique'};
   const gearRank=(v,k,slot)=>v.gear?.[k]?.[slot]||0;
@@ -364,7 +365,7 @@ const Siege = (() => {
   const gearAvailable=(v,k)=>Object.keys(gearSlots).filter(slot=>gearRank(v,k,slot)<5);
   function openGearChest(v,random=Math.random){
     const k=v.equippedHero;
-    if(v.maxLevel<gate||!k||!Object.hasOwn(heroes,k)||!v.collection.heroes[k]||v.gems<gearChestCost)return;
+    if(!access(v,gate)||!k||!Object.hasOwn(heroes,k)||!v.collection.heroes[k]||v.gems<gearChestCost)return;
     const pool=gearAvailable(v,k);
     if(!pool.length)return;
     const slot=pool[Math.floor(random()*pool.length)];
@@ -380,17 +381,17 @@ const Siege = (() => {
     const count=v.collection[kind][key]||0;
     const level=v.fused?.[key]??tier(count).lv;
     const spare=count-level*(level+1)/2;
-    return {level,spare,need:level+1,active:v.maxLevel>=gate?level:0};
+    return {level,spare,need:level+1,active:access(v,gate)?level:0};
   }
   function fuse(v,kind,key){
-    if(v.maxLevel<gate||!['heroes','powers'].includes(kind)||!Object.hasOwn(v.collection[kind],key))return false;
+    if(!access(v,gate)||!['heroes','powers'].includes(kind)||!Object.hasOwn(v.collection[kind],key))return false;
     const {level,spare,need}=card(v,kind,key);
     if(!level||level>=13||spare<need)return false;
     v.fused??={};v.fused[key]=level+1;
     return true;
   }
   function draw(v,kind,random=Math.random) {
-    if(v.maxLevel<gate||v.gems<drawCost||!['heroes','powers'].includes(kind))return;
+    if(!access(v,gate)||v.gems<drawCost||!['heroes','powers'].includes(kind))return;
     const pool=Object.keys(kind==='heroes'?heroes:powers), k=pool[Math.floor(random()*pool.length)];
     v.gems-=drawCost;
     v.fused??={};v.fused[k]=card(v,kind,k).level||1;
@@ -400,7 +401,7 @@ const Siege = (() => {
     return k;
   }
   function openChest(v,random=Math.random){
-    if(v.maxLevel<gate||v.gems<drawCost)return;
+    if(!access(v,gate)||v.gems<drawCost)return;
     const kind=random()<.5?'heroes':'powers';
     const key=draw(v,kind,random);return key?{kind,key}:undefined;
   }
@@ -539,9 +540,9 @@ const Siege = (() => {
       const balanceVersion=saved?saved.balanceVersion??0:1;
       for(const k of this.roster)this.spec[k]=stats(k,v,undefined,!balanceVersion);
 
-      this.reserve=v.maxLevel>=5?3:v.maxLevel>=3?2:1;
+      this.reserve=access(v,5)?3:access(v,3)?2:1;
       const collectionVersion=saved?saved.collectionVersion??0:1;
-      const unlocked=v.maxLevel>=(collectionVersion?gate:8);
+      const unlocked=access(v,collectionVersion?gate:8);
       this.hl=unlocked?card(v,'heroes',v.equippedHero).level:0;
       this.pl=unlocked?card(v,'powers',v.equippedPower).level:0;
       this.heroGear=Object.fromEntries(Object.keys(gearSlots).map(k=>[k,collectionVersion?gearRank(v,v.equippedHero,k):0]));
@@ -574,7 +575,7 @@ const Siege = (() => {
       this.s.hordeMode??=!saved;
       if(!saved){
         this.s.report=makeReport();
-        if(!options.capacity)this.s.front={weather:climate(n),endless:!!options.endless&&n>=10&&v.maxLevel>=10,cycle:1,echoes:[],shield:0,runic:0};
+        if(!options.capacity)this.s.front={weather:climate(n),endless:!!options.endless&&n>=10&&access(v,10),cycle:1,echoes:[],shield:0,runic:0};
         this.s.tactics={mark:null,combos:0,damage:0,signals:0,stops:0,links:0,readyAt:0};
       }
       if(!saved&&this.s.front&&!this.s.front.endless&&contract(v,n))this.s.front.contract=true;
@@ -618,7 +619,7 @@ const Siege = (() => {
         if(v.relic==='bell'&&!saved)this.s.energy=1;
         if(v.relic==='heart'&&!saved)f.shield=6;
         if(v.relic==='shard')this.gestureSpec.tempo*=1.12;
-        if(v.prestige&&v.oath==='ward'&&!saved)f.shield+=4;
+        if((v.prestige||v.admin)&&v.oath==='ward'&&!saved)f.shield+=4;
         const slot=v.temper?.[v.equippedHero];
         if(this.heroGear[slot])this.heroGear[slot]+=.5;
       }
@@ -762,7 +763,7 @@ const Siege = (() => {
         if(a.hp<=0)s.swipeKills++;
         else if(tap&&s.tactics&&part===1)s.tactics.mark={id:a.id,until:s.t+2};
         this.emit('swipeHit',a.x,a.y,a.r+3,'#b9edff');
-        if(!tap&&part===1&&s.front&&this.v.prestige&&this.v.oath==='frost'&&a.k!=='boss'&&a.hp>0)a.stun=Math.max(a.stun,.1);
+        if(!tap&&part===1&&s.front&&(this.v.prestige||this.v.admin)&&this.v.oath==='frost'&&a.k!=='boss'&&a.hp>0)a.stun=Math.max(a.stun,.1);
         if(tap&&s.tactics)break;
       }
     }
@@ -1741,6 +1742,6 @@ const Siege = (() => {
       }
     }
   }
-  return {contract,MAX_HORDE,hordeLimit,slots,learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {access,contract,MAX_HORDE,hordeLimit,slots,learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

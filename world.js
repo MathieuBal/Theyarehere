@@ -395,16 +395,9 @@ const World=(()=>{
       const slot=Math.floor(t/24),p=t%24;
       if(p>14)return '';
       const pick=rng(festivalSeed+Math.imul(slot,32452843));pick();
-      const kind=Math.floor(pick()*3);
+      const boats=pick()<.5;
       c.save();c.globalAlpha=clamp(Math.min(p,14-p),0,1);
-      if(kind===0){
-        for(let i=0;i<10;i++){
-          const u=p-i*.46;if(u<0)continue;
-          const x=172+i*8+u*5+sin(u+i)*6,y=156-u*14;
-          light(x,y,13,'#ffb540a0');oval(x,y,3.8,5.5,'#ff8b38',wood,.55);
-          oval(x,y+1,2.2,3.5,'#ffdc67');rect(x-1,y+4,2,1.5,ink);
-        }
-      }else if(kind===1){
+      if(boats){
         for(let i=0;i<3;i++){
           const x=350+sin(t*.46+i)*8,y=95+p*4-i*18;
           if(y<95||y>142)continue;
@@ -421,7 +414,7 @@ const World=(()=>{
           if(night)light(x,y+10,9,'#ffd77c99');
         }
       }
-      c.restore();return ['Lâcher de lanternes','Voiliers sur le lac','Montgolfières'][kind];
+      c.restore();return boats?'Voiliers sur le lac':'Montgolfières';
     }
     return (t,event=null,quiet=false)=>{
       const phase=t*tau/120,night=clamp((sin(phase)-.06)*1.6,0,1);
@@ -521,7 +514,7 @@ const World=(()=>{
         people.push([bx,by,bd,busy?sin(t*10):0,'#f4dbab','baker',0,clamp(Math.min(shift,endShift-shift),0,1)]);
       }
       const hero=village?.equippedHero;
-      if(hero&&village.maxLevel>=2&&village.collection?.heroes?.[hero])
+      if(hero&&Siege.access(village,2)&&village.collection?.heroes?.[hero])
         route('hero',t+5,{watch:'#4586d5',iron:'#2eae8d',ash:'#ea4933'}[hero],hero);
       if(owned('pike'))for(let j=0;j<2;j++)route('bridge',t+8+j*1.15,'#ed795b','spear');
       if(owned('ward'))route('watch',t+2,'#9475bf','guard');

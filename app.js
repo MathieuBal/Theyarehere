@@ -26,11 +26,11 @@ const tabs={village:['Le village','Village','village'],missions:['Expéditions',
 
 const prior='theyarehere-valbrume-v2',backup=STORE+'-backup';
 let writable=false,expected=null,revision=0,releaseLock,blocked=false;
-function valid(data){
+function valid(data,adminData=false){
   const u=data?.v,s=data?.s,num=n=>Number.isSafeInteger(n)&&n>=0;
   if(!u||!(data.version===undefined||data.version===3)||!u.levels?.blade||
      !u.collection?.heroes||!u.collection?.powers||!num(u.gold)||!num(u.gems)||
-     !num(u.maxLevel)||!u.maxLevel||u.maxLevel>10000||!u.records)return false;
+     !num(u.maxLevel)||!u.maxLevel||u.admin!==undefined||(!adminData&&u.maxLevel>10000)||!u.records)return false;
   if(!Object.entries(u.levels).every(([k,n])=>keys.includes(k)&&num(n)))return false;
   if(u.vault&&!['chance','size','value','extra'].every(k=>num(u.vault[k])&&u.vault[k]<=10))return false;
   if(u.equippedHero&&!Object.hasOwn(heroes,u.equippedHero)||u.equippedPower&&!Object.hasOwn(powers,u.equippedPower))return false;
@@ -147,6 +147,13 @@ function recover(raw){
 const transient=new Set(['ax','ay','dist','to','block','flow','flowX','gx','gy','density','contact']);
 function save(fresh=false){
   if(trial||!writable)return;
+  if(adminSession){
+    // Les soldes infinis ne passent jamais par JSON ni par la sauvegarde normale.
+    const {admin,gold,gems,...profile}=v;
+    try{localStorage.setItem(ADMIN_STORE,JSON.stringify({...profile,gold:0,gems:0}))}
+    catch{toast('Sauvegarde admin indisponible.')}
+    return;
+  }
   try{
     if(localStorage.getItem(STORE)!==expected)return stopWriting('Une autre fenêtre a modifié ta partie. Recharge pour retrouver la progression la plus récente.');
     const raw=JSON.stringify({version:3,revision:++revision,v,tab,s:battle?.s,speed},(k,val)=>
@@ -213,17 +220,72 @@ document.addEventListener('click',event=>{
     tone();
   }catch{}
 },true);
+const ADMIN_STORE=STORE+'-admin-v1';
+let adminSession=null;
+function adminGate(){
+  modal('Mode admin','Profil de test local',
+    '<p>Ton village de test est sauvegardé à part. Les combats en cours ne sont pas repris après fermeture.</p>'+
+    '<form id="adminGate"><label>Code à 8 chiffres<input id="adminPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" pattern="[0-9]{8}" required></label>'+
+    '<small role="alert" id="adminError"></small><button class="action">Activer</button></form><button id="adminBack">Retour</button>');
+  $('adminBack').onclick=options;
+  $('adminPin').focus();
+  $('adminGate').onsubmit=async e=>{
+    e.preventDefault();
+    const form=e.currentTarget,button=form.querySelector('button'),input=$('adminPin');
+    const data=new TextEncoder().encode('valbrume-admin-v1:'+input.value);
+    input.value='';button.disabled=true;
+    let digest;
+    try{digest=await crypto.subtle.digest('SHA-256',data)}catch{}
+    if(!form.isConnected||$('modal').hidden||blocked)return;
+    button.disabled=false;
+    if(!digest){$('adminError').textContent='Ouvre le jeu en HTTPS pour vérifier le code.';return}
+    const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+    if(hash!=='d4bc06f16c47c404b2630938c98ee086f1fdfa9f6d8807c8b0560f6894c8b849'){
+      $('adminError').textContent='Code incorrect.';input.focus();return;
+    }
+    activateAdmin();
+  };
+}
+function activateAdmin(){
+  if(adminSession||battle||!writable||trial)return;
+  let profile;
+  try{profile=JSON.parse(localStorage.getItem(ADMIN_STORE))}catch{}
+  if(!valid({version:3,v:profile},true))profile=JSON.parse(JSON.stringify(v));
+  adminSession={normal:v,speed,tab,missionPage};
+  v=profile;v.admin=true;
+  // Les achats, récompenses et retours du worker conservent les deux soldes.
+  for(const key of ['gold','gems'])Object.defineProperty(v,key,{enumerable:true,get:()=>Infinity,set:()=>{}});
+  missionPage=0;panKey='';animateVillage(null);show('village');
+}
+function leaveAdmin(){
+  save();
+  ({normal:v,speed,tab,missionPage}=adminSession);
+  adminSession=null;panKey='';animateVillage(null);show(tab);
+}
+function levelPicker(){
+  if(!adminSession)return '';
+  return '<form id="adminLevelForm"><label for="adminLevel">Niveau libre</label><input id="adminLevel" type="number" step="1" min="1" required inputmode="numeric" value="'+v.maxLevel+'"><button class="action">Jouer</button></form>';
+}
+$('content').addEventListener('submit',e=>{
+  if(e.target.id!=='adminLevelForm')return;
+  e.preventDefault();
+  if(!adminSession||battle)return;
+  const n=Number($('adminLevel').value);
+  if(!Number.isSafeInteger(n)||n<1||n>=Number.MAX_SAFE_INTEGER)return toast('Choisis un niveau entier valide.');
+  start(n);
+});
 function wallet(){
-  $('wallet').innerHTML=currency(v.gold)+currency(v.gems,'gem');
+  $('wallet').innerHTML=(adminSession?'<b class="adminBadge">ADMIN</b>':'')+currency(v.gold)+currency(v.gems,'gem');
   $('sound').innerHTML='⚙';
   $('sound').setAttribute('aria-label','Options et prestige');
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.25.0',
+  modal('Options','Valbrume · 0.31.0',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
+    '<button id="adminMode">'+(adminSession?'Quitter le mode admin':'Mode admin')+'</button>'+
     '<button id="exportSave">Exporter la sauvegarde</button><button id="reset" class="danger">Réinitialiser la partie</button><button id="close">Fermer</button>');
   const density=Siege.hordeLimit(v.wide);
   $('sfx').insertAdjacentHTML('afterend','<button id="wide">Densité niv. 14+ · '+fmt(density)+' ennemis</button><small>Appuie pour changer le plafond de la prochaine expédition.'+(density>900?' Plus d’ennemis à la fois augmente la difficulté. Reviens à 900 pour alléger le front.':'')+'</small>');
@@ -232,6 +294,8 @@ function options(){
   $('sfx').onclick=()=>{v.sound=!v.sound;save();options()};
   $('defaultAuto').onclick=()=>{v.auto=!v.auto;save();options()};
   $('prestige').onclick=prestige;
+  $('adminMode').onclick=adminSession?leaveAdmin:adminGate;
+  $('exportSave').hidden=$('reset').hidden=!!adminSession;
   $('exportSave').onclick=()=>{save();if(expected)download(expected)};
   $('reset').onclick=()=>confirmReset(false);
 }
@@ -252,6 +316,7 @@ function prestige(){
   $('close').onclick=closeBox;
 }
 function confirmReset(keep){
+  if(adminSession&&!keep)return;
   modal(keep?'Repartir au niveau 1 ?':'Tout effacer ?',keep?'Prestige':'Réinitialisation complète',
     '<p>'+(keep?'Tu remplaces ton or actuel par '+Siege.restartGold(v)+' or de départ. Tu perds les bâtiments et les voies de l’Académie. Les reliques et la trempe sont conservées. Tu gardes tes gemmes, tes cartes et tes bonus permanents. Tes cartes, fusions et équipements sont conservés et se réactivent au niveau 2. Les défis déjà payés le restent.':'Cette action efface la progression de ce navigateur, y compris les gemmes, les héros, les pouvoirs et le prestige. Elle est irréversible.')+
     '</p><button id="cancel">Annuler</button><button class="danger" id="confirm">'+(keep?'Confirmer le prestige':'Effacer toute ma progression')+'</button>');
@@ -309,22 +374,22 @@ function counsel(section='academy',unit='blade'){
   const tabs={academy:'Académie',relic:'Reliques',quests:'Contrats'};
   let html='<div class="council">'+Object.entries(tabs).map(([k,label])=>'<button data-section="'+k+'" class="'+(k===section?'chosen':'')+'">'+label+'</button>').join('')+'</div>';
   if(section==='academy'){
-    html+='<p>Une voie par unité dès le niveau 3 du bâtiment. Au niveau 6, le rang II augmente le bonus de moitié. Changer de voie remplace les deux rangs.</p><div class="council units">';
+    html+=adminSession?'<p>Les deux rangs sont accessibles dès la construction.</p><div class="council units">':'<p>Une voie par unité dès le niveau 3 du bâtiment. Au niveau 6, le rang II augmente le bonus de moitié. Changer de voie remplace les deux rangs.</p><div class="council units">';
     for(const k of keys)if(v.levels[k])html+='<button data-squad="'+k+'" class="'+(k===unit?'chosen':'')+'">'+unitArt(k)+troops[k].name+'</button>';
     html+='</div>';
     const current=v.academy?.[unit],level=v.levels[unit];
     for(const [k,[name,desc]] of Object.entries(Siege.schools)){
       const own=current?.branch===k,cost=own?180:60,done=own&&current.rank===2,need=own?6:3;
-      html+='<button class="plan '+(own?'chosen':'')+'" data-school="'+k+'" '+(done||level<need||v.gold<cost?'disabled':'')+'><b>'+name+(own?' · '+(done?'II':'I'):'')+'</b><small>'+desc+'</small><small>'+(done?'Maîtrisé':level<need?'Bâtiment niv. '+need+' requis':(own?'Rang II':current?'Remplacer':'Choisir')+' · '+cost+' or')+'</small></button>';
+      html+='<button class="plan '+(own?'chosen':'')+'" data-school="'+k+'" '+(done||(!adminSession&&level<need)||v.gold<cost?'disabled':'')+'><b>'+name+(own?' · '+(done?'II':'I'):'')+'</b><small>'+desc+'</small><small>'+(done?'Maîtrisé':(!adminSession&&level<need)?'Bâtiment niv. '+need+' requis':(own?'Rang II':current?'Remplacer':'Choisir')+' · '+cost+' or')+'</small></button>';
     }
   }else if(section==='relic'){
     html+='<p>Une relique active. Change librement entre deux expéditions. Les reliques survivent au prestige.</p>';
     for(const [id,[level,name,desc]] of Object.entries(Siege.relics)){
-      const locked=Math.max(v.peak||0,v.maxLevel-1)<level;
+      const locked=!adminSession&&Math.max(v.peak||0,v.maxLevel-1)<level;
       html+='<button class="plan '+(v.relic===id?'chosen':'')+'" data-relic="'+id+'" '+(locked?'disabled':'')+'><b>'+name+'</b><small>'+desc+'</small><small>'+(locked?'Termine le niveau '+level:v.relic===id?'Équipée · Retirer':'Équiper')+'</small></button>';
     }
     html+=heading('Serment de prestige','');
-    if(!v.prestige)html+='<p>Après ton premier prestige, choisis un serment avant chaque départ.</p>';
+    if(!adminSession&&!v.prestige)html+='<p>Après ton premier prestige, choisis un serment avant chaque départ.</p>';
     else for(const [id,name] of [['ward','Gardien · absorbe 4 PC'],['frost','Givre · chaque frappe pleine du balayage repousse brièvement les ennemis ordinaires']])html+='<button class="plan '+(v.oath===id?'chosen':'')+'" data-oath="'+id+'">'+name+'</button>';
   }else{
     const j=Siege.calendar(v);
@@ -359,16 +424,16 @@ function bountyPanel(n){
 function village(){
   const built=keys.filter(k=>v.levels[k]).length+Number(v.vault.built)+Number(v.gesture?.built);
   const gs=Siege.gestureStats(v);
-  const open=keys.filter((k,i)=>!v.levels[k]&&i<v.maxLevel);
+  const open=keys.filter((k,i)=>!v.levels[k]&&Siege.access(v,i+1));
   const income=Siege.incomeReference(v);
-  let html='<div class="villageOverview"><div><small>Campagne</small><strong>Niv. '+v.maxLevel+'</strong></div><div><small>Quartiers</small><strong>'+built+' / 7</strong></div><button id="legacy">★ '+v.stars+'<small>Prestige</small></button></div>';
+  let html=levelPicker()+'<div class="villageOverview"><div><small>Campagne</small><strong>Niv. '+v.maxLevel+'</strong></div><div><small>Quartiers</small><strong>'+built+' / 7</strong></div><button id="legacy">★ '+v.stars+'<small>Prestige</small></button></div>';
   const journal=Siege.calendar(v),available=journal.day.count===150&&!journal.day.paid||journal.week.count===5&&!journal.week.paid;
   html+='<button id="counsel" class="councilGate">'+icon('swords')+'<span><b>Conseil de Valbrume</b><small>'+(available?'Récompense disponible':'Académie · Reliques · Contrats')+'</small></span><b>›</b></button>';
   html+=bountyPanel(v.maxLevel);
   if(open.length)html+='<p class="notice">'+open.map(k=>troops[k].building).join(', ')+' · Construction disponible</p>';
   html+=heading('Quartier militaire',''+(built-Number(v.vault.built)-Number(v.gesture?.built))+' / 5')+'<div class="districts">';
   for(const [i,k] of keys.entries()){
-    const u=troops[k],lv=v.levels[k],cost=quote(v,k),locked=!lv&&i>=v.maxLevel,st=stats(k,v);
+    const u=troops[k],lv=v.levels[k],cost=quote(v,k),locked=!lv&&!Siege.access(v,i+1),st=stats(k,v);
     html+='<button id="build-'+k+'" class="district '+(locked?'locked':lv?'owned':'available')+'" '+(locked?'disabled':'')+'><span class="districtTop">'+unitArt(k)+'<span><b>'+u.building+'</b><small>'+u.name+'</small></span></span>'+
       (lv?unitStats(st):'<span class="districtDesc">'+(locked?'Terminer le niveau '+i:u.role)+'</span>')+
       '<span class="districtFoot"><span class="lvl">'+(lv?'Niv. '+lv:locked?'Verrouillé':'À construire')+'</span><span class="'+(!locked&&!lv&&v.gold>=cost?'afford':'')+'">'+(lv?'Gérer ›':locked?icon('lock'):currency(cost))+'</span></span></button>';
@@ -390,7 +455,7 @@ let promenade=null,walkReturn=null,walkCaption='Printemps',villageTime=0,lastPai
 function visitPlots(){
   return World.plots.map(([key,x,y,w])=>{
     const unit=troops[key],owned=unit?v.levels[key]:v[key].built;
-    if(!owned&&unit&&keys.indexOf(key)>=v.maxLevel)return '';
+    if(!owned&&unit&&!Siege.access(v,keys.indexOf(key)+1))return '';
     const name=unit?.building||(key==='vault'?'Trésorerie':'Autel du Geste');
     const label=(owned?'Gérer':'Construire')+' · '+name;
     return '<button class="plotPin" data-plot="'+key+'" title="'+label+'" aria-label="'+label+'" style="left:'+x/480*100+'%;top:'+(y-(owned?w*.49:3))/264*100+'%"><span aria-hidden="true">'+(owned?'◆':'+')+'</span></button>';
@@ -569,8 +634,8 @@ function missions(){
   const pageSize=6,lastPage=Math.max(0,Math.ceil(v.maxLevel/pageSize)-1);
   missionPage=clamp(missionPage,0,lastPage);
   const high=v.maxLevel-missionPage*pageSize,low=Math.max(1,high-pageSize+1);
-  let html=heading('Campagne',v.maxLevel+' niveau(x) ouvert(s)');
-  html+='<button id="survive" class="councilGate" '+(v.maxLevel<10?'disabled':'')+'>'+icon('swords')+'<span><b>Veille sans fin</b><small>'+(v.maxLevel<10?'Survie · niveau 10 requis':'Record · '+fmt(v.survival||0)+' éliminations · Or uniquement')+'</small></span>›</button>';
+  let html=heading('Campagne',adminSession?'Accès libre':v.maxLevel+' niveau(x) ouvert(s)')+levelPicker();
+  html+='<button id="survive" class="councilGate" '+(!Siege.access(v,10)?'disabled':'')+'>'+icon('swords')+'<span><b>Veille sans fin</b><small>'+(!Siege.access(v,10)?'Survie · niveau 10 requis':'Record · '+fmt(v.survival||0)+' éliminations · Or uniquement')+'</small></span>›</button>';
   for(let n=high;n>=low;n--){
     const r=v.records[n],claimed=r?.claimed||{},done=Siege.challenges.filter(([id])=>claimed[id]).length;
     const remaining=Siege.challenges.reduce((sum,[id,,value])=>sum+(claimed[id]?0:value),0);
@@ -664,7 +729,7 @@ function releaseSign(path){
   else toast(key==='fire'?'Vise le centre d’une voie.':'Trace sur les ennemis.');
 }
 function collection(){
-  const locked=v.maxLevel<Siege.gate;
+  const locked=!Siege.access(v,Siege.gate);
   let html='<div class="chestPanel"><div class="chestSymbol" aria-hidden="true">✦</div><h3>Coffre du sanctuaire</h3><p>Une carte aléatoire : 50 % héros, 50 % pouvoir.</p><button id="draw" class="action" '+(locked||v.gems<Siege.drawCost?'disabled':'')+'>Ouvrir le coffre '+currency(Siege.drawCost,'gem')+'</button><small>'+(locked?'Accessible au niveau '+Siege.gate:'Solde : '+fmt(v.gems)+' gemmes')+'</small></div>';
   const hero=v.equippedHero,available=hero?Siege.gearAvailable(v,hero):[];
   html+='<div class="chestPanel gearChest"><div class="chestSymbol" aria-hidden="true">'+icon('swords')+'</div><h3>Coffre d’équipement</h3><p>'+(hero?'Pour '+heroes[hero].name+' · Une pièce ou un rang aléatoire.':'Sélectionne un héros pour ouvrir ce coffre.')+'</p><button id="drawGear" class="action" '+(locked||!hero||!available.length||v.gems<Siege.gearChestCost?'disabled':'')+'>Ouvrir '+currency(Siege.gearChestCost,'gem')+'</button><small>'+(hero?available.length?available.map(slot=>Siege.gearSlots[slot]).join(' · ')+' · Chances égales':'Équipement complet':'Aucun héros sélectionné')+'</small></div>';
@@ -708,7 +773,7 @@ function drawEquipment(fromGear){
   $('closeGearLoot').onclick=()=>{closeBox();if(fromGear)heroEquipment()};tone(870,.4);
 }
 function heroEquipment(){
-  const k=v.equippedHero;if(!k||!heroes[k]||v.maxLevel<Siege.gate)return;
+  const k=v.equippedHero;if(!k||!heroes[k]||!Siege.access(v,Siege.gate))return;
   const available=Siege.gearAvailable(v,k);
   let html='<div class="line trainingHead">'+art(k)+'<span>'+heroes[k].name+'<small>'+fmt(v.gems)+' gemmes disponibles</small></span></div><p>Équipement propre à ce héros, conservé au prestige. Chaque coffre améliore une pièce non maximisée, au hasard.</p>';
   for(const [slot,name] of Object.entries(Siege.gearSlots)){
@@ -743,7 +808,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0301');
+    const w=simulation=new Worker('campaign-worker.js?v=0310');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -799,7 +864,8 @@ function chooseCamera(mode){
 }
 $('lens').onclick=()=>{if(battle&&!paused&&!pointer&&!castPending)chooseCamera((cameraMode+1)%3)};
 function start(n,saved,endless=false){
-  if(n<1||n>v.maxLevel)return;
+  if(!Number.isSafeInteger(n)||n<1||!Siege.access(v,n))return;
+  if(adminSession){v.maxLevel=n;missionPage=0;save()}
   lastPaint=null;animateVillage(null);disconnect();
   cancelGesture();closeBox();main.classList.add('playing');$('toast').hidden=true;
   $('game').hidden=false;$('home').hidden=true;
@@ -1125,7 +1191,7 @@ function result(){
   const comboReport=s.tactics?.combos?'<p class="gestureReport">Frappes coordonnées · '+fmt(s.tactics.combos)+' · +'+rate(s.tactics.damage)+' dégâts</p>':'';
   const spellReport=ps?.casts?'<p class="gestureReport">Pouvoir · '+fmt(ps.casts)+' lancement(s)'+(ps.hits?' · '+fmt(Math.round(ps.damage))+' dégâts · '+fmt(ps.kills)+' éliminations':'')+(ps.healed||ps.prevented?' · '+fmt(ps.healed)+' PC restaurés · '+fmt(ps.prevented)+' PC protégés':'')+'</p>':'';
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';
-  const building=trial?null:keys.find((key,i)=>i<v.maxLevel&&!v.levels[key]);
+  const building=trial?null:keys.find((key,i)=>Siege.access(v,i+1)&&!v.levels[key]);
   const missing=building?quote(v,building)-v.gold:0;
   const shortcut=building&&missing<=0?'<button id="reviewBuild">Voir la construction · '+troops[building].building+'</button>':'';
   const tip=building?(missing>0?'Il manque '+fmt(missing)+' or pour construire le bâtiment « '+troops[building].building+' ».':'Tu peux construire le bâtiment « '+troops[building].building+' » pour '+fmt(quote(v,building))+' or.'):win?(k&&!v.levels[k]?troops[k].building+' disponible au village.':'La prochaine expédition est ouverte.'):v.levels.blade===1&&v.gold>=30?'Au Campement, 30 or suffisent pour renforcer les Lames.':s.breaches>0&&n===1?'Augmente les invocations ou les PV des Lames pour limiter les brèches.':v.gold>=quote(v,'blade')?'Tu peux améliorer le campement au village.':'Appelle des renforts quand le front recule.';

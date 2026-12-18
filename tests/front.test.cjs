@@ -199,3 +199,22 @@ test('Le dernier combat verse les primes acquises avant de changer de niveau',()
   assert.equal(g.contract(copy.v,n),null);
  }
 });
+
+test('Admin : accès dès le premier niveau, profil exclu de la sauvegarde normale',()=>{
+ const v=g.village(),unit=g.keys.at(-1),branch=Object.keys(g.schools)[0];
+ v.gold=v.gems=5000;
+ assert.equal(g.build(v,unit),false);
+ assert.equal(g.academy(v,'blade',branch),false);
+ assert.equal(g.openChest(v),undefined);
+ v.admin=true;
+ assert.equal(valid({version:3,v}),false);
+ assert.ok(g.build(v,unit));
+ assert.ok(g.academy(v,'blade',branch));
+ assert.ok(g.academy(v,'blade',branch));
+ assert.ok(g.openChest(v,()=>0));
+ assert.ok(new g.Battle(v,10,null,101,{endless:true}).s.front.endless);
+ delete v.admin;
+ v.maxLevel=10001;
+ assert.equal(valid({version:3,v}),false);
+ assert.ok(valid({version:3,v},true));
+});
