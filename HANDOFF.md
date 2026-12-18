@@ -129,3 +129,6 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - 134 tests Node réussis dont tests/front.test.cjs et tests/campaign-sync.test.cjs. tests/browser.cjs réussi sur Chromium. Test HTTP séparé en Canvas 2D avec worker, pause, rechargement et reprise de 1 803 combattants. tests/shaders.py réussi sous GLES 3.
 - tests/horde-bench.cjs atteint naturellement le plafond sur trois cartes au niveau 14. Le temps local cumulé des médianes d’encodage et décodage à 1 800 passe de 1,395 à 0,112 ms hors rendu, transport et attente. Aucun chiffre de FPS sur téléphone.
 - Sol peut vérifier la lisibilité et la stabilité sur appareil réel. Conserver les changements de Sol en cours. Pour la suite, profiler les voisinages denses et comparer la difficulté à réglage égal avant toute hausse par défaut.
+
+### 2026-12-18 — SOL-06, accessibilité grimoire
+- Branche sol/06-grimoire-accessibility, PR https://github.com/MathieuBal/Theyarehere/pull/7 ; app.js uniquement : nom accessible du bouton grimoire avec mana courant/max et attente ; nettoyage des attributs ARIA à la reconstruction du HUD. Aucun changement moteur. CI et lecteur d’écran à vérifier avant fusion.
