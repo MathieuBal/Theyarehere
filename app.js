@@ -60,6 +60,9 @@ function valid(data){
   }
   if(s.tactics!==undefined){
     const t=s.tactics,m=t?.mark;
+    if(t?.rallies!==undefined&&(!Array.isArray(t.rallies)||!Array.isArray(s.army)||t.rallies.length>s.army.length||
+      !Number.isFinite(t.savedTime)||t.savedTime<0||t.savedTime>6*t.stops+.001||
+      !t.rallies.every(r=>num(r?.id)&&Array.isArray(r.ids)&&r.ids.length<=8&&r.ids.every(num))))return false;
     if(t?.signals!==undefined&&(!num(t.signals)||!num(t.stops)||!num(t.links)||!Number.isFinite(t.readyAt)||t.readyAt<0||t.readyAt>s.t+6.01))return false;
     if(!t||!num(t.combos)||!Number.isFinite(t.damage)||t.damage<0||
        m!==null&&(!num(m?.id)||!Number.isFinite(m.until)||m.until>s.t+2.01))return false;
@@ -639,7 +642,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0250');
+    const w=simulation=new Worker('campaign-worker.js?v=0260');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -769,7 +772,8 @@ function hud(){
   if(battle.s.swipeVersion){
     $('gestureStatus').style.setProperty('--charge',Math.floor(s.swipeCredit*50)+'%');
     const support=battle.hl&&s.tactics?.readyAt!==undefined&&s.army.some(a=>a.k==='hero'&&a.hp>0)
-      ?' · Frappe '+(s.tactics.readyAt>s.t?Math.ceil(s.tactics.readyAt-s.t)+' s':'prêt'):'';
+      ?' · Frappe '+(s.tactics.readyAt>s.t?Math.ceil(s.tactics.readyAt-s.t)+' s':'prête'):
+        battle.hl&&s.tactics?.rallies?' · Héros '+Math.max(0,Math.ceil(s.hero))+' s':'';
     const surge=s.supportVersion&&s.front&&battle.n>=3&&s.swipeCredit>=2&&s.t>=s.front.surgeAt;
     set($('gestureStatus'),surge?'Choc prêt · balaie un groupe'+support:(s.swipeHits?'Geste · '+fmt(Math.round(s.swipeDamage))+' dégâts · '+s.swipeKills+' élim.':'Geste · '+rate(battle.gestureSpec.damage)+' dégâts par coup')+support);
     if(castPending){set($('hint'),'Lancement en cours · confirmation du moteur.');return}
@@ -786,11 +790,12 @@ function hud(){
   if(s.front&&battle.n>=6&&s.army.some(a=>a.k==='fuse'&&a.special>0&&a.special<2)){
     set($('hint'),'Touche le cercle rouge pour désamorcer la charge !');return;
   }
+  if(s.tactics?.signals!==undefined&&battle.n>=4&&s.army.some(a=>a.k==='herald'&&a.special>0&&a.special<=2)){
+    set($('hint'),cameraMode===2?'Signal violet · passe en vue Carte !':battle.hl&&s.tactics.rallies&&s.hero>0&&!s.army.some(a=>a.k==='hero'&&a.hp>0)
+      ?'Touche le cercle violet · accélère le retour du héros !':'Touche le cercle violet pour couper le signal !');return;
+  }
   if(battle.n>=5&&s.swipeCredit>=2&&s.army.some(a=>battle.canParry(a))){
     set($('hint'),'Touche le chevron doré pour repousser l’ennemi !');return;
-  }
-  if(s.tactics?.signals!==undefined&&battle.n>=4&&s.army.some(a=>a.k==='herald'&&a.special>0&&a.special<=2)){
-    set($('hint'),cameraMode===2?'Signal violet · passe en vue Carte !':'Touche le cercle violet pour couper le signal !');return;
   }
   const titan=battle.n>=7&&s.front&&s.army.find(a=>a.k==='boss');
   if(titan){set($('hint'),Siege.lords[Siege.lord(battle.n)]+' · '+Math.ceil(titan.hp)+' PV · 20 PC par brèche');return}
@@ -1011,7 +1016,8 @@ function result(){
   cancelGesture();paused=true;const {n,s}=battle,win=s.result.reason==='win',k=keys[n];
   const d=s.duel,ps=s.powerStats;
   const supportReport=(s.tactics?.links?'<p class="gestureReport">'+heroes[v.equippedHero].name+' · interventions coordonnées × '+fmt(s.tactics.links)+'</p>':'')+
-    (s.tactics?.stops||s.tactics?.signals?'<p class="gestureReport">Signaux interrompus · '+s.tactics.stops+' / '+(s.tactics.stops+s.tactics.signals)+'</p>':'');
+    (s.tactics?.stops||s.tactics?.signals?'<p class="gestureReport">Signaux interrompus · '+s.tactics.stops+' / '+(s.tactics.stops+s.tactics.signals)+
+      (s.tactics.savedTime?' · Retour du héros avancé de '+Number(s.tactics.savedTime.toFixed(1))+' s':'')+'</p>':'');
   const aid=magicReport(s)+(s.front?.recovery?'<p class="gestureReport">Soutien du village · '+s.front.recovery+' or inclus dans le total</p>':'')+
     (s.front?.surges?'<p class="gestureReport">Chocs de balayage · '+fmt(s.front.surges)+'</p>':'');
   const runes=!battle.book&&s.front?.runic?'<p class="gestureReport">Sorts avancés · '+s.front.runic+'</p>':'';

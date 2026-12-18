@@ -82,3 +82,32 @@ test('Validation des sauvegardes avec et sans porte-étendard',()=>{
  delete data.s.report.herald;data.s.tactics={mark:null,combos:0,damage:0};
  assert.equal(valid(data),true);
 });
+test('Le groupe annoncé reste fixé après transfert, sans recruter de remplaçant',()=>{
+ const b=make(),a=add(b,'herald'),out=add(b,'mob',10),stay=add(b,'brute',12);
+ b.signal(a,g.DT);
+ const late=add(b,'mob',2);out.x+=80;
+ const copy=new g.Battle(b.v,7,sync.decode(structuredClone(sync.encode(b.s,new ArrayBuffer(sync.bytes(b.links.length)))),[]));
+ const [source]=copy.s.army;
+ assert.deepEqual(copy.s.tactics.rallies,[{id:a.id,ids:[out.id,stay.id]}]);
+ assert.deepEqual(copy.signalPack(source,copy.s.tactics.rallies[0].ids).map(u=>u.id),[stay.id]);
+ copy.signal(source,2);
+ assert.equal(copy.s.army.find(u=>u.id===stay.id).haste,2.5);
+ assert.ok(copy.s.army.filter(u=>[late.id,out.id].includes(u.id)).every(u=>!u.haste));
+ assert.deepEqual(copy.s.tactics.rallies,[]);
+});
+test('Une interruption unique avance le retour du héros absent sans accumuler de crédit',()=>{
+ for(const [timer,active,gain] of [[30,false,6],[2,false,2],[30,true,0]]){
+  const b=make('ash'),a=add(b,'herald');b.s.hero=timer;
+  if(active)add(b,'hero');
+  b.signal(a,g.DT);b.stopSignal(a);b.stopSignal(a);
+  assert.equal(b.s.tactics.stops,1);assert.equal(b.s.tactics.savedTime,gain);
+  assert.equal(b.s.hero,timer-gain);assert.deepEqual(b.s.tactics.rallies,[]);
+ }
+});
+test('La mort du porte-étendard libère les liens et les anciennes sauvegardes gardent leur sélection',()=>{
+ const b=make('iron'),a=add(b,'herald');b.signal(a,g.DT);b.hurt(a,a.hp);b.step();
+ assert.deepEqual(b.s.tactics.rallies,[]);
+ const old=make('iron'),h=add(old,'herald');delete old.s.tactics.rallies;delete old.s.tactics.savedTime;
+ old.signal(h,g.DT);const late=add(old,'mob');old.signal(h,2);
+ assert.equal(late.haste,2.5);
+});
