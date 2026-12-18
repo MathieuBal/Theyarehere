@@ -99,3 +99,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 ### 2026-12-18 — SOL-04, couverture HUD équipé
 - Ajout dans tests/browser.cjs sur sol/04-mobile-hud (48acb47f4b1b6b7a1ec4f98b67abd50cae887288) : vérifie débordement des commandes et libellé de sort équipé sur 320/375/390px et paysage 844x390 ; restaure viewport avant geste.
 - SOL-05 : deux runs Node verts après correction Ubuntu, runs navigateur 50282345611 et 50282339745 en cours au moment de la revue. Aucun test navigateur confirmé pour SOL-04. PR #3 et #4 non fusionnées.
+
+### 2026-12-18 — SOL-05 intégré, validation UI lancée
+- Deux runs Chromium et deux Node réussis sur 6a16d3d3927dc3a0724ad3f74a534ed809443eda. PR #4 fusionnée dans main : 801075e7c4210c2ddde1e4b19cca2f077205ea66.
+- Workflow navigateur identique ajouté à SOL-02 (3d3936812bff0297791b83e0aee10fc349786b3b) et SOL-04 (3ed04d441442b6ebd0a94ea9025b5580c514be4f). Attendre résultats spécifiques avant fusion des PR #1 et #3. Safari et appareil réel non validés.
