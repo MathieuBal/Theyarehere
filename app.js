@@ -36,12 +36,15 @@ function valid(data){
   if(u.equippedHero&&!Object.hasOwn(heroes,u.equippedHero)||u.equippedPower&&!Object.hasOwn(powers,u.equippedPower))return false;
   if(u.vault?.gem!==undefined&&(!num(u.vault.gem)||u.vault.gem>10))return false;
   if(u.gear!==undefined&&(!u.gear||typeof u.gear!=='object'||!Object.entries(u.gear).every(([k,r])=>Object.hasOwn(heroes,k)&&r&&typeof r==='object'&&Object.entries(r).every(([slot,rank])=>Object.hasOwn(Siege.gearSlots,slot)&&num(rank)&&rank<=5))))return false;
-  if(u.gesture!==undefined&&(!u.gesture||typeof u.gesture.built!=='boolean'||!Object.keys(Siege.gestureLimits).every(k=>num(u.gesture[k])&&u.gesture[k]<=Siege.gestureLimits[k]&&(u.gesture.built||u.gesture[k]===0))))return false;
+  if(u.gesture!==undefined&&(!u.gesture||typeof u.gesture.built!=='boolean'||!Object.keys(Siege.gestureLimits).every(k=>u.gesture[k]===undefined&&['pool','regen','focus'].includes(k)||num(u.gesture[k])&&u.gesture[k]<=Siege.gestureLimits[k]&&(u.gesture.built||u.gesture[k]===0))))return false;
   if(u.temper&&Object.entries(u.temper).some(([id,slot])=>!Object.hasOwn(heroes,id)||!Object.hasOwn(Siege.gearSlots,slot)))return false;
   if(u.academy&&Object.entries(u.academy).some(([k,a])=>!keys.includes(k)||!a||!Object.hasOwn(Siege.schools,a.branch)||![1,2].includes(a.rank)))return false;
   if(u.relic&&!Object.hasOwn(Siege.relics,u.relic)||u.oath&&!['ward','frost'].includes(u.oath))return false;
   if(u.journal&&!['day','week'].every(k=>num(u.journal[k]?.key)&&num(u.journal[k].count)&&typeof u.journal[k].paid==='boolean'))return false;
+  if(!Object.entries(u.collection.powers).every(([k,n])=>Object.hasOwn(powers,k)&&num(n)))return false;
   if(!s)return true;
+  if(s.lastCast!==undefined&&!num(s.lastCast))return false;
+  if(s.mana!==undefined&&(!Number.isFinite(s.mana)||s.mana<0||s.mana>Siege.manaStats(u).max||!Siege.learned(u).length))return false;
   if(s.front){
     const f=s.front,p=f.prison;
     if(![0,1,2,3].includes(f.weather)||typeof f.endless!=='boolean'||!num(f.cycle)||!num(f.shield)||!num(f.runic)||!Array.isArray(f.echoes)||!f.echoes.every(a=>num(a?.id)&&Number.isFinite(a.end)))return false;
@@ -248,6 +251,7 @@ $('home').querySelector('h1').insertAdjacentHTML('afterbegin',icon('crest'));
 $('nav').innerHTML=Object.entries(tabs).map(([k,t])=>'<button data-tab="'+k+'">'+icon(t[2])+t[1]+'</button>').join('');
 $('nav').onclick=e=>{const el=e.target.closest('button');if(el){if(el.dataset.tab==='missions'&&tab!=='missions')missionPage=0;show(el.dataset.tab)}};
 function show(k,keepScroll=false){
+  if(!trial)Siege.learn(v);
   const pos=keepScroll?$('content').scrollTop:0;
   disconnect();cancelGesture();tab=k;view?.dispose();view=null;battle=null;paused=false;
   main.classList.remove('playing');$('home').classList.toggle('sub',tab!=='village');
@@ -329,7 +333,7 @@ function village(){
   html+='</div>'+heading('Quartier économique','Trésorerie')+
     '<button id="vault" class="card building vaultCard">'+art('gold')+'<span class="info"><b>Trésorerie</b><small>'+(v.vault.built?Siege.dropRate(v)+' % de chance · +'+(25*v.vault.value)+' % de valeur':'Améliorer les revenus et la taille de horde')+'</small><small>Référence : '+fmt(income)+' or / horde complète</small></span><span class="cost">'+(v.vault.built?'Gérer ›':currency(30))+'</span></button>';
   html+=heading('Quartier des arcanes','Geste du joueur')+
-    '<button id="gestureHall" class="card building gestureCard">'+art('gesture')+'<span class="info"><b>Autel du Geste</b><small>'+rate(gs.damage)+' DGT · '+rate(gs.tempo)+' coups/s (soutenus)</small><small>'+(v.gesture.built?'Portée '+rate(gs.radius)+' · 3 spécialisations':'Balayage gratuit · renforcer ta propre attaque')+'</small></span><span class="cost">'+(v.gesture.built?'Gérer ›':currency(Siege.gestureCost(v,'built')))+'</span></button>';
+    '<button id="gestureHall" class="card building gestureCard">'+art('gesture')+'<span class="info"><b>Autel du Geste</b><small>'+rate(gs.damage)+' DGT · '+rate(gs.tempo)+' coups/s (soutenus)</small><small>'+(v.gesture.built?'Portée '+rate(gs.radius)+' · 3 spécialisations'+(Siege.learned(v).length?' · Mana':''):'Balayage gratuit · renforcer ta propre attaque')+'</small></span><span class="cost">'+(v.gesture.built?'Gérer ›':currency(Siege.gestureCost(v,'built')))+'</span></button>';
   $('content').innerHTML=html;
   $('counsel').onclick=()=>counsel(available?'quests':'academy');
   $('legacy').onclick=prestige;$('vault').onclick=vaultMenu;$('gestureHall').onclick=gestureMenu;
@@ -386,6 +390,15 @@ function gestureMenu(){
     for(const [k,name,prop] of [['impact','Impact','damage'],['width','Amplitude','radius'],['tempo','Cadence','tempo']]){
       const cost=Siege.gestureCost(v,k),max=g[k]>=Siege.gestureLimits[k],next=Siege.gestureStats(v,k)[prop];
       html+='<button class="training" data-gesture="'+k+'" '+(max||cost>v.gold?'disabled':'')+'><span>'+name+' · Rang '+g[k]+'<small>'+rate(st[prop])+(max?'':' → '+rate(next))+'</small><span class="trainingMeta">'+Math.round(100*cost/Math.max(1,Siege.incomeReference(v)))+' % du revenu de référence</span></span>'+(max?'Max.':currency(cost))+'</button>';
+    }
+  }
+  if(Siege.learned(v).length){
+    const m=Siege.manaStats(v);
+    html+=heading('Mana',m.max+' · +'+rate(m.regen)+' / s');
+    if(!g.built)html+='<p>Construis l’autel pour améliorer la réserve, la régénération et le coût des sorts.</p>';
+    else for(const [k,name,prop,unit] of [['pool','Réserve','max',' mana'],['regen','Régénération','regen',' mana/s'],['focus','Économie','discount',' mana économisée par sort']]){
+      const cost=Siege.gestureCost(v,k),max=g[k]>=Siege.gestureLimits[k];
+      html+='<button class="training" data-gesture="'+k+'" '+(max||cost>v.gold?'disabled':'')+'><span>'+name+' · Rang '+(g[k]||0)+'<small>'+rate(m[prop])+(max?'':' → '+rate(Siege.manaStats(v,k)[prop]))+unit+'</small></span>'+(max?'Max.':currency(cost))+'</button>';
     }
   }
   modal('Autel du Geste','Quartier des arcanes',html+'<button id="cancel">Retour au village</button>');
@@ -460,25 +473,92 @@ function missions(){
   for(let n=low;n<=high;n++)$('mission-'+n).onclick=()=>start(n);
   if(lastPage){$('recent').onclick=()=>{missionPage--;missions();$('content').scrollTop=0};$('older').onclick=()=>{missionPage++;missions();$('content').scrollTop=0}}
 }
+function glyphArt(k){
+  const points=Siege.glyphs[k].points.map(([x,y])=>[14+x*72,14+y*72]);
+  return '<svg class="glyph" viewBox="0 0 100 100" aria-hidden="true" style="color:'+spellColors[k]+'"><polyline points="'+points.join(' ')+'"/><polyline pathLength="1" class="ink" points="'+points.join(' ')+'"/><circle cx="'+points[0][0]+'" cy="'+points[0][1]+'" r="5" fill="currentColor"/></svg>';
+}
+function spellPage(k,discovery=false,duplicate=false){
+  const a=Siege.spellInfo(v,k),g=Siege.glyphs[k],known=Siege.learned(v),m=Siege.manaStats(v);
+  const stats={
+    storm:'Jusqu’à '+Siege.stormLimit(a.rank)+' relais · '+rate(a.damage)+' dégâts au premier impact. L’arc remonte la horde et perd en puissance à chaque saut.',
+    wave:rate(a.damage)+' dégâts · '+a.limit+' cibles maximum. Repousse les ennemis.'+(a.rank>=2?' Les ennemis ordinaires restent prisonniers pendant 2 s.':' Au rang II, le cercle emprisonne aussi les ennemis.'),
+    fire:rate(a.damage)+' dégâts toutes les 0,5 s pendant '+(battle?.s.front?.weather===1?3:4)+' s · '+a.limit+' cibles par pulsation.'+(a.rank>=2?' La météorite inflige aussi '+rate(a.damage*2)+' dégâts à l’impact.':' Au rang II, une météorite frappe à l’impact.'),
+    repair:'Restaure jusqu’à '+a.heal+' PC et absorbe '+a.shield+' dégâts pendant '+rate(a.duration)+' s. Trace le V où tu veux, une fois le bouclier dissipé.'
+  };
+  const nav=known.map(key=>'<button data-page="'+key+'" class="'+(k===key?'selected':'')+'">'+powers[key].name+'</button>').join('');
+  const first=discovery&&known.length===1;
+  modal(powers[k].name,discovery?'Nouveau sort · Grimoire':duplicate?(a.rank===13&&v.collection.powers[k]>91?'Doublon · Rang maximal':'Doublon · Sort renforcé'):'Grimoire · '+known.length+' / 4',
+    (first?'<p>La mana est débloquée ! Elle se recharge en combat. Améliore-la à l’Autel du Geste.</p>':'')+
+    (known.length>1?'<div class="bookTabs">'+nav+'</div>':'')+
+    '<div class="runeHead">'+glyphArt(k)+'<div><b>'+g.label+'</b><small>Rang '+a.rank+' · '+a.cost+' mana</small><small>'+(a.rank===13?'Rang maximal':a.spare+' / '+(a.rank+1)+' doublons · fusion automatique')+'</small></div></div>'+
+    '<p>'+stats[k]+'</p><p>Pars du point et trace d’un seul geste sur le terrain. Relâche pour lancer. Aucun équipement requis.</p>'+
+    '<div class="inkPad"><svg id="practice" viewBox="0 0 280 120" preserveAspectRatio="none" aria-label="Essai gratuit de la rune"><polyline fill="none" stroke="'+spellColors[k]+'" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg><span id="feedback" aria-live="polite">Essaie ici · sans dépenser de mana</span></div>'+
+    '<p>Mana '+(battle?Math.floor(battle.s.mana)+' / ':'')+m.max+' · +'+rate(m.regen*(battle?.s.front?.weather===3?1.1:1))+' / s</p>'+
+    '<button class="action" id="closeBook">'+(battle?'Reprendre le combat':'Fermer le grimoire')+'</button>');
+  $('closeBook').onclick=battle?resume:closeBox;
+  for(const btn of $('box').querySelectorAll('[data-page]'))btn.onclick=()=>spellPage(btn.dataset.page);
+  const pad=$('practice'),ink=pad.firstElementChild;
+  let id=null,path=[];
+  function plot(e){
+    if(e.pointerId!==id)return;
+    const rect=pad.getBoundingClientRect(),p={x:(e.clientX-rect.left)*280/rect.width,y:(e.clientY-rect.top)*120/rect.height};
+    const last=path.at(-1);
+    if(last&&Math.hypot(last.x-p.x,last.y-p.y)<1.5)return;
+    appendSign(path,p);ink.setAttribute('points',path.map(q=>q.x+','+q.y).join(' '));
+  }
+  pad.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    id=e.pointerId;pad.setPointerCapture(id);path=[];set($('feedback'),'');plot(e);
+  };
+  pad.onpointermove=plot;
+  pad.onpointerup=e=>{
+    if(id!==e.pointerId)return;
+    plot(e);id=null;
+    const ok=Siege.readGlyph(path)?.key===k;
+    set($('feedback'),ok?'✓ '+powers[k].name+' maîtrisé !':'Réessaie · '+g.label);
+    if(ok)tone(670,.2);
+  };
+  pad.onpointercancel=()=>{id=null;set($('feedback'),'Essaie à nouveau')};
+}
+function appendSign(path,p){
+  if(path.length>=192)path.splice(0,path.length,...path.filter((_,i)=>!(i%2)));
+  path.push(p);
+}
+function releaseSign(path){
+  const key=Siege.readGlyph(path)?.key,info=battle.book[key];
+  if(!info)return;
+  if(battle.s.mana<info.cost)return toast(powers[key].name+' · Il manque '+Math.ceil(info.cost-battle.s.mana)+' mana');
+  if(key==='repair'&&battle.s.ward)return toast('Rempart déjà actif');
+  if(key==='storm'&&battle.s.chain)return toast('Foudre en cours');
+  const order={type:'cast',version:1,requestId:(battle.s.lastCast||0)+1,spell:key,path};
+  if(sendOrder(order)){castPending=order.requestId;hud();return}
+  if(CampaignSync.command(battle,order)){tone(310,.22,'triangle',.06);hud();toast(powers[key].name+' · −'+info.cost+' mana')}
+  else toast(key==='fire'?'Vise le centre d’une voie.':'Trace sur les ennemis.');
+}
 function collection(){
   const locked=v.maxLevel<Siege.gate;
   let html='<div class="chestPanel"><div class="chestSymbol" aria-hidden="true">✦</div><h3>Coffre du sanctuaire</h3><p>Une carte aléatoire : 50 % héros, 50 % pouvoir.</p><button id="draw" class="action" '+(locked||v.gems<Siege.drawCost?'disabled':'')+'>Ouvrir le coffre '+currency(Siege.drawCost,'gem')+'</button><small>'+(locked?'Accessible au niveau '+Siege.gate:'Solde : '+fmt(v.gems)+' gemmes')+'</small></div>';
   const hero=v.equippedHero,available=hero?Siege.gearAvailable(v,hero):[];
   html+='<div class="chestPanel gearChest"><div class="chestSymbol" aria-hidden="true">'+icon('swords')+'</div><h3>Coffre d’équipement</h3><p>'+(hero?'Pour '+heroes[hero].name+' · Une pièce ou un rang aléatoire.':'Sélectionne un héros pour ouvrir ce coffre.')+'</p><button id="drawGear" class="action" '+(locked||!hero||!available.length||v.gems<Siege.gearChestCost?'disabled':'')+'>Ouvrir '+currency(Siege.gearChestCost,'gem')+'</button><small>'+(hero?available.length?available.map(slot=>Siege.gearSlots[slot]).join(' · ')+' · Chances égales':'Équipement complet':'Aucun héros sélectionné')+'</small></div>';
-  for(const kind of ['heroes','powers']){
-    const isHero=kind==='heroes',pool=isHero?heroes:powers,slot=isHero?'equippedHero':'equippedPower';
-    html+=heading(isHero?'Héros':'Pouvoirs',Object.keys(pool).filter(k=>Siege.card(v,kind,k).level>0).length+' / '+Object.keys(pool).length);
+  const known=Siege.learned(v);
+  if(known.length)html='<button id="openBook" class="gearButton">Grimoire · '+known.length+' sort'+(known.length>1?'s':'')+' ›</button>'+html;
+  const kind='heroes',pool=heroes,slot='equippedHero';
+    html+=heading('Héros',Object.keys(pool).filter(k=>Siege.card(v,kind,k).level>0).length+' / '+Object.keys(pool).length);
     for(const [k,item] of Object.entries(pool)){
       const {level,spare,need}=Siege.card(v,kind,k),active=!locked&&v[slot]===k;
-      html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+(k==='repair'?'':' · '+(k==='storm'?Siege.stormLimit(level||1):Siege.arcLimit(level||1))+(k==='storm'?' relais max. en visée manuelle':k==='fire'?' cibles max. par pulsation':' cibles max.'))+'</small>'+(runeHints[k]?'<small>Rang II · '+runeHints[k]+'</small>':'')+(isHero?'<small>Frappe coordonnée à proximité · '+item.link+' Recharge de 6 s.</small>':'')+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
-      if(isHero&&active)html+='<button id="heroGear" class="gearButton">Équipement du héros ›</button>';
+      html+='<div class="card collect '+(active?'equipped':!level?'locked':'')+'">'+art(k)+'<div class="info"><b>'+item.name+'</b><small>'+item.desc+' · '+Siege.arcLimit(level||1)+' cibles max.</small><small>Frappe coordonnée à proximité · '+item.link+' Recharge de 6 s.</small>'+(level?'<span class="lvl">Niv. '+level+' · '+(level>=13?'Max.':spare+' / '+need+' doublons')+'</span>':'')+'</div>'+(level&&!locked?'<button id="equip-'+k+'" class="'+(active?'selected':'')+'">'+(active?'Retirer':'Équiper')+'</button>':icon('lock'))+'</div>';
+      if(active)html+='<button id="heroGear" class="gearButton">Équipement du héros ›</button>';
       if(level&&level<13&&!locked&&spare>=need)html+='<button class="action draw" data-kind="'+kind+'" data-fuse="'+k+'">Fusionner · '+item.name+' → niv. '+(level+1)+'</button>';
     }
+  html+=heading('Grimoire',known.length+' / 4');
+  for(const k of Object.keys(powers)){
+    const info=Siege.spellInfo(v,k);
+    html+=info.rank?'<button class="card collect" data-spell="'+k+'">'+art(k)+'<span class="info"><b>'+powers[k].name+' · Rang '+info.rank+'</b><small>'+Siege.glyphs[k].label+'</small></span><span class="cost">'+info.cost+' mana ›</span></button>':'<div class="card collect locked">'+art(k)+'<span class="info"><b>'+powers[k].name+'</b><small>À découvrir dans le coffre du sanctuaire</small></span>'+icon('lock')+'</div>';
   }
   $('content').innerHTML=html;
-  for(const [kind,pool,slot] of [['heroes',heroes,'equippedHero'],['powers',powers,'equippedPower']]){
-    for(const k in pool)if($('equip-'+k))$('equip-'+k).onclick=()=>{v[slot]=v[slot]===k?null:k;show('collection',true)};
-  }
+  for(const k in heroes)if($('equip-'+k))$('equip-'+k).onclick=()=>{v.equippedHero=v.equippedHero===k?null:k;show('collection',true)};
+  if($('openBook'))$('openBook').onclick=()=>spellPage(known[0]);
+  for(const btn of $('content').querySelectorAll('[data-spell]'))btn.onclick=()=>spellPage(btn.dataset.spell);
   if($('heroGear'))$('heroGear').onclick=heroEquipment;
   $('drawGear').onclick=()=>drawEquipment(false);
   for(const btn of $('content').querySelectorAll('[data-fuse]'))btn.onclick=()=>{if(Siege.fuse(v,btn.dataset.kind,btn.dataset.fuse)){show('collection',true);tone(720,.2)}};
@@ -486,6 +566,7 @@ function collection(){
     const loot=Siege.openChest(v);if(!loot)return;
     const pool=loot.kind==='heroes'?heroes:powers,k=loot.key,first=v.collection[loot.kind][k]===1;
     show('collection',true);
+    if(loot.kind==='powers'){tone(870,.4);spellPage(k,first,!first);return}
     modal(first?'Nouvelle carte !':'Doublon obtenu','Coffre ouvert','<div class="chestReveal">'+art(k)+'<h3>'+pool[k].name+'</h3><p>'+ (loot.kind==='heroes'?'Héros':'Pouvoir')+' · '+(first?'Découverte':'Doublon conservé pour fusion')+'</p></div><button class="action" id="closeLoot">Continuer</button>');
     $('closeLoot').onclick=closeBox;tone(870,.4);
   };
@@ -534,7 +615,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0200');
+    const w=simulation=new Worker('campaign-worker.js?v=0210');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -548,6 +629,10 @@ function connect(){
         for(const a of m.answers){
           if(a.type==='pack'&&a.ok)tone(260,.16);
           if(a.type==='cast'){
+            if(battle.book){
+              if(a.requestId!==castPending||a.requestId!==battle.s.lastCast)continue;
+              if(a.ok)toast(powers[a.spell].name+' · −'+battle.book[a.spell].cost+' mana');
+            }
             castPending=false;
             if(a.ok){aiming=false;battle.manualAim=false;tone(310,.22,'triangle',.06)}
             else toast('Vise une zone valide.');
@@ -590,7 +675,7 @@ function start(n,saved,endless=false){
   disconnect();
   cancelGesture();closeBox();main.classList.add('playing');$('toast').hidden=true;
   $('game').hidden=false;$('home').hidden=true;
-  view?.dispose();battle=new Battle(v,n,saved,trial?73917:1+Math.floor(Math.random()*2147483646),{endless,wide:!!v.wide});view=World.battlefield($('battle'),battle,{renderer:new URLSearchParams(location.search).get('renderer')==='canvas'?'canvas':'auto'});
+  view?.dispose();battle=new Battle(v,n,saved,trial?73917:1+Math.floor(Math.random()*2147483646),{grimoire:!trial,endless,wide:!!v.wide});view=World.battlefield($('battle'),battle,{renderer:new URLSearchParams(location.search).get('renderer')==='canvas'?'canvas':'auto'});
   if(trial&&!saved){
     const dense=new URLSearchParams(location.search).get('horde')==='900';
     if(dense)battle.s.crowdCap=900;
@@ -610,7 +695,11 @@ function start(n,saved,endless=false){
   }).join('');
   $('reserve').innerHTML='Charges <div class="charges">'+[0,1,2].slice(0,battle.reserve).map(i=>'<span><i id="bar-'+i+'"></i></span>').join('')+'</div>';
   $('gestureStatus').hidden=!battle.s.swipeVersion;
-  $('enchant').hidden=!battle.pl;
+  castButton.hidden=!battle.book&&!battle.pl;
+  castButton.classList.toggle('bookMeter',!!battle.book);
+  castButton.disabled=false;
+  if(battle.book)castButton.innerHTML='<span>Grimoire · <b id="manaText"></b></span><i><em id="manaFill"></em></i>';
+  else
   if(battle.pl)$('enchant').innerHTML=icon(v.equippedPower)+'<span id="spellName"></span>';
   paused=false;acc=0;prev=performance.now();saveAt=prev+8000;
   hud();view.paint(1);save();
@@ -633,18 +722,26 @@ function hud(){
   for(let k of battle.roster)bar('progress-'+k,1-s.timers[k]*battle.rate(k));
   for(let i=0;i<battle.reserve;i++)$('bar-'+i).style.height=clamp(s.energy-i,0,1)*100+'%';
   for(const el of $('troops').children)el.disabled=s.energy<1;
-  if(battle.pl){
+  if(battle.book){
+    castButton.disabled=!!castPending;
+    castButton.setAttribute('aria-busy',String(!!castPending));
+    set($('manaText'),castPending?'En cours…':Math.floor(s.mana)+' / '+battle.meter.max+' mana');
+    $('manaFill').style.width=(s.mana/battle.meter.max*100)+'%';
+    if(pointer?.sign){const k=pointer.sign;set($('hint'),powers[k].name+' · '+battle.book[k].cost+' mana · '+(s.mana>=battle.book[k].cost?'relâche pour lancer':'mana insuffisante'));return}
+  }else if(battle.pl){
     const ready=s.skill<=0&&(v.equippedPower!=='repair'||s.hp<100||battle.s.powerVersion&&!s.ward);
     if(!ready&&aiming)cancelGesture();
-    $('enchant').disabled=!ready;
+    $('enchant').disabled=!ready||castPending;
     $('enchant').classList.toggle('aiming',aiming);$('enchant').setAttribute('aria-pressed',String(aiming));
-    set($('spellName'),(aiming?'Annuler · ':'')+powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':battle.s.swipeVersion&&!aiming?' · Viser':''));
+    $('enchant').setAttribute('aria-busy',String(castPending));
+    set($('spellName'),castPending?powers[v.equippedPower].name+' · En cours…':(aiming?'Annuler · ':'')+powers[v.equippedPower].name+(s.skill>0?' · '+Math.ceil(s.skill)+' s':battle.s.swipeVersion&&!aiming?' · Viser':''));
   }
   if(battle.s.swipeVersion){
     $('gestureStatus').style.setProperty('--charge',Math.floor(s.swipeCredit*50)+'%');
     const support=battle.hl&&s.tactics?.readyAt!==undefined&&s.army.some(a=>a.k==='hero'&&a.hp>0)
       ?' · Soutien '+(s.tactics.readyAt>s.t?Math.ceil(s.tactics.readyAt-s.t)+' s':'prêt'):'';
     set($('gestureStatus'),(s.swipeHits?'Geste · '+fmt(Math.round(s.swipeDamage))+' dégâts · '+s.swipeKills+' élim.':'Geste · '+rate(battle.gestureSpec.damage)+' dégâts par coup')+support);
+    if(castPending){set($('hint'),'Lancement en cours · confirmation du moteur.');return}
     if(aiming){
       const key=v.equippedPower;
       if(battle.pl>=2&&s.front&&runeHints[key]&&!quick?.drag){
@@ -707,7 +804,7 @@ $('auto').onclick=()=>{
 const castButton=$('enchant');
 castButton.onpointerdown=e=>{
   skipClick=false;
-  if(!battle?.s.powerVersion||paused||pointer||quick||castPending||e.button!==0||!e.isPrimary||castButton.disabled)return;
+  if(battle?.book||!battle?.s.powerVersion||paused||pointer||quick||castPending||e.button!==0||!e.isPrimary||castButton.disabled)return;
   quick={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false};
   castButton.setPointerCapture(e.pointerId);
 };
@@ -739,6 +836,10 @@ castButton.onclick=e=>{
   if(skipClick&&e.detail){skipClick=false;return}
   if(pointer||quick)return;
   if(paused||!battle||castPending)return;
+  if(battle.book){
+    if(battle.s.result||battle.s.choice!==null)return;
+    disconnect();cancelGesture();paused=true;save();spellPage(Siege.learned(v)[0]);return;
+  }
   if(!battle.s.swipeVersion){if(battle.power()){tone(310,.5);hud()}return}
   if(aiming){cancelGesture();hud();return}
   if(battle.s.skill>0)return;
@@ -782,6 +883,12 @@ function dragPoint(e){
   if(!a){pointer.last=p;pointer.moved=true;return}
   if(Math.hypot(p.x-a.x,p.y-a.y)<1.5)return;
   pointer.moved=true;pointer.last=p;
+  if(battle.book&&!pointer.outside){
+    appendSign(pointer.path,p);
+    const k=Siege.readGlyph(pointer.path)?.key;
+    pointer.sign=battle.book[k]?k:null;
+    view.setPreview(pointer.path,'glyph',0,pointer.sign);
+  }
   if(pointer.spell&&battle.s.powerVersion){
     if(pointer.outside)return;
     const q=pointer.path.at(-1),d=Math.hypot(p.x-q.x,p.y-q.y),remaining=(battle.s.front&&battle.pl>=2&&['storm','wave'].includes(pointer.spell)?Math.max(305,Siege.spellLength(pointer.spell,battle.pl)):Siege.spellLength(pointer.spell,battle.pl))-pointer.length;
@@ -810,11 +917,12 @@ field.onpointerup=e=>{
   if(!inside(p)||paused||g.spell&&g.outside)return;
   if(g.spell)releaseSpell(g,p);
   else if(!g.moved)queueAttack(p,p);
+  else if(battle.book&&!g.outside)releaseSign(g.path);
 };
 function releaseSpell(g,p){
     const dest=g.spell==='storm'?g.start:p;
     const hold=g.started?performance.now()-g.started:0;
-    if(sendOrder({type:'cast',path:g.path,hold})){castPending=true;return}
+    if(sendOrder({type:'cast',path:g.path,hold})){castPending=true;hud();return}
     const cast=battle.s.powerVersion?battle.castGesture(g.path,hold):battle.power(dest.x,dest.y);
     if(cast){aiming=false;battle.manualAim=false;tone(310,.22,'triangle',.06);hud()}
     else toast(g.spell==='repair'?'Trace devant la porte.':g.spell==='fire'?'Trace sur un passage de la horde.':'Vise un groupe d’ennemis.');
@@ -839,7 +947,7 @@ function pause(){
   if(!battle||paused||battle.s.result||battle.s.choice!==null)return;
   const backend=(simulation?'Worker':'Local')+' · '+view.backend;
   disconnect();cancelGesture();paused=true;save();
-  modal('En pause',place(battle.n,!battle.s.mapVersion)+' · '+backend,'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>'+(battle.s.tactics?'Avec une barre de geste, touche un ennemi pour le désigner pendant 2 s. Le prochain coup allié à portée gagne jusqu’à 20 % de dégâts. Les flèches à l’entrée annoncent une percée.</p><p>':'')+'Touche une troupe pour dépenser une charge de renforts. Balaie ou touche la horde pour l’attaquer directement dans les nouvelles expéditions. Glisse le pouvoir sur une cible ou touche son bouton puis trace. Une croix indique une cible invalide. Dès le niveau 5, touche la cible marquée près de la porte pour la repousser. La parade consomme toute la jauge du geste. Le mode auto conserve les renforts et les tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
+  modal('En pause',place(battle.n,!battle.s.mapVersion)+' · '+backend,'<p>'+(battle.s.hordeMode?'Épuise la horde avec une porte encore debout. Les Colosses intégrés infligent 20 PC en cas de brèche.':'Le colosse arrive après la horde. S’il atteint la porte, tu perds même à 100 PC.')+' Une charge se remplit en 8 s. La réserve passe à deux charges au niveau 3 puis à trois au niveau 5.</p><p>'+(battle.s.tactics?'Avec une barre de geste, touche un ennemi pour le désigner pendant 2 s. Le prochain coup allié à portée gagne jusqu’à 20 % de dégâts. Les flèches à l’entrée annoncent une percée.</p><p>':'')+'Touche une troupe pour dépenser une charge de renforts. Balaie ou touche la horde pour l’attaquer directement dans les nouvelles expéditions. '+(battle.book?'Trace un signe sur le terrain pour lancer son sort. Touche la barre de mana pour consulter le grimoire. Même en mode auto, tu gardes la main sur les sorts.':battle.pl?'Touche le pouvoir puis trace.':'')+' Dès le niveau 5, touche la cible marquée près de la porte pour la repousser. La parade consomme toute la jauge du geste. Le mode auto conserve les renforts et les tactiques.</p><button class="action" id="resume">Reprendre</button><button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+battle.s.coins+' or</button>');
   if(battle.s.front){
     const [sky,effect]=Siege.seasons[battle.s.front.weather];
     $('resume').insertAdjacentHTML('beforebegin','<p>'+sky+' · '+effect+(battle.s.front.endless?' Vagues de 1 000, +14 % de PV par vague. Or uniquement.':'')+'</p>');
@@ -863,7 +971,7 @@ function result(){
   const d=s.duel,ps=s.powerStats;
   const supportReport=(s.tactics?.links?'<p class="gestureReport">'+heroes[v.equippedHero].name+' · interventions coordonnées × '+fmt(s.tactics.links)+'</p>':'')+
     (s.tactics?.stops||s.tactics?.signals?'<p class="gestureReport">Signaux interrompus · '+s.tactics.stops+' / '+(s.tactics.stops+s.tactics.signals)+'</p>':'');
-  const runes=s.front?.runic?'<p class="gestureReport">Sorts avancés · '+s.front.runic+'</p>':'';
+  const runes=!battle.book&&s.front?.runic?'<p class="gestureReport">Sorts avancés · '+s.front.runic+'</p>':'';
   const comboReport=s.tactics?.combos?'<p class="gestureReport">Frappes coordonnées · '+fmt(s.tactics.combos)+' · +'+rate(s.tactics.damage)+' dégâts</p>':'';
   const spellReport=ps?.casts?'<p class="gestureReport">Pouvoir · '+fmt(ps.casts)+' lancement(s)'+(ps.hits?' · '+fmt(Math.round(ps.damage))+' dégâts · '+fmt(ps.kills)+' éliminations':'')+(ps.healed||ps.prevented?' · '+fmt(ps.healed)+' PC restaurés · '+fmt(ps.prevented)+' PC protégés':'')+'</p>':'';
   const detail=d?'<div class="duelReport"><div class="line between"><b>PV retirés · '+d.pct+' %</b><span>'+(d.pct>d.previous?'Record !':'Record '+d.previous+' %')+'</span></div><div class="meter"><i style="width:'+d.pct+'%"></i></div><small>Record précédent · '+d.previous+' %'+(d.defense?' · Défense +'+d.defense+' or':'')+(d.bonus?' · Paliers +'+d.bonus+' or':'')+'</small></div>':'';

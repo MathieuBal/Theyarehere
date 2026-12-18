@@ -62,3 +62,25 @@ test('Bestiaire : brèche protégée et dégâts réels plafonnés aux PC dispon
  b.add('imp',0,50);b.hurt(s.army.at(-1),1e8);assert.equal(s.report.imp.kills,1);
  b.settle('loss');assert.deepEqual(b.v.records[13].lastRun.report,s.report);
 });
+test('Grimoire dans le worker, double envoi et reprise au dernier état confirmé',{timeout:8000},async()=>{
+ const v=g.village();v.maxLevel=8;v.collection.powers.repair=1;
+ const b=new g.Battle(v,8,null,113,{grimoire:true}),w=thread();
+ const order={type:'cast',version:1,requestId:1,spell:'repair',path:[{x:120,y:20},{x:160,y:100},{x:200,y:20}]};
+ try{
+  const {s,answers}=await new Promise((resolve,reject)=>{
+   const answers=[];
+   w.on('error',reject);w.on('message',m=>{
+    const s=sync.decode(m,[]);
+    answers.push(...m.answers);
+    if(answers.length>=2)resolve({s,answers});
+    else w.postMessage({type:'return',buffer:m.buffer},[m.buffer]);
+   });
+   w.postMessage({type:'init',s:b.s,v,rate:1});w.postMessage(order);w.postMessage(order);
+  });
+  assert.equal(answers[0].requestId,1);assert.deepEqual(answers.map(a=>a.ok),[true,false]);
+  assert.equal(s.lastCast,1);assert.equal(s.powerStats.casts,1);assert.ok(s.mana>=14&&s.mana<20);
+  assert.equal(b.s.mana,60);
+  const local=new g.Battle(v,8,s);assert.equal(sync.command(local,order),false);
+  assert.equal(local.s.powerStats.casts,1);
+ }finally{await w.terminate()}
+});

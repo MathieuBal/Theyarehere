@@ -61,12 +61,12 @@ const Siege = (() => {
   ];
   const mapProfile=n=>n<=6?null:profiles[(n-7)%profiles.length];
   // Le geste de base est gratuit. L'autel est un investissement militaire distinct.
-  const gesture=()=>({built:false,impact:0,width:0,tempo:0});
-  const gestureLimits={impact:20,width:10,tempo:12};
+  const gesture=()=>({built:false,pool:0,regen:0,focus:0,impact:0,width:0,tempo:0});
+  const gestureLimits={pool:8,regen:8,focus:5,impact:20,width:10,tempo:12};
   function gestureCost(v,k){
     if(k==='built')return 35;
     if(!Object.hasOwn(gestureLimits,k))return Infinity;
-    return Math.round(({impact:35,width:45,tempo:50})[k]*1.36**(v.gesture?.[k]||0));
+    return Math.round(({pool:55,regen:75,focus:100,impact:35,width:45,tempo:50})[k]*1.36**(v.gesture?.[k]||0));
   }
   function gestureStats(v,preview){
     const g=v.gesture||gesture(),rank=k=>clamp((g.built?g[k]||0:0)+(preview===k?1:0),0,gestureLimits[k]);
@@ -74,11 +74,12 @@ const Siege = (() => {
   }
   function improveGesture(v,k){
     if(k!=='built'&&!Object.hasOwn(gestureLimits,k))return false;
+    if(['pool','regen','focus'].includes(k)&&!learned(v).length)return false;
     const g=v.gesture||gesture(),cost=gestureCost(v,k);
     if(k==='built'?g.built:!g.built||g[k]>=gestureLimits[k])return false;
     if(v.gold<cost)return false;
     v.gesture=g;v.gold-=cost;
-    if(k==='built')g.built=true;else g[k]++;
+    if(k==='built')g.built=true;else g[k]=(g[k]||0)+1;
     return true;
   }
   function segmentDistance(x,y,p,q){
@@ -164,6 +165,71 @@ const Siege = (() => {
     const lv=Math.floor((Math.sqrt(1+8*count)-1)/2);
     return {lv,need:lv+1,part:count-lv*(lv+1)/2};
   }
+  // Un seul trait, sans bouton de sélection. Les modèles sont en coordonnées relatives.
+  const glyphs={
+    storm:{cost:36,label:'Dessine un Z sur la horde',points:[[0,0],[1,0],[0,1],[1,1]]},
+    wave:{cost:28,label:'Ferme un cercle autour des ennemis',points:Array.from({length:33},(_,i)=>[.5+.5*Math.sin(i*Math.PI/16),.5-.5*Math.cos(i*Math.PI/16)])},
+    fire:{cost:40,label:'Trace une pointe ∧ sur une voie',points:[[0,1],[.5,0],[1,1]]},
+    repair:{cost:46,label:'Trace un V pour protéger la porte',points:[[0,0],[.5,1],[1,0]]}
+  };
+  const learned=v=>Object.keys(glyphs).filter(k=>v.collection.powers[k]>0);
+  function learn(v){
+    v.equippedPower=null;
+    for(const k of learned(v))(v.fused??={})[k]=Math.min(13,tier(v.collection.powers[k]).lv);
+  }
+  function manaStats(v,preview){
+    const rank=k=>Math.min(gestureLimits[k],(v.gesture?.[k]||0)+(preview===k?1:0));
+    return {max:60+8*rank('pool'),regen:(2+.15*rank('regen'))*(v.relic==='seal'?1.08:1),discount:rank('focus')};
+  }
+  function spellInfo(v,k){
+    const n=v.collection.powers[k]||0,rank=Math.min(13,tier(n).lv),spare=rank===13?0:tier(n).part;
+    const power=rank+spare/(rank+1),limit=arcLimit(rank),scale=1.23**(power-1);
+    return {rank,spare,power,limit,cost:glyphs[k].cost-manaStats(v).discount,
+      damage:k==='storm'?12*scale*limit/stormLimit(rank):k==='wave'?9.6*scale:2.88*scale,
+      heal:Math.floor(6+4*(power-1)),shield:Math.min(24,3+2*(rank-1)),duration:2.5+.2*(power-1)};
+  }
+  function readGlyph(raw){
+    if(!Array.isArray(raw)||raw.length<3||raw.length>192)return null;
+    let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity,len=0;
+    const lengths=[0];
+    for(const [i,p] of raw.entries()){
+      if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return null;
+      l=Math.min(l,p.x);r=Math.max(r,p.x);t=Math.min(t,p.y);b=Math.max(b,p.y);
+      if(i)lengths.push(len+=Math.hypot(p.x-raw[i-1].x,p.y-raw[i-1].y));
+    }
+    const w=r-l,h=b-t,x=(l+r)/2,y=(t+b)/2;
+    if(Math.min(w,h)<17||w/h<.43||w/h>2.3||len>5*Math.max(w,h))return null;
+    const result=key=>({key,x,y,r:clamp((w+h)/4,24,52)});
+    const start=raw[0],end=raw.at(-1);
+    // Échantillonnage à distance fixe pour ignorer la vitesse du doigt.
+    let j=1;
+    const pts=Array.from({length:33},(_,i)=>{
+      const at=len*i/32;
+      while(j<raw.length-1&&lengths[j]<at)j++;
+      const a=raw[j-1],z=raw[j],f=(at-lengths[j-1])/(lengths[j]-lengths[j-1]||1);
+      return [(mix(a.x,z.x,f)-l)/w,(mix(a.y,z.y,f)-t)/h];
+    });
+    if(Math.hypot(start.x-end.x,start.y-end.y)<.32*Math.max(w,h)){
+      let area=0,err=0;
+      for(const [i,[u,v]] of pts.entries()){
+        const [a,z]=pts[(i+1)%pts.length];area+=u*z-v*a;err+=Math.abs(Math.hypot(u-.5,v-.5)-.5);
+      }
+      return Math.abs(area)>1.05&&Math.abs(area)<1.9&&err/33<.105?result('wave'):null;
+    }
+    if(start.x>end.x)pts.reverse();
+    for(const key of ['repair','fire','storm']){
+      const model=glyphs[key].points,side=1/(2+Math.hypot(w,h)/w);
+      let err=0,max=0;
+      for(const [i,[u,v]] of pts.entries()){
+        const a=i/32,s=key!=='storm'?a*2:a<side?a/side:a>1-side?3-(1-a)/side:1+(a-side)/(1-2*side);
+        const m=Math.min(model.length-2,Math.floor(s)),p=model[m],q=model[m+1];
+        const d=Math.hypot(u-mix(p[0],q[0],s-m),v-mix(p[1],q[1],s-m));
+        err+=d;max=Math.max(max,d);
+      }
+      if(err/33<.153&&max<.36)return result(key);
+    }
+    return null;
+  }
   const schools={
     lance:['Fer de lance','+15 % de dégâts, −10 % de PV'],
     bastion:['Mur de boucliers','+22 % de PV, −10 % de cadence'],
@@ -172,14 +238,14 @@ const Siege = (() => {
   const relics={
     bell:[3,'Cloche du guet','Une charge de renfort au départ'],
     shard:[5,'Éclat de givre','+12 % de cadence du geste'],
-    seal:[7,'Sceau du mage','−8 % de recharge des pouvoirs'],
+    seal:[7,'Sceau du mage','+8 % de régénération de mana'],
     heart:[9,'Cœur de pierre','Absorbe les 6 premiers PC perdus']
   };
   const seasons=[
     ['Clair','Visibilité dégagée.'],
     ['Pluie','Le feu dure 3 s. Les créatures ordinaires avancent 6 % moins vite.'],
     ['Gel','Les Éclaireurs ralentissent de 18 %. Les charges reviennent 8 % moins vite.'],
-    ['Cendres','Les invocations ralentissent de 5 %. Les sorts se rechargent 10 % plus vite.']
+    ['Cendres','Les invocations ralentissent de 5 %. La mana se régénère 10 % plus vite.']
   ];
   const climate=n=>n<4?0:[0,1,2,0,1,0,3,1,0,3,2,0][(n-1)%12];
   const lords=['Fracasse-mur','Meneur des cendres','Dévoreur'];
@@ -479,6 +545,12 @@ const Siege = (() => {
       this.s=saved||{n,mapSeed,t:0,seed:n*75371,id:0,hp:100,kills:0,breaches:0,coins:0,
         spawned:0,next:0,timers:{},army:[],perks:[],choice:null,energy:0,skill:8,hero:10,
         fires:[],result:null,auto:v.auto};
+      if((saved?saved.mana!==undefined:options.grimoire)&&learned(v).length){
+        this.book=Object.fromEntries(learned(v).map(k=>[k,spellInfo(v,k)]));
+        this.meter=manaStats(v);
+        this.s.mana=clamp(this.s.mana??this.meter.max,0,this.meter.max);
+        this.pl=this.book.storm?.rank||0;
+      }
       this.s.hordeMode??=!saved;
       if(!saved){
         this.s.report=makeReport();
@@ -723,7 +795,7 @@ const Siege = (() => {
     }
     strike(x,y,guide){
       const s=this.s;
-      if(s.result||s.choice!==null||this.v.equippedPower!=='storm'||!this.pl||s.skill>0)return false;
+      if(this.book||s.result||s.choice!==null||this.v.equippedPower!=='storm'||!this.pl||s.skill>0)return false;
       if(x==null){const f=this.focus();if(!f)return false; x=f.x;y=f.y}
       const first=this.firstRelay(x,y);
       if(!first)return false;
@@ -778,7 +850,7 @@ const Siege = (() => {
       c.x=target.x;c.y=target.y;c.ids.push(target.id);
       c.wait+=Math.max(.025,.075-.004*this.pl);
       const scale=c.limit?arcLimit(this.pl)/c.limit:1;
-      const damage=12*1.23**(this.pl-1)*scale*Math.max(.55,1-.022*(c.ids.length-1));
+      const damage=(this.book?.storm?.damage??12*1.23**(this.pl-1)*scale)*Math.max(.55,1-.022*(c.ids.length-1));
       this.spellHurt(target,Math.round(damage));
       if(c.ids.length>=(c.limit||arcLimit(this.pl)))s.chain=null;
     }
@@ -788,7 +860,7 @@ const Siege = (() => {
     heal(){return Math.min(60,6+4*(this.pl-1))}
     power(x,y){
       const s=this.s,k=this.v.equippedPower;
-      if(s.result||s.choice!==null||!k||!this.pl||s.skill>0)return false;
+      if(this.book||s.result||s.choice!==null||!k||!this.pl||s.skill>0)return false;
       if(k==='storm')return this.strike(x,y);
       if(k==='repair'){
         if(s.hp>=100||x!=null&&(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(y-this.gate)>65||Math.abs(x-200)>95))return false;
@@ -852,7 +924,46 @@ const Siege = (() => {
         return {id:'meteor',x:raw[0].x,y:raw[0].y,r:30};
       return pattern(raw,key);
     }
+    inscribe(raw,expected){
+      const s=this.s;
+      if(!this.book||s.result||s.choice!==null||!Array.isArray(raw)||raw.length>192||
+        raw.some(p=>!p||p.x<0||p.x>W||p.y<0||p.y>this.height))return false;
+      const sign=readGlyph(raw);
+      if(!sign||expected!==undefined&&expected!==sign.key||!this.book[sign.key])return false;
+      const {x,y,r,key}=sign,info=this.book[key],{cost,rank,damage,limit}=info;
+      if(s.mana<cost)return false;
+      if(key==='storm'){
+        if(s.chain)return false;
+        const first=this.firstRelay(x,y)||this.pathTargets(raw,16)[0]?.a;
+        if(!first)return false;
+        s.chain={x:first.x,y:first.y,ids:[],wait:0,limit:stormLimit(rank)};
+        this.emit('bolt',first.x,first.y,12,'#b3ffff');this.jump(first);
+      }else if(key==='wave'){
+        const targets=this.areaTargets(x,y,r,true,limit);
+        if(!targets.length)return false;
+        const ids=[];
+        for(const a of targets){
+          this.spellHurt(a,damage);
+          if(a.k!=='boss'&&a.hp>0){a.stun=Math.max(a.stun,.45);a.vy=-56;ids.push(a.id)}
+        }
+        if(rank>=2&&s.front&&ids.length)s.front.prison={x,y,r,ids,end:s.t+2};
+        this.emit('ring',x,y,r,'#81ceff');
+      }else if(key==='fire'){
+        const path=[{x,y}],radius=22+2*(rank-1);
+        if(!this.crossesRoad(path,0))return false;
+        if(rank>=2){this.burst(x,y,radius,damage*2,'#ffb052',.2,limit,true);this.emit('meteor',x,y,radius,'#ffd891')}
+        s.fires.push({x,y,path,length:0,radius,time:s.front?.weather===1?3:4,tick:0});
+        this.emit('ring',x,y,radius,'#ffc075');
+      }else{
+        if(s.ward)return false;
+        const heal=Math.min(100-s.hp,info.heal);s.hp+=heal;s.powerStats.healed+=heal;
+        s.ward={time:info.duration,hp:info.shield};this.emit('ring',200,this.gate,65,'#89ffb7');
+      }
+      s.mana-=cost;s.powerStats.casts++;if(s.front)s.front.runic++;
+      return true;
+    }
     castGesture(raw,hold=0){
+      if(this.book)return this.inscribe(raw);
       const s=this.s,k=this.v.equippedPower;
       if(!this.pl||s.skill>0||s.result||s.choice!==null||!k)return false;
       if(!s.powerVersion){const p=k==='storm'?raw?.[0]:raw?.at(-1);return p?this.power(p.x,p.y):false}
@@ -1022,6 +1133,7 @@ const Siege = (() => {
         }
       }
       if(this.hl&&!hero&&(s.hero-=dt)<=0&&s.army.length<this.links.length-1){this.add('hero',0,this.gate);s.hero=30}
+      if(this.book)s.mana=Math.min(this.meter.max,s.mana+dt*this.meter.regen*(s.front?.weather===3?1.1:1));
       s.skill=Math.max(0,s.skill-dt);
       if(s.chain&&(s.chain.wait-=dt)<=0)this.jump();
       s.energy=Math.min(this.reserve,s.energy+dt*(s.front?.weather===2 ? .92 : 1)*(this.perk('bolt')?2:1)/8);
@@ -1029,11 +1141,11 @@ const Siege = (() => {
         const f=s.fires[i];f.time-=dt;f.tick-=dt;
         if(f.tick<=0){
           if(f.path){
-            const all=this.pathTargets(f.path,f.radius),limit=arcLimit(this.pl);
+            const all=this.pathTargets(f.path,f.radius),limit=this.book?.fire?.limit??arcLimit(this.pl);
             // Répartir les impacts sur la traînée, sans multiplier le plafond par segment.
             const targets=all.length<=limit?all:Array.from({length:limit},(_,j)=>all[Math.floor((j+.5)*all.length/limit)]);
             for(const {a} of targets){
-              this.spellHurt(a,1.2*this.magic);this.emit('fireHit',a.x,a.y,a.r+3,'#ffb85b');
+              this.spellHurt(a,this.book?.fire?.damage??1.2*this.magic);this.emit('fireHit',a.x,a.y,a.r+3,'#ffb85b');
             }
           }else this.burst(f.x,f.y,22+3*(this.pl-1),1.2*this.magic,'#ff9348',0,arcLimit(this.pl),true);
           f.tick+=.5
@@ -1042,7 +1154,7 @@ const Siege = (() => {
       }
       this.advancePowers(dt);
       if(s.auto){
-        if(!this.manualAim&&s.skill<=0&&this.pl&&(this.v.equippedPower!=='repair'||s.hp<=100-this.heal()))this.power();
+        if(!this.book&&!this.manualAim&&s.skill<=0&&this.pl&&(this.v.equippedPower!=='repair'||s.hp<=100-this.heal()))this.power();
         if(s.energy>=1&&friend<18){
           const f=this.focus();
           if(f&&f.y>this.line+40)this.pack('blade');
@@ -1480,6 +1592,6 @@ const Siege = (() => {
       }
     }
   }
-  return {calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

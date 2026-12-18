@@ -30,7 +30,13 @@ const CampaignSync=(()=>{
     switch(m.type){
       case 'tap':return b.queueSwipe(m.a,m.z);
       case 'pack':return b.pack(m.k);
-      case 'cast':{const ok=b.castGesture(m.path,m.hold);b.manualAim=!ok;return ok}
+      case 'cast':{
+        if(b.book){
+          if(m.version!==1||!Object.hasOwn(b.book,m.spell)||!Number.isSafeInteger(m.requestId)||m.requestId<1||m.requestId<=(b.s.lastCast||0))return false;
+          b.s.lastCast=m.requestId;
+          return b.inscribe(m.path,m.spell);
+        }
+        const ok=b.castGesture(m.path,m.hold);b.manualAim=!ok;return ok}
       case 'aim':b.manualAim=m.value;if(!m.value)b.clearSwipe();break;
       case 'auto':b.v.auto=b.s.auto=m.value;break;
     }
