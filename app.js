@@ -138,12 +138,13 @@ function save(fresh=false){
     if(localStorage.getItem(STORE)!==expected)return stopWriting('Une autre fenêtre a modifié ta partie. Recharge pour retrouver la progression la plus récente.');
     const raw=JSON.stringify({version:3,revision:++revision,v,tab,s:battle?.s,speed},(k,val)=>
       transient.has(k)?undefined:val);
-    if(fresh===true){
-      for(const key of [prior,legacy,backup,STORE+'-damaged'])localStorage.removeItem(key);
-    }else if(expected)localStorage.setItem(backup,expected);
+    if(fresh!==true&&expected)localStorage.setItem(backup,expected);
     const initial=expected===null;
     localStorage.setItem(STORE,raw);expected=raw;
     if(initial||fresh===true)localStorage.setItem(backup,raw);
+    if(fresh===true){
+      for(const key of [prior,legacy,STORE+'-damaged'])localStorage.removeItem(key);
+    }
   }catch{toast('Échec de sauvegarde. Vérifie l’espace disponible.')}
 }
 function restore(){
