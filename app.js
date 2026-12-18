@@ -281,7 +281,7 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.31.0',
+  modal('Options','Valbrume · 0.32.0',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
@@ -311,7 +311,7 @@ function prestige(){
   modal('Prestige '+v.prestige,v.stars+' étoiles disponibles',html+
     '<button class="action" id="ascend" '+(!gain?'disabled':'')+'>Recommencer · +'+gain+' ★</button>'+
     '<button id="close">Retour</button>');
-  for(const [k] of branches)$('star-'+k).onclick=()=>{if(Siege.invest(v,k)){save();prestige()}};
+  for(const [k] of branches)$('star-'+k).onclick=()=>{if(Siege.invest(v,k)){save();refreshRow($('star-'+k),prestige)}};
   $('ascend').onclick=()=>confirmReset(true);
   $('close').onclick=closeBox;
 }
@@ -409,7 +409,7 @@ function counsel(section='academy',unit='blade'){
     if(d.claim)Siege.collect(v,d.claim);
     if(d.relic)v.relic=v.relic===d.relic?null:d.relic;
     if(d.oath)v.oath=d.oath;
-    show('village',true);counsel(section,unit);
+    refreshRow(btn,()=>{show('village',true);counsel(section,unit)});
   };
 }
 
@@ -516,6 +516,18 @@ function endWalk(){
   promenade=null;$('box').classList.remove('walking');
 }
 let modalReturnFocus=null;
+// Repérer la ligne avant de recalculer les coûts, même si le texte change de hauteur.
+function refreshRow(button,render){
+  const box=$('box'),top=button.getBoundingClientRect().top,scroll=box.scrollTop;
+  const row=button.id?'#'+button.id:['vault','gesture','school','claim','relic','oath'].map(k=>
+    button.dataset[k]?'[data-'+k+'="'+button.dataset[k]+'"]':'').join('');
+  render();
+  const next=row&&box.querySelector(row);
+  box.scrollTop=scroll;
+  if(!next)return;
+  box.scrollTop+=next.getBoundingClientRect().top-top;
+  if(!next.disabled)next.focus({preventScroll:true});
+}
 function modal(title,tag,body){
   endWalk();
   if($('modal').hidden)modalReturnFocus=document.activeElement;
@@ -551,11 +563,11 @@ function vaultMenu(){
   modal('Trésorerie','Ressources',html+'<button id="cancel">Retour au village</button>');
   shopBack();
   for(const btn of $('box').querySelectorAll('[data-vault]'))btn.onclick=()=>{
-    if(Siege.improve(v,btn.dataset.vault)){animateVillage(btn.dataset.vault==='built'?'build':'upgrade','vault');closeBox();show('village',true);vaultMenu();tone(790,.2)}
+    if(Siege.improve(v,btn.dataset.vault)){animateVillage(btn.dataset.vault==='built'?'build':'upgrade','vault');refreshRow(btn,()=>{show('village',true);vaultMenu()});tone(790,.2)}
   };
   if(t.size){
-    $('less').onclick=()=>{t.extra=Math.max(0,t.extra-1);save();vaultMenu()};
-    $('more').onclick=()=>{t.extra=Math.min(t.size,t.extra+1);save();vaultMenu()};
+    $('less').onclick=e=>{t.extra=Math.max(0,t.extra-1);save();refreshRow(e.currentTarget,vaultMenu)};
+    $('more').onclick=e=>{t.extra=Math.min(t.size,t.extra+1);save();refreshRow(e.currentTarget,vaultMenu)};
   }
 }
 function gestureMenu(){
@@ -584,7 +596,7 @@ function gestureMenu(){
   modal('Autel du Geste','Quartier des arcanes',html+'<button id="cancel">Retour au village</button>');
   shopBack();
   for(const btn of $('box').querySelectorAll('[data-gesture]'))btn.onclick=()=>{
-    if(Siege.improveGesture(v,btn.dataset.gesture)){animateVillage(btn.dataset.gesture==='built'?'build':'upgrade','gesture');closeBox();show('village',true);gestureMenu();tone(790,.2)}
+    if(Siege.improveGesture(v,btn.dataset.gesture)){animateVillage(btn.dataset.gesture==='built'?'build':'upgrade','gesture');refreshRow(btn,()=>{show('village',true);gestureMenu()});tone(790,.2)}
   };
 }
 function purchase(k){
@@ -606,8 +618,10 @@ function purchase(k){
   function buy(id){
     if(!Siege.build(v,k,id))return;
     animateVillage(id?'upgrade':'build',k);
-    closeBox();show('village',true);tone(950,.28);
-    if(id)purchase(k);else if(walkReturn)returnFromShop();else toast(t.building+' disponible');
+    tone(950,.28);
+    if(id)return refreshRow($('train-'+id),()=>{show('village',true);purchase(k)});
+    show('village',true);
+    if(walkReturn)returnFromShop();else toast(t.building+' disponible');
   }
   if(!lv)$('buy').onclick=()=>buy();
   else for(const id of ['hit','hp','rate'])$('train-'+id).onclick=()=>buy(id);
@@ -685,33 +699,51 @@ function spellPage(k,discovery=false,duplicate=false){
     '<div class="runeHead">'+glyphArt(k)+'<div><b>'+g.label+'</b><small>Rang '+a.rank+' · '+a.cost+' mana</small><small>'+(a.rank===13?'Rang maximal':a.spare+' / '+(a.rank+1)+' doublons · fusion automatique')+'</small></div></div>'+
     '<p>'+stats[k]+'</p>'+(advanced?'<p class="counterTip">'+counter[k]+'</p>':'')+
     (partner?'<p class="counterTip"><b>'+partner.name+'</b> · '+partner.answer+' Vise avec le cercle pointillé. Recharge de 8 s.</p>':'')+(k==='repair'?'':'<small>Valeurs au niveau '+(battle?.n||v.maxLevel)+' · bonus de campagne inclus</small>')+'<p>Pars du point et trace d’un seul geste sur le terrain. Relâche pour lancer. Aucun équipement requis.</p>'+
+    '<button id="expandPad" aria-expanded="false">Agrandir la zone de tracé</button>'+
     '<div class="inkPad"><svg id="practice" viewBox="0 0 280 120" preserveAspectRatio="none" aria-label="Essai gratuit de la rune"><polyline fill="none" stroke="'+spellColors[k]+'" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg><span id="feedback" aria-live="polite">Essaie ici · sans dépenser de mana</span></div>'+
     '<p>Mana '+(battle?Math.floor(battle.s.mana)+' / ':'')+m.max+' · +'+rate(m.regen*(battle?.s.front?.weather===3?1.1:1))+' / s</p>'+
     '<button class="action" id="closeBook">'+(battle?'Reprendre le combat':'Fermer le grimoire')+'</button>');
   $('closeBook').onclick=battle?resume:closeBox;
   for(const btn of $('box').querySelectorAll('[data-page]'))btn.onclick=()=>spellPage(btn.dataset.page);
   const pad=$('practice'),ink=pad.firstElementChild;
+  const surface=pad.parentElement,box=$('box'),expand=$('expandPad');
+  let previousScroll=0;
+  expand.onclick=()=>{
+    const large=expand.getAttribute('aria-expanded')!=='true';
+    if(large)previousScroll=box.scrollTop;
+    expand.setAttribute('aria-expanded',String(large));
+    expand.textContent=large?'Retour à la fiche':'Agrandir la zone de tracé';
+    box.scrollTop=large?0:previousScroll;
+    ink.removeAttribute('points');set($('feedback'),'Essaie ici · sans dépenser de mana');
+  };
+  // Bloquer le défilement uniquement pour un contact commencé dans le cadre.
+  surface.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
   let id=null,path=[];
   function plot(e){
     if(e.pointerId!==id)return;
-    const rect=pad.getBoundingClientRect(),p={x:(e.clientX-rect.left)*280/rect.width,y:(e.clientY-rect.top)*120/rect.height};
+    const rect=pad.getBoundingClientRect(),p={x:e.clientX-rect.left,y:e.clientY-rect.top};
     const last=path.at(-1);
     if(last&&Math.hypot(last.x-p.x,last.y-p.y)<1.5)return;
     appendSign(path,p);ink.setAttribute('points',path.map(q=>q.x+','+q.y).join(' '));
   }
-  pad.onpointerdown=e=>{
+  surface.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return;
-    id=e.pointerId;pad.setPointerCapture(id);path=[];set($('feedback'),'');plot(e);
+    e.preventDefault();
+    const rect=pad.getBoundingClientRect();
+    pad.setAttribute('viewBox','0 0 '+rect.width+' '+rect.height);
+    id=e.pointerId;surface.setPointerCapture(id);path=[];set($('feedback'),'');plot(e);
   };
-  pad.onpointermove=plot;
-  pad.onpointerup=e=>{
+  surface.onpointermove=plot;
+  surface.onpointerup=e=>{
     if(id!==e.pointerId)return;
     plot(e);id=null;
     const ok=Siege.readGlyph(path)?.key===k;
     set($('feedback'),ok?'✓ '+powers[k].name+' maîtrisé !':'Réessaie · '+g.label);
     if(ok)tone(670,.2);
   };
-  pad.onpointercancel=()=>{id=null;set($('feedback'),'Essaie à nouveau')};
+  surface.onpointercancel=surface.onlostpointercapture=e=>{
+    if(e.pointerId===id){id=null;set($('feedback'),'Essaie à nouveau')}
+  };
 }
 function appendSign(path,p){
   if(path.length>=192)path.splice(0,path.length,...path.filter((_,i)=>!(i%2)));
@@ -808,7 +840,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0310');
+    const w=simulation=new Worker('campaign-worker.js?v=0320');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -1233,10 +1265,11 @@ function frame(t){
       const event=villageMoment(t);
       const label=event?.site?(troops[event.site]?.building||(event.site==='vault'?'Trésorerie':'Autel du Geste')):
         event?.kind==='win'?'Défilé de victoire':event?.kind==='loss'?'Réparation de la porte':null;
-      set($('region'),label||'Valbrume · Niveau '+v.maxLevel);
       if(lastPaint!==null&&!stillVillage.matches)villageTime+=clamp((t-lastPaint)/1000,0,.08);
       lastPaint=t;
       walkCaption=pan(villageTime,event,stillVillage.matches);
+      const activity=tab==='village'&&walkCaption.split(' · ')[1];
+      set($('region'),label||activity||'Valbrume · Niveau '+v.maxLevel);
       if(promenade)set($('box').querySelector('.eyebrow'),walkCaption);
       copyVillage();
       panAt=t+(stillVillage.matches?1000:30);
