@@ -15,6 +15,18 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
   try{
     await p.goto(game);
     await p.waitForFunction(()=>writable);
+    // Un cycle complet sans attendre trois minutes ni avancer l’horloge du joueur.
+    await p.evaluate(()=>{
+      const draw=World.panorama(document.createElement('canvas'),v);
+      for(let i=0;i<World.festivities.length;i++){
+        const name=World.festivities[World.festival(i)],t=i*20;
+        for(const phase of [0,2.95,3.01,7,7.5,13,15.99,16]){
+          if(draw(t+phase).includes(name)!==(phase<16))throw Error(name+' à '+phase);
+        }
+        if(draw(t+7,{kind:'build',site:'vault',age:2}).includes(name)||draw(t+7,null,true).includes(name))
+          throw Error('Priorité de légende : '+name);
+      }
+    });
     // Navigation clavier : le focus revient au déclencheur après fermeture.
     await p.locator('#sound').focus();
     await p.keyboard.press('Enter');
