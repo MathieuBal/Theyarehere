@@ -1,6 +1,16 @@
-# They Are Here · Valbrume 0.24
+# They Are Here · Valbrume 0.25
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0240`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0250`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+
+## Combiner un signe et un héros
+
+Commence une nouvelle expédition avec au moins un sort appris. Le cercle pointillé indique où le héros peut intervenir. Après une intervention, il lui faut 8 secondes pour recommencer. Un signe sans cible valable laisse le héros disponible. Le sort garde son coût habituel en mana.
+
+- Le Veilleur repousse jusqu’à trois ennemis de tête, hors boss.
+- La Sentinelle soigne et protège jusqu’à deux alliés dont la proportion de vie restante est la plus faible.
+- Cendre frappe la cible qui a le plus de PV restants, même un Colosse.
+
+Chaque sort permet aussi de contrer une menace. Interromps un signal avec Foudre, désamorce un Incendiaire armé avec Onde ou achève un Rôdeur avec Brasier pour empêcher sa réanimation. Si Rempart bloque une brèche dans la première seconde, tu récupères jusqu’à 12 mana une seule fois. Trace le V au-dessus de ta cible pour guider le héros pendant que la porte se referme.
 
 ## Choc de balayage et soutien
 

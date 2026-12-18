@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.23 · chantier 0.24 sur `astra/03-equilibre`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.24 · chantier 0.25 sur `astra/04-hero-magic`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,12 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-04 · 18 décembre 2026
+
+Base ef0e21b avec les PR Sol #10 et #11 intégrées. Code b2b7593 sur `astra/04-hero-magic`. Les nouvelles expéditions avec grimoire ajoutent `front.magic`. Conserver son absence dans les combats déjà engagés. Les quatre contres et les trois interventions sont détaillés dans le README. Les coûts et plafonds de cibles des sorts restent inchangés.
+
+148 tests Node et cinq formats Chromium validés. Essai tactile Chromium 390 × 844 avec worker et Canvas au niveau 8, ouverture du grimoire, V de Rempart et frappe de Cendre conservée après rechargement. À vérifier sur Safari iPhone en horde dense. Prochaine mesure proposée sur les mêmes vagues avec chaque héros pour comparer les pertes à la porte et la fréquence des interventions.
 
 ## Journal de transmission
 ### 2026-12-18 — Initialisation documentaire
