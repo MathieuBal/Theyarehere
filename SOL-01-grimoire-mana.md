@@ -22,3 +22,29 @@ Nombre de sorts accessibles, mana initial/maximal, régénération, coûts, main
 
 ## Suite
 Astra : contrat transversal et implémentation après arbitrage. Sol : audit détaillé du protocole worker et des tests existants, puis ergonomie isolée sans changer les règles. Aucun changement de gameplay dans ce ticket documentaire.
+
+## Deuxième passe — protocole worker (18 décembre 2026)
+
+Constats vérifiés dans campaign-worker.js, campaign-sync.js et app.js 520–570 :
+- Le worker reconstruit Battle depuis v et s ; les trames transportent tout s hors army, encodé en Float64. Un futur état mana placé dans s peut donc transiter sans changer le format des agents, sous réserve de validation et migration.
+- command('cast') appelle castGesture(path,hold) sans identifiant de sort ni identifiant de requête. La réponse contient seulement type et ok ; castPending limite à un lancement en vol côté UI.
+- Les réponses sont envoyées avec une trame après au moins un pas moteur ; un arrêt avant publication peut laisser le client sur un état antérieur. Le repli local termine le worker et repart de la dernière trame reçue. Ce sont des risques de cohérence, pas des bugs reproduits.
+- Le chemin local appelle directement castGesture, le chemin worker passe par CampaignSync.command. Unifier la validation métier, sans dupliquer les coûts côté interface.
+
+### Contrat de transport proposé (Astra)
+Ordre versionné {type:'cast',requestId,spell,path,hold}. Réponse corrélée {type:'cast',requestId,ok,reason}. Le moteur valide et débite atomiquement ; conserver un état de déduplication borné et cohérent avec les snapshots. Une réponse et son état doivent être appliqués ensemble. Lors d'un repli, ne pas rejouer aveuglément une commande non confirmée : définir une politique explicite de reprise et tester la perte avant/après publication. Ne pas supposer qu'un identifiant seul garantit une exécution exactement une fois.
+
+### Matrice de tests à implémenter
+| Cas | Attendu |
+| --- | --- |
+| Sort inconnu ou non possédé | Refus sans débit |
+| Changement de sélection pendant le geste | Identifiant capturé au départ conservé |
+| Mana insuffisant / cible invalide | Refus sans débit |
+| Ordre dupliqué | Aucun second débit dans le même état autoritaire |
+| Trame et réponse | État et résultat cohérents |
+| Perte worker avant/après réponse | Reprise déterministe selon politique validée |
+| Pause, choix de conseil, victoire | Aucun lancement hors état autorisé |
+| Ancienne sauvegarde | Ancienne mécanique conservée |
+| Auto et vitesses accélérées | Régénération liée au temps simulé si cette règle est retenue |
+
+Tests existants : inventaire incomplet ; tests/worker.test.cjs n'existe pas au chemin essayé. Aucun test exécuté. Pas de modification du moteur. Audit du transport terminé ; arbitrages gameplay et inventaire réel des tests restent ouverts.
