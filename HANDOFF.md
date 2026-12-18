@@ -1,11 +1,11 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Branche de travail `astra/01-grimoire-mana` · base main 01fe3a2 · ressources v=0210. Relire le journal en fin de fichier avant de reprendre.
+Version 0.21 intégrée dans `main` au commit dba909f · ressources v=0210. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
-- La campagne intègre le grimoire, les gestes directs et la mana. La branche est à valider avant intégration.
+- La campagne intègre le grimoire, les gestes directs et la mana.
 - La sauvegarde format 3 distingue les expéditions 0.20 en cours des nouvelles expéditions avec mana. Le mode d’essai historique reste indépendant.
 - Les contrôles Chromium portent sur des tailles d’écran simulées. Safari sur iPhone reste à mesurer.
 
@@ -18,7 +18,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - SOL-01 — [Audit grimoire/mana](SOL-01-grimoire-mana.md) : audit statique moteur/UI/worker réalisé ; inventaire des tests et arbitrages à compléter.
 - SOL-02 — Lisibilité des sorts et ergonomie tactile : changements isolés après audit. Voir journal de transmission.
 - SOL-03 — Régressions sauvegarde, gestes, worker et repli Canvas : vérifier les tests existants et compléter les lacunes. Voir journal de transmission.
-- ASTRA-01 — Architecture grimoire/mana et intégration transversale si nécessaire. Implémenté sur la branche dédiée, en revue.
+- ASTRA-01 — Architecture grimoire/mana et intégration transversale si nécessaire. Intégré via #5.
 - ASTRA-02 — Simulation de masse, performances et grandes hordes. En attente.
 - ASTRA-03 — Équilibrage global et validation campagne. En attente.
 
@@ -27,7 +27,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 2. Choisir un ticket, annoncer le périmètre et inscrire le modèle, la branche et le SHA de départ. Un seul responsable par ticket ; ne pas modifier simultanément les mêmes fichiers.
 3. Isoler les changements sur une branche dédiée, préserver les sauvegardes et le jeu principal. Aucun camp d'entraînement parallèle. Ne pas écraser le travail d'un autre modèle.
 4. Exécuter les tests pertinents (node --test tests/*.test.cjs ; tests navigateur selon disponibilité). Distinguer tests exécutés, résultats et tests non exécutés. Ne pas annoncer une validation mobile sans mesure réelle.
-5. Avant transmission, renseigner le journal ci-dessous, le SHA final, les fichiers touchés, les risques et la prochaine action. Mettre à jour README pour tout changement joueur. Intégrer après validation ; ne pas fusionner automatiquement un gros chantier.
+5. Avant transmission, renseigner le journal ci-dessous, le SHA final, les fichiers touchés, les risques et la prochaine action. Mettre à jour README pour tout changement joueur. Mathieu autorise Astra à fusionner le travail de Sol après revue et validation, sans nouvelle confirmation. Vérifier les changements, les tests pertinents et le SHA exact de la branche avant fusion. En cas de chevauchement, vérifier le résultat combiné, documenter où les changements sont intégrés et conserver les branches sources. Vérifier ensuite les contrôles de main et le déploiement.
 6. Si Astra est indisponible, Sol poursuit les tickets indépendants ; ne pas entreprendre une refonte par défaut. À la reprise, Astra lit le journal et vérifie les changements depuis le SHA transmis.
 
 ## Journal de transmission
@@ -113,3 +113,10 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - Reprise des contrôles Sol #1 et #3 sur cette branche avec adaptation au grimoire. Les branches Sol restent intactes. Éviter de réintroduire l’ancien test qui exige un sort équipé dans les nouvelles parties.
 - Tests locaux réussis avec 132 tests Node et tests/browser.cjs sur Chromium 138, dont tutoriel, geste tactile, affichage compact, reprise et achats. Les tests de laboratoire de la vallée longue ne font pas partie de cette suite.
 - Suite pour Sol et Mathieu, revoir la sensation des quatre tracés et les coûts sur appareil réel. Safari et équilibre à haut rang restent à vérifier. Examiner les contrôles GitHub avant intégration. ASTRA-02 et ASTRA-03 restent séparés.
+
+
+### 2026-12-18 — Intégration de SOL-02, SOL-04 et ASTRA-01
+
+- La PR #5 a été fusionnée dans `main` au commit `dba909f088ed928bdda593f4fe842feabb837e06`. Les contrôles Node et Chromium des PR #1, #3 et #5 ont réussi avant intégration.
+- Les PR #1 et #3 ont été fermées après comparaison de leurs changements avec #5. Les contrôles du HUD utilisent désormais manaText pour les nouvelles parties. Les branches de Sol sont conservées.
+- La validation sur iPhone et l’équilibrage aux rangs élevés restent ouverts.
