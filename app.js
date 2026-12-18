@@ -85,8 +85,8 @@ function valid(data){
   if(s.mapVersion!==undefined&&![0,1].includes(s.mapVersion))return false;
   if(s.mapExtra!==undefined&&(!num(s.mapExtra)||s.mapExtra>600||s.mapExtra%60))return false;
   if(s.mobSpeedScale!==undefined&&(!Number.isFinite(s.mobSpeedScale)||s.mobSpeedScale<1||s.mobSpeedScale>Siege.mobSpeedScale(600)))return false;
-  if(s.crowdCap!==undefined&&(!num(s.crowdCap)||s.crowdCap<420||s.crowdCap>(s.densityVersion?s.front&&s.n>=14?1200:900:700)))return false;
-  return num(s.n)&&s.n>0&&s.n<=u.maxLevel&&Array.isArray(s.army)&&s.army.length<(s.crowdCap>900?1280:s.densityVersion?Siege.MAX_AGENTS:800)&&
+  if(s.crowdCap!==undefined&&(!num(s.crowdCap)||s.crowdCap<420||s.crowdCap>(s.densityVersion?s.front&&s.n>=14?Siege.MAX_HORDE:900:700)))return false;
+  return num(s.n)&&s.n>0&&s.n<=u.maxLevel&&Array.isArray(s.army)&&s.army.length<(s.densityVersion?Siege.slots(s.crowdCap):800)&&
     num(s.coins)&&num(s.kills)&&num(s.breaches)&&Number.isFinite(s.t)&&s.timers&&
     Array.isArray(s.perks)&&Array.isArray(s.fires)&&[null,0,1].includes(s.choice)&&
     s.army.every(a=>Number.isFinite(a.x)&&Number.isFinite(a.y)&&Number.isFinite(a.hp)&&
@@ -206,13 +206,14 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.20.0',
+  modal('Options','Valbrume · 0.22.0',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
     '<button id="exportSave">Exporter la sauvegarde</button><button id="reset" class="danger">Réinitialiser la partie</button><button id="close">Fermer</button>');
-  $('box').insertAdjacentHTML('afterbegin','<button id="wide">Densité niv. 14+ · '+(v.wide?'1 200':'900')+'</button>');
-  $('wide').onclick=()=>{v.wide=!v.wide;save();options()};
+  const density=Siege.hordeLimit(v.wide);
+  $('box').insertAdjacentHTML('afterbegin','<button id="wide">Densité niv. 14+ · '+fmt(density)+' ennemis</button><small>Appuie pour changer le plafond de la prochaine expédition.'+(density===Siege.MAX_HORDE?' Si le jeu ralentit, repasse à 900.':'')+'</small>');
+  $('wide').onclick=()=>{v.wide=density===900?true:density===1200?Siege.MAX_HORDE:false;save();options();$('wide').focus()};
   $('close').onclick=closeBox;
   $('sfx').onclick=()=>{v.sound=!v.sound;save();options()};
   $('defaultAuto').onclick=()=>{v.auto=!v.auto;save();options()};
@@ -615,7 +616,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0210');
+    const w=simulation=new Worker('campaign-worker.js?v=0220');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -675,7 +676,7 @@ function start(n,saved,endless=false){
   disconnect();
   cancelGesture();closeBox();main.classList.add('playing');$('toast').hidden=true;
   $('game').hidden=false;$('home').hidden=true;
-  view?.dispose();battle=new Battle(v,n,saved,trial?73917:1+Math.floor(Math.random()*2147483646),{grimoire:!trial,endless,wide:!!v.wide});view=World.battlefield($('battle'),battle,{renderer:new URLSearchParams(location.search).get('renderer')==='canvas'?'canvas':'auto'});
+  view?.dispose();battle=new Battle(v,n,saved,trial?73917:1+Math.floor(Math.random()*2147483646),{grimoire:!trial,endless,wide:v.wide});view=World.battlefield($('battle'),battle,{renderer:new URLSearchParams(location.search).get('renderer')==='canvas'?'canvas':'auto'});
   if(trial&&!saved){
     const dense=new URLSearchParams(location.search).get('horde')==='900';
     if(dense)battle.s.crowdCap=900;

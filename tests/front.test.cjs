@@ -94,3 +94,18 @@ test('Biomes, reliques et serments restent plafonnés',()=>{
  b.absorbBreach(13);assert.equal(b.s.hp,97);assert.equal(b.s.front.shield,0);
  const rain=fight(5,'fire');const a=add(rain,'mob');rain.castGesture([a]);assert.equal(rain.s.fires[0].time,3);
 });
+test('Densité maximale sur les nouvelles campagnes, sans convertir les anciennes préférences',()=>{
+ assert.equal(g.hordeLimit(false),900);assert.equal(g.hordeLimit(true),1200);
+ assert.equal(g.hordeLimit(99999),900);
+ assert.equal(fight(13,null,{wide:1800}).s.crowdCap,900);
+ assert.equal(fight(14).s.crowdCap,900);
+ const v=g.village();v.maxLevel=14;const b=new g.Battle(v,14,null,101,{wide:1800});assert.equal(b.s.crowdCap,1800);
+ for(let i=0;i<1800;i++)b.invade(12+((i*137)%920));
+ b.s.energy=2;assert.ok(b.pack('blade'));
+ b.v.wide=false;
+ const c=roundtrip(b);assert.equal(c.s.crowdCap,1800);assert.ok(c.links.length>=1854);
+ assert.equal(c.s.army.filter(a=>a.foe).length,1800);
+ assert.equal(valid({version:3,v:b.v,s:{...b.s,crowdCap:1801}}),false);
+ for(let i=0;i<12;i++){b.step();c.step()}
+ assert.deepEqual(c.s.army.map(a=>[a.id,a.x,a.y,a.hp]),b.s.army.map(a=>[a.id,a.x,a.y,a.hp]));
+});

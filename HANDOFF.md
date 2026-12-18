@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Version 0.21 intégrée dans `main` au commit dba909f · ressources v=0210. Relire le journal en fin de fichier avant de reprendre.
+Base 0.21 intégrée dans `main` au commit dba909f · chantier 0.22 sur `astra/02-hordes`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -19,7 +19,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - SOL-02 — Lisibilité des sorts et ergonomie tactile : changements isolés après audit. Voir journal de transmission.
 - SOL-03 — Régressions sauvegarde, gestes, worker et repli Canvas : vérifier les tests existants et compléter les lacunes. Voir journal de transmission.
 - ASTRA-01 — Architecture grimoire/mana et intégration transversale si nécessaire. Intégré via #5.
-- ASTRA-02 — Simulation de masse, performances et grandes hordes. En attente.
+- ASTRA-02 — Simulation de masse et grandes hordes. Premier lot 0.22, voir le journal.
 - ASTRA-03 — Équilibrage global et validation campagne. En attente.
 
 ## Protocole commun
@@ -120,3 +120,12 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - La PR #5 a été fusionnée dans `main` au commit `dba909f088ed928bdda593f4fe842feabb837e06`. Les contrôles Node et Chromium des PR #1, #3 et #5 ont réussi avant intégration.
 - Les PR #1 et #3 ont été fermées après comparaison de leurs changements avec #5. Les contrôles du HUD utilisent désormais manaText pour les nouvelles parties. Les branches de Sol sont conservées.
 - La validation sur iPhone et l’équilibrage aux rangs élevés restent ouverts.
+
+### 2026-12-18 — ASTRA-02 · Codex · grandes hordes
+
+- Base `97a4c69c9b20d0ae8571d731d8c79ccd12a61996`, branche `astra/02-hordes`, code `8a5bda021906fce396379d0c4a6647f93392ea91`.
+- app.js, engine.js, index.html et campaign-worker.js passent en 0.22. Le réglage wide conserve false et true pour 900 et 1 200 et accepte 1800 comme troisième option au niveau 14. La capacité de reprise dépend de la bataille sauvegardée. Aucun changement de monnaie ni du grimoire.
+- campaign-sync.js conserve le format de 25 doubles et l’ordre des unités. Les accès directs accélèrent le traitement. Si un champ est ajouté, maintenir ensemble encode, decode, width et les tests.
+- 134 tests Node réussis dont tests/front.test.cjs et tests/campaign-sync.test.cjs. tests/browser.cjs réussi sur Chromium. Test HTTP séparé en Canvas 2D avec worker, pause, rechargement et reprise de 1 803 combattants. tests/shaders.py réussi sous GLES 3.
+- tests/horde-bench.cjs atteint naturellement le plafond sur trois cartes au niveau 14. Le temps local cumulé des médianes d’encodage et décodage à 1 800 passe de 1,395 à 0,112 ms hors rendu, transport et attente. Aucun chiffre de FPS sur téléphone.
+- Sol peut vérifier la lisibilité et la stabilité sur appareil réel. Conserver les changements de Sol en cours. Pour la suite, profiler les voisinages denses et comparer la difficulté à réglage égal avant toute hausse par défaut.

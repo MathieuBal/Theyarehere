@@ -409,7 +409,10 @@ const Siege = (() => {
   const mapExtra=n=>Math.min(600,60*Math.max(0,n-1));
   // La capacité simultanée suit la longueur des grandes cartes, sans dépasser les tableaux de 800 agents.
   const crowdCap=(n,extra)=>n<7?420:Math.min(700,Math.round(420*((GATE+extra)/GATE)**.8));
-  const MAX_AGENTS=1024,ALLY_CAP=52;
+  const MAX_AGENTS=1024,ALLY_CAP=52,MAX_HORDE=1800;
+  // Conserver les préférences 0.21, où wide était un booléen.
+  const hordeLimit=wide=>wide===MAX_HORDE?MAX_HORDE:wide===true||wide===1200?1200:900;
+  const slots=cap=>cap>900?Math.max(1280,cap+80):MAX_AGENTS;
   const denseCap=(n,extra)=>Math.min(900,crowdCap(n,extra)+35*Math.max(0,n-7));
   // Alternance progressive de poussées et respirations sans changer le nombre total.
   const pressurePulse=(n,spawned,t)=>1+clamp((n-3)*.10,0,.42)*clamp((spawned-100)/140,0,1)*Math.sin(t*2*Math.PI/12);
@@ -538,8 +541,8 @@ const Siege = (() => {
       this.head=new Int32Array(this.cols*(Math.ceil(this.height/this.cellSize)+this.rowPad+5));
       // Capacité de laboratoire isolée : la campagne et ses sauvegardes gardent leur plafond.
       const capacity=!saved&&Number.isInteger(options.capacity)?clamp(options.capacity,MAX_AGENTS,65536):densityVersion?MAX_AGENTS:800;
-      const wide=saved?saved.crowdCap>900:options.wide&&n>=14;
-      this.links=new Int32Array(wide?Math.max(capacity,1280):capacity);
+      const wide=saved?saved.crowdCap:n>=14?hordeLimit(options.wide):900;
+      this.links=new Int32Array(wide>900?Math.max(capacity,slots(wide)):capacity);
       if(this.crowdGrid)this.mass=new Float64Array(this.head.length*6);
       this.hits=[];this.events=[];
       this.s=saved||{n,mapSeed,t:0,seed:n*75371,id:0,hp:100,kills:0,breaches:0,coins:0,
@@ -585,7 +588,7 @@ const Siege = (() => {
       this.s.limit=this.limit;
       const f=this.s.front;
       if(f){
-        if(!saved&&wide)this.s.crowdCap=1200;
+        if(!saved&&wide>900)this.s.crowdCap=wide;
         if(!saved&&f.endless)this.limit=this.s.limit=1000;
         if(v.relic==='bell'&&!saved)this.s.energy=1;
         if(v.relic==='heart'&&!saved)f.shield=6;
@@ -1592,6 +1595,6 @@ const Siege = (() => {
       }
     }
   }
-  return {learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {MAX_HORDE,hordeLimit,slots,learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;
