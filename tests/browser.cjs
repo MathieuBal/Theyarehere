@@ -53,6 +53,23 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       await p.tap('#pause');await p.tap('#quit');
       console.log(width+'×'+height,'OK');
     }
+    await p.setViewportSize({width:320,height:568});
+    await p.evaluate(()=>{
+      v=Siege.village();v.maxLevel=3;v.gold=800;v.levels.pike=1;
+      start(3);battle.s.spawned=battle.s.kills=100;battle.s.hp=0;
+      battle.settle('loss');save();result();
+    });
+    await p.reload();await p.waitForFunction(()=>writable);
+    assert.match(await p.innerText('#box .paidBounty'),/90 or/);
+    assert.match(await p.innerText('#box .bounty'),/Encore 50/);
+    assert.equal(await p.evaluate(()=>v.gold),920);
+    assert.ok(await p.evaluate(()=>$('box').scrollWidth<=$('box').clientWidth));
+    await p.tap('#reviewBuild');
+    assert.equal(await p.evaluate(()=>v.gold),920);
+    await p.tap('#buy');
+    assert.ok(await p.evaluate(()=>v.gold===29&&v.levels.bomb===1));
+    await p.reload();await p.waitForFunction(()=>writable);
+    assert.match(await p.innerText('#content .bounty'),/Encore 50/);
     await p.setViewportSize({width:390,height:844});
     await p.evaluate(()=>{
       localStorage.clear();

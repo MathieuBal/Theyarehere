@@ -162,3 +162,40 @@ test('Les anciennes parties gardent les puissances initiales après rechargement
  assert.equal(b.book.storm.cost,c.book.storm.cost);
  assert.ok(b.gestureSpec.damage>c.gestureSpec.damage);
 });
+test('Primes cumulées sur plusieurs défaites, versements multiples et limite permanente',()=>{
+ const v=g.village();v.maxLevel=3;
+ for(const [kills,bonus] of [[74,0],[1,90],[170,180],[80,90],[150,0]]){
+  const b=new g.Battle(v,3,null,501),s=b.s;
+  s.spawned=s.kills=kills;
+  const before=v.gold;
+  b.settle('loss');b.settle('loss');
+  assert.equal(s.front.bounty||0,bonus);
+  assert.equal(v.gold,before+30+bonus);
+ }
+ assert.equal(v.records[3].claimed.contract,300);
+ assert.equal(g.contract(v,3),null);
+ assert.ok(g.ascend(v));v.maxLevel=3;
+ assert.equal(g.contract(v,3),null);
+});
+test('Les primes excluent la retraite, les anciennes parties et les niveaux rejoués',()=>{
+ for(const mode of ['retreat','old','replay']){
+  const b=fight(4);b.s.kills=b.s.spawned=300;
+  if(mode==='old')delete b.s.front.contract;
+  if(mode==='replay')b.v.maxLevel=5;
+  const copy=new g.Battle(b.v,4,structuredClone(b.s));
+  copy.settle(mode==='retreat'?'retreat':'loss');
+  assert.equal(copy.v.records[4].claimed.contract,undefined);
+  assert.equal(copy.s.front.bounty,undefined);
+ }
+});
+test('Le dernier combat verse les primes acquises avant de changer de niveau',()=>{
+ for(const [n,gold] of [[3,360],[4,640],[7,6800]]){
+  const b=fight(n);b.s.kills=b.s.spawned=b.limit;
+  const copy=new g.Battle(b.v,n,sync.decode(structuredClone(sync.encode(b.s,new ArrayBuffer(sync.bytes(b.links.length)))),[]));
+  copy.settle('win');
+  assert.equal(copy.s.front.bounty,gold);
+  assert.equal(copy.v.maxLevel,n+1);
+  assert.equal(copy.v.gold,gold+65+15*n);
+  assert.equal(g.contract(copy.v,n),null);
+ }
+});
