@@ -87,3 +87,7 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 ### 2026-12-18 — SOL-02 CI verte / SOL-04 HUD compact
 - SOL-02 : deux runs réussis sur 82ff2948ab77dff2946e24bbf4520d4500564d44 (50278491682, 50278487966). Validation navigateur encore requise ; PR #1 non fusionnée.
 - SOL-04 : branche sol/04-mobile-hud, PR https://github.com/MathieuBal/Theyarehere/pull/3 ; CSS seulement, retour à la ligne du sort et réserve compacte sous 365px. Vérifier 320/375/390px et paysage, lisibilité et absence de débordement. Aucun test visuel exécuté ; non fusionné.
+
+### 2026-12-18 — SOL-05, CI navigateur
+- SOL-04 : trois runs Node réussis (50281736763, 50281730744, 50281719053). Pas de validation visuelle.
+- SOL-05 : workflow browser.yml sur sol/05-browser-ci, PR https://github.com/MathieuBal/Theyarehere/pull/4 ; Playwright 1.58.2, Chromium, script browser.cjs existant. Premier run à vérifier. Pas de Safari ni appareil réel. PR #1 et #3 restent non fusionnées.
