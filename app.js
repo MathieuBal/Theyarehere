@@ -343,14 +343,18 @@ function village(){
   $('depart').innerHTML='<div class="launchInfo"><div><small>Prochaine expédition</small><b>'+place(v.maxLevel)+'</b></div><span>'+fmt(Siege.total(v.maxLevel,v))+' ennemis</span></div><button class="action" id="launch">'+icon('swords')+'Défendre le village <span>Niv. '+v.maxLevel+'</span></button>';
   $('launch').onclick=()=>start(v.maxLevel);
 }
+let modalReturnFocus=null;
 function modal(title,tag,body){
+  if($('modal').hidden)modalReturnFocus=document.activeElement;
   $('toast').hidden=true;$('modal').hidden=false;
   $('box').innerHTML='<div class="eyebrow">'+tag+'</div><h2 id="modalTitle">'+title+'</h2>'+body;
   $('box').scrollTop=0;main.querySelector(battle?'#game':'#home').inert=true;
-  $('box').querySelector('button')?.focus({preventScroll:true});
+  $('box').querySelector('button:not(:disabled)')?.focus({preventScroll:true});
 }
 function closeBox(){
   $('game').inert=false;$('home').inert=false;$('modal').hidden=true;
+  const target=modalReturnFocus;modalReturnFocus=null;
+  if(target?.isConnected&&!target.disabled&&target.getClientRects().length)target.focus({preventScroll:true});
 }
 function vaultMenu(){
   const t=v.vault;
