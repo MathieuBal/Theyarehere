@@ -2,8 +2,8 @@
 // Transfert sans arrondir les coordonnées ni les PV. Conserver l'ordre exact
 // des combattants permet de reprendre localement, y compris au milieu d'un sort.
 const CampaignSync=(()=>{
-  const types=['mob','imp','brute','boss','blade','pike','bow','ward','bomb','hero'];
-  const keys=['id','branch','x','y','px','py','r','lane','vx','vy','speed','hp','max','hit','range','cd','flash','swing','guard','special','stun','pushX','swipedUntil'];
+  const types=['mob','imp','brute','boss','blade','pike','bow','ward','bomb','hero','herald'];
+  const keys=['id','branch','x','y','px','py','r','lane','vx','vy','speed','hp','max','hit','range','cd','flash','swing','guard','special','stun','pushX','swipedUntil','haste'];
   const width=keys.length+1,bytes=n=>n*width*8;
   function encode(s,buffer){
     const {army,...state}=s,data=new Float64Array(buffer);
@@ -21,7 +21,7 @@ const CampaignSync=(()=>{
     let p=0;
     for(let i=0;i<msg.count;i++){
       const a=army[i]??={},type=data[p++];
-      a.k=types[type];a.foe=type<4;
+      a.k=types[type];a.foe=type<4||a.k==='herald';
       for(const key of keys){const value=data[p++];if(Number.isNaN(value)){if(key in a)delete a[key]}else a[key]=value}
     }
     army.length=msg.count;return {...msg.state,army};

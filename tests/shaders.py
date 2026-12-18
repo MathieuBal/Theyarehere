@@ -52,14 +52,14 @@ api("Uniform1i",None,I,I)(loc(p,b"atlas"),0)
 # Two different atlas rows, second uses the impact variant.
 texture=U();api("GenTextures",None,I,C.POINTER(U))(1,C.byref(texture));api("BindTexture",None,U,U)(0x0DE1,texture)
 for key in (0x2801,0x2800):api("TexParameteri",None,U,U,I)(0x0DE1,key,0x2600)
-atlas=(B*(320*400*4))()
-for y in range(400):
+atlas=(B*(320*440*4))()
+for y in range(440):
     for x in range(320):
         i=(y*320+x)*4;atlas[i]=y//40*20;atlas[i+1]=x//40*30;atlas[i+2]=120;atlas[i+3]=255
-api("TexImage2D",None,U,I,I,I,I,I,U,U,P)(0x0DE1,0,0x1908,320,400,0,0x1908,0x1401,atlas)
+api("TexImage2D",None,U,I,I,I,I,I,U,U,P)(0x0DE1,0,0x1908,320,440,0,0x1908,0x1401,atlas)
 vao=U();api("GenVertexArrays",None,I,C.POINTER(U))(1,C.byref(vao));api("BindVertexArray",None,U)(vao)
 buf=U();api("GenBuffers",None,I,C.POINTER(U))(1,C.byref(buf));api("BindBuffer",None,U,U)(0x8892,buf)
-data=(F*24)(32,32,32,32,5,0,0,0,1,0,0,0,96,96,96,96,5,0,0,0,6,1,0,1)
+data=(F*24)(32,32,32,32,5,0,0,0,1,0,0,0,96,96,96,96,5,0,0,0,10,1,0,1)
 api("BufferData",None,U,C.c_ssize_t,P,U)(0x8892,C.sizeof(data),data,0x88E8)
 for i in range(3):
     api("EnableVertexAttribArray",None,U)(i)
@@ -73,6 +73,6 @@ read=api("ReadPixels",None,I,I,I,I,U,U,P)
 def pixel(x,y):
     px=(B*4)();read(x,127-y,1,1,0x1908,0x1401,px);return tuple(px)
 assert pixel(32,32)==(20,0,120,255),pixel(32,32)
-assert pixel(96,96)==(120,120,120,255),pixel(96,96)
+assert pixel(96,96)==(200,120,120,255),pixel(96,96)
 assert pixel(64,64)==(0,0,0,0),pixel(64,64)
 print("GLES 3 : compilation, atlas, orientation, instancing et 2 pixels vérifiés.")

@@ -12,6 +12,7 @@ const Siege = (() => {
     mob:{name:'Rôdeur',cost:3,trait:'Avance en groupe.',tip:'Balaie les rangs serrés avant le contact.'},
     imp:{name:'Éclaireur',cost:3,trait:'Rapide et fragile.',tip:'Touche les éclaireurs qui dépassent ta première ligne.'},
     brute:{name:'Brute',cost:6,trait:'Lente, résistante et puissante au contact.',tip:'Envoie des renforts avant qu’elle atteigne la porte.'},
+    herald:{name:'Porte-étendard',cost:4,trait:'Accélère jusqu’à 8 ennemis proches pendant 2,5 s.',tip:'Touche le cercle violet avant qu’il se ferme pour couper le signal.'},
     boss:{name:'Colosse',cost:20,trait:'Avance même au contact et frappe autour de lui.',tip:'Garde des renforts pour sa traversée. Son cercle annonce une frappe de zone.'}
   };
   const makeReport=()=>Object.fromEntries(Object.keys(bestiary).map(k=>[k,{kills:0,breaches:0,loss:0}]));
@@ -25,9 +26,9 @@ const Siege = (() => {
   const keys=Object.keys(troops);
   const previousTroops={blade:troops.blade,pike:{...troops.pike,rate:.16,hp:26,hit:15},bomb:{...troops.bomb,rate:.17,hp:15,hit:12},bow:{...troops.bow,rate:.2,hp:17,hit:25},ward:{...troops.ward,rate:.18,hp:90,hit:18}};
   const heroes={
-    watch:{name:'Le Veilleur',desc:'Toutes les 6 s, une lame de lumière balaie le front.',hp:145,hit:28,cd:6},
-    iron:{name:'La Sentinelle',desc:'Toutes les 5 s, soigne et protège les alliés proches.',hp:235,hit:20,cd:5},
-    ash:{name:'Cendre',desc:'Toutes les 7 s, embrase un groupe à distance.',hp:95,hit:40,cd:7}
+    watch:{link:'Le Veilleur repousse deux ennemis proches.',name:'Le Veilleur',desc:'Toutes les 6 s, une lame de lumière balaie le front.',hp:145,hit:28,cd:6},
+    iron:{link:'La Sentinelle protège trois alliés proches.',name:'La Sentinelle',desc:'Toutes les 5 s, soigne et protège les alliés proches.',hp:235,hit:20,cd:5},
+    ash:{link:'Cendre brûle jusqu’à trois ennemis voisins.',name:'Cendre',desc:'Toutes les 7 s, embrase un groupe à distance.',hp:95,hit:40,cd:7}
   };
   const powers={
     storm:{name:'Foudre',desc:'Trace le départ et la direction de l’arc. Il ricoche sur de vrais relais ; un trou dans le flux le coupe.',cd:18},
@@ -402,7 +403,7 @@ const Siege = (() => {
       this.s.hordeMode??=!saved;
       if(!saved){
         this.s.report=makeReport();
-        this.s.tactics={mark:null,combos:0,damage:0};
+        this.s.tactics={mark:null,combos:0,damage:0,signals:0,stops:0,links:0,readyAt:0};
       }
       this.s.swipeVersion??=saved?0:1;
       this.s.powerVersion??=saved?0:1;
@@ -449,18 +450,18 @@ const Siege = (() => {
     emit(type,x,y,size,color,tx=0,ty=0){if(this.events.length<220)this.events.push({type,x,y,size,color,tx,ty})}
     add(k,branch,y) {
       const s=this.s, boss=k==='boss',heavy=k==='brute',swift=k==='imp',hero=k==='hero';
-      const foe=boss||heavy||swift||k==='mob';
+      const herald=k==='herald',foe=boss||heavy||swift||herald||k==='mob';
       const t=foe?null:hero?heroes[this.v.equippedHero]:this.spec[k];
       const row=this.map.branches[branch][Math.max(0,Math.round(y))];
-      const amp=this.healthScale, r=boss?14:heavy?6.6:swift?3.5:foe?4.5:hero?8.7:k==='ward'?6.5:5.2;
+      const amp=this.healthScale, r=boss?14:herald?7:heavy?6.6:swift?3.5:foe?4.5:hero?8.7:k==='ward'?6.5:5.2;
       const lane=(this.rand()-.5)*1.66;
       const x=row.x+lane*(row.r-r);
-      const hp=foe?(boss?(s.hordeMode?260:balance.bossHP):heavy?29:swift?6:9)*amp:hero?Math.round(t.hp*.43*this.valor*(1+.12*this.heroGear.armor)):t.hp;
+      const hp=foe?(boss?(s.hordeMode?260:balance.bossHP):herald?18:heavy?29:swift?6:9)*amp:hero?Math.round(t.hp*.43*this.valor*(1+.12*this.heroGear.armor)):t.hp;
       const hit=foe?(boss?23:heavy?8:4)*this.damageScale:hero?Math.round(t.hit*.45*this.valor*(1+.12*this.heroGear.weapon)):t.hit;
       const range=foe?(boss?25:heavy?15:11):hero?(this.v.equippedHero==='ash'?58:21):troops[k].range;
       const speed=(foe?(boss?31:heavy?22:swift?46:28):k==='ward'?46:hero?60:57)*(.91+.19*this.rand())*(foe&&!boss?s.mobSpeedScale:1);
       s.army.push({id:s.id++,k,foe,branch,x,y,px:x,py:y,r,lane,vx:0,vy:foe?speed:-speed,speed,
-        hp,max:hp,hit,range,cd:this.rand()*.29,flash:0,swing:0,guard:0,special:2,stun:0});
+        hp,max:hp,hit,range,cd:this.rand()*.29,flash:0,swing:0,guard:0,special:herald?3:2,stun:0});
     }
     // Indexed by arrivals so a full battlefield stalls the warning and the charge together.
     assault(i=this.s.spawned){
@@ -474,7 +475,8 @@ const Siege = (() => {
     }
     invade(y=-9) {
       const s=this.s,i=s.spawned++,p=this.rand();
-      const k=s.hordeMode&&eliteAt(this.n,this.limit,i)?'boss':p<(this.n===1?balance.bruteShare:.065)+.006*Math.min(this.n,7)?'brute':p<.18?'imp':'mob';
+      const standard=this.n>=4&&s.tactics?.signals!==undefined&&i>=120&&(i-120)%600===0;
+      const k=s.hordeMode&&eliteAt(this.n,this.limit,i)?'boss':standard?'herald':p<(this.n===1?balance.bruteShare:.065)+.006*Math.min(this.n,7)?'brute':p<.18?'imp':'mob';
       const rush=this.assault(i);
       this.add(k,rush?.active?rush.lane:i%this.map.count,y);
       if(k==='boss')this.emit('boss',200,70,0,'');
@@ -520,15 +522,20 @@ const Siege = (() => {
         const r=spec.radius+a.r*.45;
         for(let i=0;i<segments.length;i++){
           const [p,q]=segments[i],m=segmentDistance(a.x,a.y,p,q);
-          if(m.d<=r*r){targets.push({a,order:i+m.t,d:m.d,tap:p.x===q.x&&p.y===q.y});break}
+          const tap=p.x===q.x&&p.y===q.y;
+          const radius=tap&&a.k==='herald'&&a.special>0&&a.special<=2?Math.max(16,r):r;
+          if(m.d<=radius*radius){targets.push({a,order:i+m.t,d:m.d,tap});break}
         }
       }
-      targets.sort((a,b)=>a.order-b.order||a.d-b.d||a.a.id-b.a.id);
+      // A single tap on the charging standard takes precedence over overlapping sprites.
+      const interrupt=h=>h.tap&&h.a.k==='herald'&&h.a.special>0&&h.a.special<=2;
+      targets.sort((a,b)=>Number(interrupt(b))-Number(interrupt(a))||a.order-b.order||a.d-b.d||a.a.id-b.a.id);
       for(const {a,tap} of targets){
         if(s.swipeCredit<.025)break;
         const part=Math.min(1,s.swipeCredit),damage=spec.damage*part*(a.k==='boss'?.65:1);
         const parry=tap&&this.canParry(a)&&a.hp>damage;
         s.swipeCredit=parry?0:Math.max(0,s.swipeCredit-part);
+        if(tap&&a.k==='herald'&&a.special>0&&a.special<=2)this.stopSignal(a);
         if(parry){
           a.stun=Math.max(a.stun,.34);a.vy=-56;
           this.emit('parry',a.x,a.y,a.r+5,'#ffdb85');
@@ -1070,6 +1077,49 @@ const Siege = (() => {
         if(hero)a.special=heroes[id].cd/(1+.08*this.heroGear.relic);
       }
     }
+    // special = 3 before the choke, 2..0 during the signal, -1 once spent.
+    stopSignal(a){
+      a.special=-1;this.s.tactics.stops++;
+      this.emit('silence',a.x,a.y,20,'#a4fff3');
+    }
+    signal(a,dt){
+      if(a.special<0)return;
+      if(a.special===3){
+        if(a.y<this.line-100){
+          if(a.y<18||!this.s.army.some(u=>!u.foe&&u.hp>0&&(u.x-a.x)**2+(u.y-a.y)**2<120**2))return;
+        }
+        a.special=2;
+      }
+      if(a.stun>0){this.stopSignal(a);return}
+      if((a.special-=dt)>0)return;
+      a.special=-1;this.s.tactics.signals++;
+      const pack=this.s.army.filter(u=>u.foe&&u.hp>0&&u.k!=='boss'&&u.k!=='herald'&&
+        (u.x-a.x)**2+(u.y-a.y)**2<=45**2);
+      const distance=u=>(u.x-a.x)**2+(u.y-a.y)**2;
+      pack.sort((u,v)=>distance(u)-distance(v)||u.id-v.id);
+      for(const u of pack.slice(0,8))u.haste=2.5;
+      this.emit('ring',a.x,a.y,45,'#ec91ff');
+    }
+    heroLink(target){
+      const s=this.s,t=s.tactics;
+      if(!this.hl||t?.readyAt===undefined||s.t<t.readyAt)return;
+      const hero=s.army.find(a=>a.k==='hero'&&a.hp>0&&a.stun<=0&&
+        (a.x-target.x)**2+(a.y-target.y)**2<=75**2);
+      if(!hero)return;
+      const id=this.v.equippedHero,protect=id==='iron',fire=id==='ash';
+      const nearby=this.areaTargets(target.x,target.y,42,!protect,4)
+        .filter(a=>protect||a.k!=='boss'||fire).slice(0,protect||fire?3:2);
+      if(!nearby.length)return;
+      t.links++;t.readyAt=s.t+6;
+      const color=protect?'#84ffcd':fire?'#ffa452':'#ffed97';
+      this.emit('link',hero.x,hero.y,1,color,target.x,target.y);
+      for(const a of nearby){
+        if(protect)a.guard=Math.max(a.guard,1.2);
+        else if(fire)this.hurt(a,Math.min(10,hero.hit*.24));
+        else {a.stun=Math.max(a.stun,.22);a.vy=-56}
+        this.emit(protect?'aegis':fire?'fireHit':'parry',a.x,a.y,a.r+5,color);
+      }
+    }
     move(a,dt,contact) {
       const {branches,rows}=this.map, s=this.s;
       const iy=clamp(Math.round(a.y),0,this.height);
@@ -1081,7 +1131,7 @@ const Siege = (() => {
         vy=10;vx=vy*m.slope;
       }else if(a.foe&&!contact&&a.stun<=0){
         const density=clamp((a.density-.4)/3.6,0,1);
-        const speed=a.speed*(1-.45*a.block)*(1-.32*m.pinch);
+        const speed=a.speed*(a.haste>0?1.24:1)*(1-.45*a.block)*(1-.32*m.pinch);
         const k=Math.round(iy/4)*101+Math.round(a.x/4);
         const slope=this.map.route[k];
         const guide=Number.isFinite(slope)?slope:m.slope;
@@ -1211,24 +1261,28 @@ const Siege = (() => {
       this.comboIndex=-1;
       this.hits.length=0;
       for(const a of s.army)if(a.hp>0){
-        a.cd-=dt;a.special-=dt;
+        a.cd-=dt;
+        if(a.haste>0)a.haste=Math.max(0,a.haste-dt);
+        if(a.k==='herald')this.signal(a,dt);else a.special-=dt;
         a.flash=Math.max(0,a.flash-dt);a.swing=Math.max(0,a.swing-dt);
         a.stun=Math.max(0,a.stun-dt);a.guard=Math.max(0,a.guard-dt);
         const b=this.aim(a);
         a.contact=!!b;
         if(b&&a.cd<=0&&a.stun<=0)this.attack(a,b);
       }
+      let coordinated=null;
       for(let i=0;i<this.hits.length;i+=2){
         const target=this.hits[i],base=this.hits[i+1];
         let extra=0;
         if(i===this.comboIndex&&target.hp>0){
           extra=Math.min(base*.2,this.gestureSpec.damage,Math.max(0,target.hp-base));
-          tactics.combos++;tactics.damage+=extra;
+          coordinated=target;tactics.combos++;tactics.damage+=extra;
           this.emit('combo',target.x,target.y,target.r+6,'#ffe799');
         }
         this.hurt(target,base+extra);
       }
       let count=0;
+      if(coordinated)this.heroLink(coordinated);
       // Ne compacter qu’après les déplacements, car les cibles sont référencées par indice.
       for(const a of s.army)if(a.hp>0)this.move(a,dt,a.contact);
       for(const a of s.army){
