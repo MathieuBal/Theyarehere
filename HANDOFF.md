@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.22 avec SOL-06 intégrée sur `main` · chantier 0.23 sur `astra/02-contacts-3000`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.23 · chantier 0.24 sur `astra/03-equilibre`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -37,6 +37,13 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - Le tampon Float64 de voisinage est temporaire, hors sauvegarde. Même ordre de traitement des paires et même physique. L’option 3 000 au niveau 14 complète les préférences 900, 1 200 et 1 800. Garder la valeur 1800 distincte de MAX_HORDE.
 - 136 tests Node réussis. Comparaison ponctuelle avec 0.22 sur quatre scénarios, états identiques. Chromium tactile simulé réussi. En HTTP avec worker et Canvas 2D, 3 000 atteints puis reprise après rechargement. Les trois graines du banc atteignent le plafond à 29,30–29,35 s simulées.
 - Le test de voisinage à 3 000 passe de 4,73 à 3,48 ms en médiane sur la machine de développement. Aucun relevé matériel iPhone. Rester à 900 par défaut. Suite ASTRA-03, comparer progression et difficulté à armée égale selon la densité. Sol peut poursuivre ses travaux indépendants.
+
+### 2026-12-18 — ASTRA-03 · premier lot d’équilibrage
+
+- Branche `astra/03-equilibre`, base `81ea8481891f0e8af06ed0603b0980347d85703c`, code `600b665e8cd0c7c2f008b8b7d9e9d2c8306aaab5`. SOL-07, tests de quota #10 validés et intégrés séparément sur main.
+- engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
+- 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
+- Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
 
 ## Journal de transmission
 ### 2026-12-18 — Initialisation documentaire

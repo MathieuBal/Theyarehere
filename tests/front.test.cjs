@@ -127,3 +127,38 @@ test('Les contacts recyclés excluent les morts et réinitialisent tous les cham
  assert.equal(a.to,-1);assert.equal(a.dist,Infinity);assert.equal(a.ax,0);
  assert.equal(a.density,0);assert.equal(a.block,0);
 });
+test('Choc de balayage à jauge pleine, quatre voisins maximum et recharge sauvegardée',()=>{
+ const b=fight(4),s=b.s;
+ const a=add(b,'mob'),others=Array.from({length:6},(_,i)=>add(b,'mob',12+i));
+ const boss=add(b,'boss',18),tap={x:a.x,y:100};
+ const swipe=()=>{b.queueSwipe({x:a.x-10,y:100},tap);b.applySwipe(g.DT)};
+ b.queueSwipe(tap,tap);b.applySwipe(g.DT);assert.equal(s.front.surges,0);
+ a.swipedUntil=0;s.swipeCredit=2;swipe();
+ assert.equal(s.front.surges,1);assert.equal(others.filter(u=>u.hp<u.max).length,4);
+ assert.equal(boss.hp,boss.max);const copy=roundtrip(b);
+ assert.equal(copy.s.front.surgeAt,2.5);
+ s.t=1;s.swipeCredit=2;swipe();assert.equal(s.front.surges,1);
+});
+test('Soutien proportionnel après défaite uniquement sur le front actuel, une seule fois',()=>{
+ for(const [n,level,reason,kills,expected] of [[5,5,'loss',200,0],[6,7,'loss',200,0],[6,6,'retreat',200,0],[6,6,'loss',500,219],[7,7,'loss',2000,450],[6,6,'loss',3190,3]]){
+  const b=fight(n);b.v.maxLevel=level;b.s.kills=b.s.spawned=kills;
+  b.settle(reason);assert.equal(b.s.front.recovery||0,expected);
+  const gold=b.v.gold;assert.equal(gold,b.s.coins);b.settle(reason);assert.equal(b.v.gold,gold);
+ }
+});
+test('Défi sans magie déterminé par les sorts lancés, indépendamment du grimoire',()=>{
+ for(const k of ['storm','fire','repair','wave'])for(const casts of [0,1]){
+  const b=fight(3,k,{grimoire:true});b.s.powerStats.casts=casts;
+  b.s.spawned=b.s.kills=b.limit;b.settle('win');
+  assert.equal(!!b.v.records[3].claimed.basic,!casts);
+ }
+});
+test('Les anciennes parties gardent les puissances initiales après rechargement',()=>{
+ const b=fight(6,'storm',{grimoire:true});
+ const saved=structuredClone(b.s);delete saved.supportVersion;
+ const c=new g.Battle(b.v,6,saved);
+ assert.equal(c.book.storm.damage,g.spellInfo(b.v,'storm',1).damage);
+ assert.ok(b.book.storm.damage>c.book.storm.damage);
+ assert.equal(b.book.storm.cost,c.book.storm.cost);
+ assert.ok(b.gestureSpec.damage>c.gestureSpec.damage);
+});

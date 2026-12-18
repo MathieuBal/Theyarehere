@@ -45,8 +45,11 @@ function valid(data){
   if(!s)return true;
   if(s.lastCast!==undefined&&!num(s.lastCast))return false;
   if(s.mana!==undefined&&(!Number.isFinite(s.mana)||s.mana<0||s.mana>Siege.manaStats(u).max||!Siege.learned(u).length))return false;
+  if(s.supportVersion!==undefined&&s.supportVersion!==1)return false;
   if(s.front){
     const f=s.front,p=f.prison;
+    if(s.supportVersion&&(!num(f.surges)||!Number.isFinite(f.surgeAt)||f.surgeAt<0||f.surgeAt>s.t+2.51||
+      f.recovery!==undefined&&(!num(f.recovery)||f.recovery>450)))return false;
     if(![0,1,2,3].includes(f.weather)||typeof f.endless!=='boolean'||!num(f.cycle)||!num(f.shield)||!num(f.runic)||!Array.isArray(f.echoes)||!f.echoes.every(a=>num(a?.id)&&Number.isFinite(a.end)))return false;
     if(p&&(!Array.isArray(p.ids)||p.ids.length>40||!p.ids.every(num)||![p.x,p.y,p.r,p.end].every(Number.isFinite)))return false;
   }
@@ -207,13 +210,13 @@ function wallet(){
 }
 $('sound').onclick=options;
 function options(){
-  modal('Options','Valbrume · 0.23.0',
+  modal('Options','Valbrume · 0.24.0',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
     '<button id="exportSave">Exporter la sauvegarde</button><button id="reset" class="danger">Réinitialiser la partie</button><button id="close">Fermer</button>');
   const density=Siege.hordeLimit(v.wide);
-  $('box').insertAdjacentHTML('afterbegin','<button id="wide">Densité niv. 14+ · '+fmt(density)+' ennemis</button><small>Appuie pour changer le plafond de la prochaine expédition.'+(density===Siege.MAX_HORDE?' Si le jeu ralentit, repasse à 900.':'')+'</small>');
+  $('sfx').insertAdjacentHTML('afterend','<button id="wide">Densité niv. 14+ · '+fmt(density)+' ennemis</button><small>Appuie pour changer le plafond de la prochaine expédition.'+(density>900?' Plus d’ennemis à la fois augmente la difficulté. Reviens à 900 pour alléger le front.':'')+'</small>');
   $('wide').onclick=()=>{v.wide=density===900?true:density===1200?1800:density===1800?Siege.MAX_HORDE:false;save();options();$('wide').focus()};
   $('close').onclick=closeBox;
   $('sfx').onclick=()=>{v.sound=!v.sound;save();options()};
@@ -388,7 +391,7 @@ function gestureMenu(){
   const g=v.gesture,st=Siege.gestureStats(v);
   let html='<div class="line trainingHead">'+art('gesture')+'<span>Attaque du joueur<small>'+fmt(v.gold)+' or disponible</small></span></div>'+
     '<div class="unitStats"><span><b>'+rate(st.damage)+'</b><small>DGT</small></span><span><b>'+rate(st.radius)+'</b><small>Portée</small></span><span><b>'+rate(st.tempo)+'</b><small>Coups/s</small></span></div>'+
-    '<p>Avec une barre de geste, touche un ennemi pour le désigner pendant 2 s. Le prochain coup allié à portée gagne jusqu’à 20 % de dégâts, dans la limite de la puissance du geste. Balaie pour répartir les dégâts. Ton geste reste gratuit ; sa puissance soutenue est répartie entre les cibles touchées. Dès le niveau 5, à jauge pleine, touche un ennemi près de la porte pour le repousser. Cette parade vide la jauge et ne fonctionne pas sur les Colosses.</p>';
+    '<p>Avec une barre de geste, touche un ennemi pour le désigner pendant 2 s. Le prochain coup allié à portée gagne jusqu’à 20 % de dégâts, dans la limite de la puissance du geste. Balaie pour répartir les dégâts. Ton geste reste gratuit. Dès le niveau 3, balaie un groupe à jauge pleine pour atteindre jusqu’à quatre ennemis voisins. Le choc se recharge en 2,5 s. Dès le niveau 5, à jauge pleine, touche un ennemi près de la porte pour le repousser. Cette parade vide la jauge et ne fonctionne pas sur les Colosses.</p>';
   if(!g.built){
     const cost=Siege.gestureCost(v,'built');
     html+='<p>La construction renforce déjà ton attaque (2,4 → 2,8 dégâts, 7 → 8 de portée, 3 → 3,2 coups/s), puis ouvre trois spécialisations. L’or investi ici ne renforce pas tes troupes ni ta trésorerie.</p><button class="action" data-gesture="built" '+(v.gold<cost?'disabled':'')+'>Construire '+currency(cost)+'</button>';
@@ -465,6 +468,7 @@ function missions(){
     const r=v.records[n],claimed=r?.claimed||{},done=Siege.challenges.filter(([id])=>claimed[id]).length;
     const remaining=Siege.challenges.reduce((sum,[id,,value])=>sum+(claimed[id]?0:value),0);
     html+='<div class="mission '+(n===v.maxLevel?'currentMission':'')+'"><div class="line between"><div><div class="eyebrow">Niveau '+n+(n===v.maxLevel?' · Front actuel':'')+'</div><strong>'+place(n)+'</strong><br><small>'+fmt(Siege.total(n,v))+' créatures'+(r?.won?' · Record '+r.best+' PC':'')+'</small></div><button id="mission-'+n+'">'+(r?.won?'Rejouer':'Jouer')+'</button></div>';
+    if(n===v.maxLevel&&n>=6)html+='<small class="missionRecord">En cas de défaite, jusqu’à 450 or de soutien selon les éliminations.</small>';
     if(r?.lastRun)html+='<small class="missionRecord">Dernier essai · '+fmt(r.lastRun.gold)+' or · '+r.lastRun.seconds+' s · '+(r.lastRun.reason==='win'?'Victoire':r.lastRun.reason==='loss'?'Défaite':'Retraite')+'</small>';
     const [sky,effect]=Siege.seasons[Siege.climate(n)];
     html+='<small class="missionRecord">'+sky+' · '+effect+(n>=7?' · '+Siege.lords[Siege.lord(n)]:'')+'</small>';
@@ -484,7 +488,7 @@ function glyphArt(k){
   return '<svg class="glyph" viewBox="0 0 100 100" aria-hidden="true" style="color:'+spellColors[k]+'"><polyline points="'+points.join(' ')+'"/><polyline pathLength="1" class="ink" points="'+points.join(' ')+'"/><circle cx="'+points[0][0]+'" cy="'+points[0][1]+'" r="5" fill="currentColor"/></svg>';
 }
 function spellPage(k,discovery=false,duplicate=false){
-  const a=Siege.spellInfo(v,k),g=Siege.glyphs[k],known=Siege.learned(v),m=Siege.manaStats(v);
+  const a=battle?.book?.[k]||Siege.spellInfo(v,k),g=Siege.glyphs[k],known=Siege.learned(v),m=Siege.manaStats(v);
   const stats={
     storm:'Jusqu’à '+Siege.stormLimit(a.rank)+' relais · '+rate(a.damage)+' dégâts au premier impact. L’arc remonte la horde et perd en puissance à chaque saut.',
     wave:rate(a.damage)+' dégâts · '+a.limit+' cibles maximum. Repousse les ennemis.'+(a.rank>=2?' Les ennemis ordinaires restent prisonniers pendant 2 s.':' Au rang II, le cercle emprisonne aussi les ennemis.'),
@@ -497,7 +501,7 @@ function spellPage(k,discovery=false,duplicate=false){
     (first?'<p>La mana est débloquée ! Elle se recharge en combat. Améliore-la à l’Autel du Geste.</p>':'')+
     (known.length>1?'<div class="bookTabs">'+nav+'</div>':'')+
     '<div class="runeHead">'+glyphArt(k)+'<div><b>'+g.label+'</b><small>Rang '+a.rank+' · '+a.cost+' mana</small><small>'+(a.rank===13?'Rang maximal':a.spare+' / '+(a.rank+1)+' doublons · fusion automatique')+'</small></div></div>'+
-    '<p>'+stats[k]+'</p><p>Pars du point et trace d’un seul geste sur le terrain. Relâche pour lancer. Aucun équipement requis.</p>'+
+    '<p>'+stats[k]+'</p>'+(k==='repair'?'':'<small>Valeurs au niveau '+(battle?.n||v.maxLevel)+' · bonus de campagne inclus</small>')+'<p>Pars du point et trace d’un seul geste sur le terrain. Relâche pour lancer. Aucun équipement requis.</p>'+
     '<div class="inkPad"><svg id="practice" viewBox="0 0 280 120" preserveAspectRatio="none" aria-label="Essai gratuit de la rune"><polyline fill="none" stroke="'+spellColors[k]+'" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg><span id="feedback" aria-live="polite">Essaie ici · sans dépenser de mana</span></div>'+
     '<p>Mana '+(battle?Math.floor(battle.s.mana)+' / ':'')+m.max+' · +'+rate(m.regen*(battle?.s.front?.weather===3?1.1:1))+' / s</p>'+
     '<button class="action" id="closeBook">'+(battle?'Reprendre le combat':'Fermer le grimoire')+'</button>');
@@ -621,7 +625,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0230');
+    const w=simulation=new Worker('campaign-worker.js?v=0240');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -751,7 +755,8 @@ function hud(){
     $('gestureStatus').style.setProperty('--charge',Math.floor(s.swipeCredit*50)+'%');
     const support=battle.hl&&s.tactics?.readyAt!==undefined&&s.army.some(a=>a.k==='hero'&&a.hp>0)
       ?' · Soutien '+(s.tactics.readyAt>s.t?Math.ceil(s.tactics.readyAt-s.t)+' s':'prêt'):'';
-    set($('gestureStatus'),(s.swipeHits?'Geste · '+fmt(Math.round(s.swipeDamage))+' dégâts · '+s.swipeKills+' élim.':'Geste · '+rate(battle.gestureSpec.damage)+' dégâts par coup')+support);
+    const surge=s.supportVersion&&s.front&&battle.n>=3&&s.swipeCredit>=2&&s.t>=s.front.surgeAt;
+    set($('gestureStatus'),surge?'Choc prêt · balaie un groupe'+support:(s.swipeHits?'Geste · '+fmt(Math.round(s.swipeDamage))+' dégâts · '+s.swipeKills+' élim.':'Geste · '+rate(battle.gestureSpec.damage)+' dégâts par coup')+support);
     if(castPending){set($('hint'),'Lancement en cours · confirmation du moteur.');return}
     if(aiming){
       const key=v.equippedPower;
@@ -982,6 +987,8 @@ function result(){
   const d=s.duel,ps=s.powerStats;
   const supportReport=(s.tactics?.links?'<p class="gestureReport">'+heroes[v.equippedHero].name+' · interventions coordonnées × '+fmt(s.tactics.links)+'</p>':'')+
     (s.tactics?.stops||s.tactics?.signals?'<p class="gestureReport">Signaux interrompus · '+s.tactics.stops+' / '+(s.tactics.stops+s.tactics.signals)+'</p>':'');
+  const aid=(s.front?.recovery?'<p class="gestureReport">Soutien du village · '+s.front.recovery+' or inclus dans le total</p>':'')+
+    (s.front?.surges?'<p class="gestureReport">Chocs de balayage · '+fmt(s.front.surges)+'</p>':'');
   const runes=!battle.book&&s.front?.runic?'<p class="gestureReport">Sorts avancés · '+s.front.runic+'</p>':'';
   const comboReport=s.tactics?.combos?'<p class="gestureReport">Frappes coordonnées · '+fmt(s.tactics.combos)+' · +'+rate(s.tactics.damage)+' dégâts</p>':'';
   const spellReport=ps?.casts?'<p class="gestureReport">Pouvoir · '+fmt(ps.casts)+' lancement(s)'+(ps.hits?' · '+fmt(Math.round(ps.damage))+' dégâts · '+fmt(ps.kills)+' éliminations':'')+(ps.healed||ps.prevented?' · '+fmt(ps.healed)+' PC restaurés · '+fmt(ps.prevented)+' PC protégés':'')+'</p>':'';
@@ -992,7 +999,7 @@ function result(){
     $('backVillage').onclick=()=>show('village');$('next').onclick=()=>start(10,null,true);return;
   }
   modal(win?'Victoire':s.boss==='escaped'?'Le colosse est passé':'Porte détruite','Niveau '+n+' · '+place(n,!s.mapVersion),
-    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+runes+comboReport+supportReport+spellReport+detail+reportView(s.report,n)+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
+    '<div class="resultStats"><div><small>Éliminations</small><b>'+fmt(s.kills)+'</b></div><div><small>Brèches</small><b>'+fmt(s.breaches)+'</b></div><div><small>Porte</small><b>'+s.hp+' / 100</b></div><div><small>Durée</small><b>'+Math.round(s.t)+' s</b></div></div><p>'+(s.boss==='escaped'?'Colosse · '+s.bossLeft+' PV restants':win?(s.hordeMode?'Horde épuisée':'Colosse vaincu'):fmt(battle.remaining)+' ennemis restants')+'</p>'+(s.swipeVersion&&s.swipeHits?'<p class="gestureReport">Ton geste : '+fmt(s.swipeHits)+' impacts · '+fmt(s.swipeKills)+' éliminations · '+fmt(Math.round(s.swipeDamage))+' dégâts</p>':'')+aid+runes+comboReport+supportReport+spellReport+detail+reportView(s.report,n)+'<div class="prize">'+currency(s.coins)+(s.result.gems?currency(s.result.gems,'gem'):'')+'</div><p>'+tip+'</p><button class="action" id="backVillage">Retour au village</button><button id="next">'+(win?'Continuer · Niveau '+(n+1):'Réessayer')+'</button>');
   if(trial){
     trialControls();$('backVillage').textContent='Quitter l’essai';$('next').textContent='Rejouer l’essai';
     $('backVillage').onclick=()=>location.replace('./');$('next').onclick=()=>location.reload();return;
