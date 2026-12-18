@@ -1,6 +1,12 @@
-# They Are Here · Valbrume 0.30
+# They Are Here · Valbrume 0.31
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0301`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0310`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+
+## Mode admin local
+
+Dans les options du village (⚙), ouvre **Mode admin** et saisis le code à huit chiffres. Le premier accès copie le village courant. Les suivants retrouvent le profil de test enregistré dans ce navigateur. Choisis un niveau dans le village ou les expéditions, puis appuie sur **Jouer**. Or et gemmes restent à ∞. Les prérequis de niveau sont levés. Les plafonds de rang, les coûts en mana et les règles de combat restent en vigueur.
+
+**Quitter le mode admin** restaure le village normal. Un rechargement ferme aussi le mode et abandonne le combat de test. L’accès est contrôlé localement en HTTPS. Ce code ne protège aucune donnée serveur.
 
 ## Promenade à Valbrume
 
@@ -14,7 +20,7 @@ Dans la promenade, touche **◆** pour consulter un bâtiment ou **+** pour voir
 
 Un cycle jour et nuit dure deux minutes. Le printemps apporte les pétales, l’été les papillons, l’automne les feuilles rousses et l’hiver la neige. La succession des quatre saisons dure huit minutes d’animation du village et recommence au printemps après rechargement. Elle ne modifie pas la météo des combats.
 
-Le boulanger apporte le pain au marché ouvert. Près du pont, le pêcheur relève sa ligne. Des lâchers de lanternes, des voiliers et des montgolfières apparaissent ponctuellement. Le nom de la saison et des événements s’affiche en haut de la promenade. Les chantiers et les retours de campagne restent prioritaires.
+Le boulanger apporte le pain au marché ouvert. Près du pont, le pêcheur relève sa ligne. Des voiliers et des montgolfières apparaissent ponctuellement. Le nom de la saison et des événements s’affiche en haut de la promenade. Les chantiers et les retours de campagne restent prioritaires.
 
 À la tombée de la nuit, les passants sortent leurs lanternes et les lucioles apparaissent. Dès le départ, les porteurs livrent des caisses, un soldat s’entraîne et un chat passe près des poules. La Caserne ajoute des patrouilles, l’Atelier un artisan à l’enclume, l’Archerie un tireur et le Bastion une garde. La Trésorerie reçoit des livraisons sur le quai. Un mage anime l’Autel du Geste. Le héros équipé rejoint la place dès le niveau 2.
 

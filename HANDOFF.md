@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
 Dernière revue documentaire : 18 décembre 2026.
-Base 0.29 · chantier 0.30 sur `astra/09-saisons`. Relire le journal en fin de fichier avant de reprendre.
+Base 0.30 · chantier 0.31 sur `astra/10-admin`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,12 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-10 · 18 décembre 2026
+
+Base `7a90bda`, code `5ff4210`, ressources `0310`. Profil admin local séparé de la partie v3 et de sa copie de secours. Les soldes infinis ne sont jamais sérialisés. Ne pas publier le code d’accès. Les lanternes volantes ont été retirées. Les éclairages fixes, les patrouilles, les voiliers et les montgolfières restent actifs.
+
+Validation locale effectuée sur 157 tests Node et cinq formats dans Chromium. Pour le parcours admin, servir le dépôt sur 127.0.0.1 au port 8412 et lancer `node tests/admin-browser.cjs` avec `ADMIN_PIN` dans l’environnement et Playwright installé. Ce test contrôle le refus d’un code erroné, les achats, le worker au niveau 14, la sortie et le rechargement.
 
 ## ASTRA-09 · Refonte visuelle avant fusion
 
