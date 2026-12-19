@@ -367,6 +367,21 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
     assert.deepEqual(secondary,{attempted:true,valid:true,synced:true,copy:true});
     await q.reload();await q.waitForFunction(()=>writable);
     assert.ok(await q.evaluate(()=>paused&&battle.s.army.length===battle.s.crowdCap));
+    // Deux onglets réels, la bataille doit revenir en pause avec le dernier état écrit.
+    if(await q.evaluate(()=>!!navigator.locks)){
+      const second=await ctx.newPage();
+      second.setDefaultTimeout(6500);
+      await second.goto(game);
+      await second.waitForSelector('#refresh');
+      assert.ok(await second.evaluate(()=>blocked&&!writable));
+      const gold=await q.evaluate(()=>{v.gold+=37;save();return v.gold});
+      await second.waitForTimeout(1700);
+      assert.ok(await second.evaluate(()=>blocked&&!writable));
+      await q.close();
+      await second.waitForFunction(()=>writable&&!blocked);
+      assert.ok(await second.evaluate(n=>v.gold===n&&paused&&battle.s.army.length===battle.s.crowdCap,gold));
+      console.log('Reprise automatique après fermeture du premier onglet OK');
+    }
     console.log('Migration, achats, équipement, pause, reprise, choix et règlement OK');
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
