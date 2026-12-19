@@ -154,6 +154,41 @@ const Siege = (() => {
     return {...c,value,limit,left:c.step-value%c.step};
   }
   const challenges=[['kill10','Éliminer 10 % de la horde',5,.1],['kill25','Éliminer 25 % de la horde',5,.25],['kill50','Éliminer 50 % de la horde',10,.5],['kill75','Éliminer 75 % de la horde',10,.75],['first','Première victoire',10],['clean','Victoire sans brèche',15],['basic','Gagner sans héros ni sort lancé',20]];
+  // Objectifs affichés en combat. Seul settle attribue les récompenses.
+  function objectives(v,n,s){
+    if(!s.hordeMode||s.front?.endless||s.result)return null;
+    const claimed=v.records[n]?.claimed||{};
+    let next=null,pendingGems=0,pendingGold=0;
+    for(const [id,,reward,fraction] of challenges){
+      if(!fraction||claimed[id])continue;
+      const target=Math.ceil(s.limit*fraction);
+      if(s.kills>=target)pendingGems+=reward;
+      else if(!next&&target<=s.limit-s.breaches)next={target,reward,kind:'gem'};
+    }
+    const c=s.front?.contract&&contract(v,n);
+    if(c){
+      const value=Math.min(c.limit,c.value+s.kills);
+      pendingGold=(Math.floor(value/c.step)-Math.floor(c.value/c.step))*c.gold;
+      const target=s.kills+c.step-value%c.step;
+      if(value<c.limit&&target<=s.limit-s.breaches&&(!next||target<next.target))
+        next={target,reward:c.gold,kind:'gold'};
+    }
+    return {next,pendingGems,pendingGold};
+  }
+  const tacticsAt=Object.freeze([.27,.62]);
+  const gateZone=65;
+  // Projection à protections constantes. Aucun dégât n’est appliqué ici.
+  function gateStatus(s,gateY){
+    let friends=0,incoming=0,count=0;
+    for(const a of s.army){
+      if(a.hp<=0)continue;
+      if(!a.foe){friends++;continue}
+      if(!s.hordeMode||a.y<gateY-gateZone||a.y>gateY)continue;
+      incoming+=bestiary[a.k].cost;count++;
+    }
+    const guard=(s.ward?.hp||0)+(s.front?.shield||0);
+    return {friends,count,guard,exposed:clamp(incoming-guard,0,s.hp)};
+  }
   const dropRate=v=>50+5*v.vault.chance;
   const incomeScale=n=>Math.min(1,Math.sqrt(1600/Math.min(40000,100*2**(n-1))));
   const lootValue=v=>1+.25*v.vault.value;
@@ -689,6 +724,9 @@ const Siege = (() => {
       this.add('boss',Math.floor(this.rand()*this.map.count),32);
       this.emit('boss',200,70,0,'');
     }
+    chargeRate(){
+      return (this.s.front?.weather===2 ? .92 : 1)*(this.perk('bolt')?2:1)/8;
+    }
     pack(k){
       if(this.s.result||this.s.choice!==null||!this.spec[k]||this.s.energy<1||this.s.army.length+troops[k].pack>(this.s.densityVersion?Math.min(this.s.crowdCap+ALLY_CAP+1,this.links.length-1):Math.min(760,this.links.length-1)))return false;
       if(this.s.densityVersion&&this.s.army.filter(a=>!a.foe&&a.hp>0).length+troops[k].pack>ALLY_CAP)return false;
@@ -709,7 +747,7 @@ const Siege = (() => {
     clearSwipe(){this.swipeSegments.length=0}
     canParry(a){
       return this.n>=5&&this.s.hordeMode&&this.s.swipeVersion&&this.s.swipeCredit>=2&&
-        a.foe&&a.hp>0&&a.k!=='boss'&&a.y>=this.gate-65&&a.y<=this.gate&&(a.swipedUntil||0)<=this.s.t;
+        a.foe&&a.hp>0&&a.k!=='boss'&&a.y>=this.gate-gateZone&&a.y<=this.gate&&(a.swipedUntil||0)<=this.s.t;
     }
     applySwipe(dt){
       const s=this.s,spec=this.gestureSpec;
@@ -1166,6 +1204,8 @@ const Siege = (() => {
         if(win)v.peak=Math.max(v.peak||0,this.n);
       }
       const rec=v.records[this.n]??={tries:0,best:-1,claimed:{}};
+      const previousKills=s.hordeMode&&rec.lastRun?.count===this.limit&&rec.lastRun.reason!=='retreat'&&
+        Number.isSafeInteger(rec.kills)&&rec.kills>=0&&rec.kills<=this.limit?rec.kills:null;
       rec.claimed??={};rec.tries++;rec.last=s.hp;rec.kills=s.kills;
       const c=s.front?.contract&&s.hordeMode&&contract(v,this.n);
       if(c&&(win||reason==='loss')){
@@ -1218,6 +1258,7 @@ const Siege = (() => {
       rec.lastRun={map:s.mapSeed,count:this.limit,seconds:Math.round(s.t),gold:s.coins,reason,breaches:s.breaches,report:s.report};
       v.gems+=gems;v.gold+=s.coins;
       s.result={reason,gems};
+      if(previousKills!==null&&reason!=='retreat')s.result.previousKills=previousKills;
     }
     produce(dt){
       const s=this.s;
@@ -1254,7 +1295,7 @@ const Siege = (() => {
       if(this.book)s.mana=Math.min(this.meter.max,s.mana+dt*this.meter.regen*(s.front?.weather===3?1.1:1));
       s.skill=Math.max(0,s.skill-dt);
       if(s.chain&&(s.chain.wait-=dt)<=0)this.jump();
-      s.energy=Math.min(this.reserve,s.energy+dt*(s.front?.weather===2 ? .92 : 1)*(this.perk('bolt')?2:1)/8);
+      s.energy=Math.min(this.reserve,s.energy+dt*this.chargeRate());
       for(let i=s.fires.length-1;i>=0;i--){
         const f=s.fires[i];f.time-=dt;f.tick-=dt;
         if(f.tick<=0){
@@ -1736,12 +1777,12 @@ const Siege = (() => {
       }
       else if(s.hordeMode?this.remaining<=0:s.boss==='down')this.settle('win');
       else if(!s.hordeMode&&this.remaining<=0&&s.boss==='waiting')this.summonBoss();
-      else if(s.perks.length<2&&1-this.remaining/this.limit>=[.27,.62][s.perks.length]){
+      else if(s.perks.length<tacticsAt.length&&1-this.remaining/this.limit>=tacticsAt[s.perks.length]){
         s.choice=s.perks.length;
         if(s.auto)this.pick(0);
       }
     }
   }
-  return {access,contract,MAX_HORDE,hordeLimit,slots,learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {access,contract,objectives,tacticsAt,gateZone,gateStatus,ALLY_CAP,MAX_HORDE,hordeLimit,slots,learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

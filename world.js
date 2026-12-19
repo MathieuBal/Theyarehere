@@ -946,6 +946,18 @@ const World=(()=>{
       for(const x of [row.l-6,row.h+6]){box(x-6,y-5,12,14,'#312637');box(x-5,y-6,10,4,'#c49171');torch(x,y)}
     }
     for(let x of [rows[GATE-74][0].l-6,rows[GATE-74][0].h+6])torch(x,GATE-74);
+    if(b.s.hordeMode){
+      const y=GATE-Siege.gateZone;
+      for(const {l,h} of rows[y]){
+        for(let x=l;x<h;x+=12){
+          box(x,y-1,Math.min(7,h-x),4,'#291c30');
+          box(x,y,Math.min(7,h-x),2,'#ffca78');
+        }
+        for(const x of [l,h]){
+          box(x-3,y-5,6,10,'#452235');box(x-2,y-3,4,6,'#ffd48b');
+        }
+      }
+    }
     grad(GATE+1,35,['#141d34','#0f1929']);
     for(let j=0;j<4;j++)for(let x=4-j%2*11;x<400;x+=23){
       box(x,GATE+2+j*9,22,8,j%2?'#383d5b':'#444a69');box(x,GATE+2+j*9,22,1,'#717a96');

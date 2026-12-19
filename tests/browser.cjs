@@ -129,14 +129,43 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       await shot('combat-'+width);
       const rect=await p.locator('#battle').boundingBox();
       assert.ok(rect.height>=240&&rect.width>=285);
+      const hp=await p.locator('.hp').boundingBox();
+      assert.ok(rect.y+rect.height<=hp.y+.5);
+      assert.ok(await p.evaluate(()=>['pause','speed','auto'].every(id=>{
+        const r=$(id).getBoundingClientRect();return r.width>=44&&r.height>=44;
+      })));
       const focus=await p.evaluate(()=>battle.focus()||{x:200,y:40});
       await p.touchscreen.tap(rect.x+focus.x*rect.width/400,rect.y+focus.y*rect.height/510);
       assert.ok(await p.evaluate(()=>battle.s.kills===0&&battle.s.energy<1&&!v.equippedPower));
       assert.ok(await p.isDisabled('[data-unit=blade]'));
-      await p.tap('#pause');await p.tap('#quit');
+      await p.tap('#pause');
+      assert.ok(await p.evaluate(()=>{
+        const r=$('resume').getBoundingClientRect();
+        return r.top>=0&&r.bottom<=innerHeight&&$('box').scrollWidth<=$('box').clientWidth;
+      }));
+      assert.match(await p.innerText('.battlePlan'),/5 gemmes/);
+      await p.tap('#quit');
       console.log(width+'×'+height,'OK');
     }
     await p.setViewportSize({width:320,height:568});
+    await p.evaluate(()=>{
+      v=Siege.village();start(1);
+      const s=battle.s;
+      s.kills=s.spawned=10;battle.add('brute',0,battle.gate-20);
+      hud();pause();
+    });
+    assert.match(await p.innerText('#goalNote'),/Palier · .5 gemmes/);
+    assert.match(await p.innerText('.battlePlan'),/6 PC à risque/);
+    assert.match(await p.innerText('.battlePlan'),/annule ces primes/);
+    assert.equal(await p.evaluate(()=>v.gems),0);
+    await p.evaluate(()=>{battle.s.hp=0;battle.settle('loss');result()});
+    const balance=await p.evaluate(()=>v.gold);
+    await p.tap('#reviewTraining');
+    assert.equal(await p.evaluate(()=>v.gold),balance);
+    assert.equal(await p.evaluate(()=>document.activeElement.id),'train-rate');
+    await p.tap('#train-rate');
+    assert.ok(await p.evaluate(amount=>v.training.blade.rate===1&&v.gold===amount-30,balance));
+    await p.tap('#cancel');
     await p.evaluate(()=>{
       v=Siege.village();v.maxLevel=3;v.gold=800;v.levels.pike=1;
       start(3);battle.s.spawned=battle.s.kills=100;battle.s.hp=0;
