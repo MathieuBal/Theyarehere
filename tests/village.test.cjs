@@ -46,3 +46,35 @@ test('La caméra vise la scène visible et se désactive entre deux spectacles',
     }else assert.equal(festivalPosition(t+8),(k===0?350:[2,4,7].includes(k)?264:215)/480);
   }
 });
+test('Le chargement est déposé pendant la pause et reste sur place au retour',()=>{
+  const {delivery}=require('../world.js');
+  for(const [path,dx,dy] of [[paths.gold,10,-3],[paths.supplies,10,-3],[paths.bread,13,-16]]){
+    const turn=path.period/2,[x,y]=path(turn);
+    let last=delivery(path,0,dx,dy);
+    assert.equal(last.fade,0);
+    for(let i=1;i<path.period*60;i++){
+      const t=i/60,a=delivery(path,t,dx,dy);
+      assert.ok(Math.hypot(a.cargoX-last.cargoX,a.cargoY-last.cargoY)<.5);
+      if(t>=turn){
+        assert.ok(Math.hypot(a.cargoX-x-dx,a.cargoY-y-dy)<1e-6);
+      }
+      last=a;
+    }
+    assert.ok(last.fade<.04);
+  }
+});
+test('Une prise sur quatre est emportée par le chat sans saut au bord du panier',()=>{
+  const {fishing}=require('../world.js');
+  for(let i=0;i<12;i++){
+    const catchTime=i*10+9.35,a=fishing(catchTime+.001),b=fishing(catchTime-.001);
+    assert.equal(a.steal,i%4===0);
+    assert.ok(Math.hypot(a.fishX-b.fishX,a.fishY-b.fishY)<.1);
+    if(a.steal){
+      assert.equal(a.running,false);
+      assert.equal(a.fishX,a.x+5);
+      const run=fishing(i*10+12);
+      assert.ok(run.running&&run.fishX===run.x-5&&run.opacity===1);
+    }
+    assert.equal(fishing(i*10+15).opacity,0);
+  }
+});
