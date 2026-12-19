@@ -1,6 +1,6 @@
-# They Are Here · Valbrume 0.34
+# They Are Here · Valbrume 0.34.1
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0340`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0341`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
 
 ## Mode admin local
 
@@ -185,7 +185,7 @@ Chaque rang offensif augmente la vitesse de frappe des Lames de 8 points de pour
 
 Le bilan suit la meilleure part des PV du Colosse retirée à chaque niveau. Franchir 20, 40, 60 ou 80 % rapporte 12 or par nouveau palier une fois par niveau et par cycle de prestige. En cas de passage du Colosse, la défense rapporte 45 à 65 or selon les dégâts infligés. Une retraite conserve le butin courant sans ces primes.
 
-Le jeu migre la partie locale vers le format 3 et conserve une copie de secours. Fermer les anciennes versions avant de commencer. Sur les navigateurs avec Web Locks, un seul onglet joue à la fois. Les autres navigateurs vérifient les données avant écriture sans verrou exclusif. Les options permettent d’exporter le fichier JSON. Si les données sont illisibles, le jeu propose la copie précédente quand elle est disponible. L’export seul ne permet pas de réimporter une partie depuis l’interface.
+Le jeu migre la partie locale vers le format 3 et conserve une copie de secours. Fermer les anciennes versions avant de commencer. Sur les navigateurs avec Web Locks, un seul onglet joue à la fois. Si tu ouvres une deuxième fois le jeu, ferme le premier onglet et laisse le second visible. Il reprend automatiquement la dernière sauvegarde disponible. Une bataille en cours reste en pause. Les autres navigateurs vérifient les données avant écriture sans verrou exclusif. Les options permettent d’exporter le fichier JSON. Si les données sont illisibles, le jeu propose la copie précédente quand elle est disponible. L’export seul ne permet pas de réimporter une partie depuis l’interface.
 
 Tests supplémentaires avec Chromium et Playwright pour les sauvegardes, puis Node pour les simulations de progression sur 100 campagnes par profil.
 

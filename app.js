@@ -856,7 +856,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0340');
+    const w=simulation=new Worker('campaign-worker.js?v=0341');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -1271,7 +1271,11 @@ document.addEventListener('visibilitychange',()=>{
   if(!blocked&&document.hidden){pause();save()}
   prev=performance.now();acc=0;
 });
-addEventListener('pagehide',()=>{disconnect();save();writable=false;releaseLock?.()});
+let leaving=false,lockRetry;
+addEventListener('pagehide',()=>{
+  leaving=true;clearTimeout(lockRetry);
+  disconnect();save();writable=false;releaseLock?.();
+});
 function frame(t){
   requestAnimationFrame(frame);
   if(blocked)return;
@@ -1333,10 +1337,28 @@ function boot(){
     v.levels={blade:19,bow:14,pike:14};start(7);return;
   }
   if(!navigator.locks){restore();return}
+  claimSave(false);
+}
+// Une requête en file prendrait la main pendant un simple rechargement du premier onglet.
+function claimSave(waiting){
+  if(leaving)return;
+  if(waiting&&document.hidden){
+    document.addEventListener('visibilitychange',()=>claimSave(true),{once:true});
+    return;
+  }
   navigator.locks.request(STORE,{ifAvailable:true},lock=>{
-    if(!lock)return stopWriting('La partie est ouverte dans un autre onglet. Ferme-le puis recharge ici.');
-    return new Promise(resolve=>{releaseLock=resolve;restore()});
-  }).catch(()=>stopWriting('Accès à la sauvegarde indisponible.'));
+    if(leaving)return;
+    if(!lock||(waiting&&document.hidden)){
+      if(!waiting)stopWriting('La partie est ouverte dans un autre onglet. Ferme l’autre onglet pour reprendre ici automatiquement.');
+      lockRetry=setTimeout(()=>claimSave(true),1500);
+      return;
+    }
+    return new Promise(resolve=>{
+      releaseLock=resolve;
+      if(waiting){blocked=false;paused=false;closeBox()}
+      restore();
+    });
+  }).catch(()=>{if(!leaving)stopWriting('Accès à la sauvegarde indisponible.')});
 }
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 boot();requestAnimationFrame(frame);
