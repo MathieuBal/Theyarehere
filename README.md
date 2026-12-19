@@ -1,6 +1,16 @@
-# They Are Here · Valbrume 0.34.1
+# They Are Here · Valbrume 0.35
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0341`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0350`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+
+## Lire le combat
+
+Le compteur **Horde** baisse quand un ennemi tombe ou franchit la porte. Les deux traits indiquent les choix d’avantage à 27 % et 62 % de progression. À côté du compteur, les éliminations seules font avancer le prochain défi de gemmes ou la prochaine prime d’or. En pause, tu peux consulter les récompenses en attente. Termine le combat pour les toucher, même si tu perds. Une retraite les annule.
+
+Les pointillés dorés délimitent les abords de la porte. La partie hachurée de la barre indique les PC que tu perdrais si tous les ennemis dans cette zone passaient avec les protections actuelles. Éliminer ou repousser un ennemi peut réduire ce risque. La barre reste sous la carte pour laisser le passage visible.
+
+**Pause** affiche l’objectif et le bouton de reprise. Ouvre **Commandes et conditions du combat** pour retrouver la météo, la réserve et les gestes disponibles. Aux deux premiers niveaux, le jeu signale quand une charge permet d’appeler des renforts.
+
+Après une défaite, si aucun bâtiment militaire ne reste à construire parmi ceux débloqués, le bilan peut proposer une amélioration abordable. Il privilégie le prix le plus bas puis la cadence à prix égal pour une même troupe. Le bouton ouvre la fiche sans achat automatique. Le délai affiché est celui des invocations de base, avant les effets temporaires de combat. Le bilan compare les éliminations à l’essai précédent sur le même niveau et le même effectif, hors retraite. Les tracés des cartes peuvent varier.
 
 ## Mode admin local
 

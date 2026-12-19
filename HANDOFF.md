@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
-Dernière revue documentaire : 18 décembre 2026.
-Base 0.34 · chantier 0.34.1 sur `astra/15-reprise`. Relire le journal en fin de fichier avant de reprendre.
+Dernière revue documentaire : 19 décembre 2026.
+Base 0.34.1 · chantier 0.35 sur `astra/16-reperes`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,18 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-16 · 19 décembre 2026
+
+Codex, base 5d7e320, code 0622cd6 sur `astra/16-reperes`. engine.js centralise les objectifs, la zone de parade, le risque à protections constantes et la cadence des charges. Seul settle verse les primes. previousKills est facultatif sur les résultats. app.js, world.js, index.html et style.css séparent la barre de porte et le terrain et raccourcissent la pause. Cache 0350 aligné avec campaign-worker.js. README et tests/browser.cjs, tests/objectives.test.cjs actualisés.
+
+167 tests Node, navigation Chromium en cinq formats et essais tactiles en deux formats réussis. Essai HTTP avec Worker et Canvas 2D au niveau 7, trois vues et reprise en pause. Niveau 1 sur les graines 1 à 20, sans geste ni renfort manuel, premier avantage à chaque choix, résultats moyens avant et après identiques. Éliminations moyennes sans achat 41,05, avec dégâts 45,75, PV 49,45, cadence 53,15. Une seule amélioration des Lames par série. Ces simulations ne mesurent pas la difficulté ressentie. Safari sur iPhone et WebGL réel à confirmer.
+
+Références de conception consultées pour ce lot
+- [Suivi des objectifs, Xbox Accessibility Guideline 109](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/109)
+- [Aide contextuelle, Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/include-contextual-in-game-helpguidancetips/)
+- [Commandes tactiles, Apple WWDC24](https://developer.apple.com/videos/play/wwdc2024/10085/)
+- [Lisibilité des intentions adverses, entretien avec les auteurs de Slay the Spire](https://arstechnica.com/video/watch/war-stories-slay-the-spire-war-stories/)
 
 ## ASTRA-15 · 19 décembre 2026
 

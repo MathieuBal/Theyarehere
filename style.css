@@ -351,3 +351,49 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 }
 .walkStops button:first-child{flex:1.35}
 #walkActivity:enabled{color:#ffdc87;border-color:#ffc878;background:#342b34}
+
+/* Le suivi de la campagne partage la ligne du score, même sur téléphone. */
+#game .square{width:44px;height:44px;min-height:44px}
+#game .top{padding-block:4px}
+#game .stage{min-width:0}
+#game .stage>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#auto{min-height:44px}
+#score{font-variant-numeric:tabular-nums;text-align:right}
+.nextGoal{display:inline-flex;align-items:center;color:#e3f3ff;font-weight:700;vertical-align:bottom}
+.nextGoal .icon{width:13px;height:13px;margin:0 3px 0 5px}
+.nextGoal .gem{color:#75e5ff}
+.nextGoal .gold{color:#ffdc81}
+#troops .squad:enabled{border-color:#60d4bc}
+.battlePlan{background:#121f34;border:1px solid #435877;border-radius:12px;padding:12px;text-align:left;font-size:14px;line-height:1.45;color:#d4e4f7}
+.battlePlan>b{display:block;color:white;margin-bottom:4px}
+.goalTrack{border-top:1px solid #364b67;padding-top:10px;margin-top:10px;display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:13px}
+.goalTrack b,.attemptDelta,.pending{color:#ffda8b}
+.battlePlan progress{display:block;height:10px;width:100%;margin-top:5px;accent-color:#58d4c2}
+.pending{display:block;margin-top:7px}
+.battleHelp,.scouts{font-size:13px;text-align:left}
+.battleHelp summary,#box .scouts summary{cursor:pointer;min-height:44px;padding:13px 0 8px;font-weight:700;color:#ffdc94}
+.battleHelp ul{padding-left:17px;margin:0;color:#d6e5f7;line-height:1.45}
+.battleHelp li{margin:6px 0}
+#box .idea{display:grid;grid-template-columns:32px 1fr auto;text-align:left;background:#193544;border-color:#59bba8;font-size:14px;padding:9px}
+.idea img{width:32px;height:32px}
+.idea small{display:block;color:#b9e8e2;margin-top:3px}
+#box .suggested{border-color:#65e8c7;box-shadow:inset 3px 0 #65e8c7}
+#box .suggested span>small:last-child{color:#7ef4d4}
+#box:has(.resultStats) .prize{margin:8px 0}
+#box:has(.resultStats) .resultStats+p{margin:5px 0}
+@media(max-width:360px){
+  #game .top{padding-inline:7px;gap:5px}
+  #stats{padding-inline:8px}
+  #stats .line{gap:4px}
+  #box:has(.resultStats),#box:has(.battlePlan){padding:12px 14px}
+  .resultStats div{padding:6px}
+}
+#exposed{position:absolute;inset-block:0;background:repeating-linear-gradient(120deg,#ffbd55 0 4px,#ae4828 4px 8px)}
+#pc{font-weight:800;text-shadow:0 1px 2px #081534,0 0 3px #081534}
+#arena{position:absolute;inset:0 0 25px;overflow:hidden}
+#lens{min-height:44px}
+#box .idea .line{color:#ffdc81}
+#box .idea .icon{width:16px;height:16px}
+#pc{background:#10182bbd;border-radius:4px;padding-inline:5px}
+#box .battleHelp summary{line-height:1.35}
+#goalNote{color:#8bf2d4;font-size:12px;font-weight:750}
