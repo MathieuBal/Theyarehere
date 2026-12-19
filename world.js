@@ -75,13 +75,16 @@ const World=(()=>{
     return (kind===0?350:kind===1?clamp(balloonX(p,1),0,480):squareX(kind))/480;
   }
   // Distance parcourue en unités de décor, y compris au demi-tour et après une pause.
-  function itinerary(points,speed,wait=1){
+  function itinerary(points,speed,wait=1,period=null){
     const distances=[0];
     for(let i=1;i<points.length;i++){
       const [x,y]=points[i],p=points[i-1];
       distances.push(distances[i-1]+Math.hypot(x-p[0],y-p[1]));
     }
-    const length=distances.at(-1),duration=length/speed+wait;
+    const length=distances.at(-1);
+    // Certaines tournées se calent sur une action du décor, même si le chemin évolue.
+    if(period)speed=length/(period/2-wait);
+    const duration=length/speed+wait;
     const position=t=>{
       const phase=t%(duration*2),dir=phase<duration?1:-1;
       const travel=Math.min(length,(phase%duration)*speed),s=dir===1?travel:length-travel;
@@ -89,7 +92,7 @@ const World=(()=>{
       const [x,y]=points[i-1],[X,Y]=points[i],q=(s-distances[i-1])/(distances[i]-distances[i-1]);
       return [x+(X-x)*q,y+(Y-y)*q,Math.sign(X-x||1)*dir,travel<length];
     };
-    return Object.assign(position,{period:duration*2,speed});
+    return Object.assign(position,{period:duration*2,speed,wait});
   }
   const paths={
       supplies:itinerary([[107,213],[140,222],[161,192],[200,166],[211,134]],11,2),
@@ -98,9 +101,31 @@ const World=(()=>{
       hero:itinerary([[211,134],[206,158],[180,181],[154,195],[141,219]],10,3),
       watch:itinerary([[430,170],[446,182],[444,226],[418,237]],11,1),
       gold:itinerary([[394,238],[380,239],[380,212],[378,191],[396,169]],9,3),
-      cat:itinerary([[71,228],[118,220],[154,224],[182,245],[237,236],[276,214]],15,3),
+      cat:itinerary([[71,228],[118,220],[154,224],[182,245],[215,244],[227,211],[276,211],[291,216]],null,2,40),
       hens:itinerary([[76,228],[111,229],[123,216],[143,215]],7,3)
     };
+  // L'objet suit le porteur, puis reste au point de livraison pendant le retour.
+  function delivery(path,t,dx,dy){
+    const phase=t%path.period,turn=path.period/2,start=turn-path.wait;
+    const [x,y,d,moving]=path(t);
+    const [tx,ty]=path(turn);
+    const q=clamp((phase-start)/1.2,0,1);
+    const fade=clamp(Math.min(phase,path.period-phase)*2,0,1);
+    return {x,y,d,moving,fade,cargoX:x+5+(tx+dx-x-5)*q,
+      cargoY:y-7+(ty+dy-y+7)*q-12*q*(1-q)};
+  }
+  // Le chat attend au panier de la huitième à la dixième seconde, une prise sur quatre.
+  function fishing(t){
+    const phase=t%40,cast=t%10;
+    const pull=clamp((cast-7)*.8,0,1)*clamp((10-cast)*2,0,1);
+    const toss=clamp((cast-8.25)/1.1,0,1);
+    const [x,y,d,running]=paths.cat(t+10);
+    const steal=phase>=9.35&&phase<14;
+    const fishX=steal?x+5-10*clamp((phase-9.75)*2,0,1):327-pull*7-24*toss;
+    const fishY=steal?y-5:229-pull*25+(211-229+pull*25)*toss-60*toss*(1-toss);
+    const opacity=steal?clamp(14-phase,0,1):clamp(Math.min((cast-7)*5,(10-cast)*3),0,1);
+    return {x,y,d,running,pull,fishX,fishY,opacity,steal};
+  }
   function panorama(canvas,village){
     const W=480,H=264,S=3,{sin,cos,PI}=Math,tau=PI*2;
     if(canvas.width!==W*S||canvas.height!==H*S){canvas.width=W*S;canvas.height=H*S}
@@ -387,7 +412,7 @@ const World=(()=>{
           if(role!=='sword'){line(wood,1.1,5,0,5,-17);shape([3,-16,5,-21,7,-16],cream,ink,.6)}
           if(hero){shape([-6,-9,-1,-9,0,-5,-4,-2,-7,-6],tint,cream,.7);oval(-4,-6,1,1,cream)}
         }
-        if(role==='baker'){oval(0,-17,5,2.5,cream,ink);oval(5,-8,4,2,'#ed9848',wood);line(cream,.9,4,-9,5,-7)}
+        if(role==='baker')oval(0,-17,5,2.5,cream,ink);
         if(role==='fisher')oval(0,-14,6,1.7,'#e9ad45',wood);
         if(role==='mage')shape([-6,-13,0,-22,5,-13],'#9c7ce1',ink);
         if(role==='load'){rect(2,-10,7,7,'#d7803b',ink);line(cream,1,3,-9,8,-4)}
@@ -619,21 +644,26 @@ const World=(()=>{
         const [x,y,d,moving]=paths[path](time);
         people.push([x,y,d,moving?sin(time*10):0,color,role]);
       }
+      const parcels=[];
+      function deliver(path,time,color,role,dx,dy,opacity=1){
+        const {x,y,d,moving,fade,cargoX,cargoY}=delivery(paths[path],time,dx,dy);
+        people.push([x,y,d,moving?sin(time*10):0,color,role,0,opacity]);
+        parcels.push([cargoX,cargoY,role,fade*opacity]);
+      }
       // Aucune reconstruction de trajectoire pendant les travaux ou les défilés.
-      route('supplies',t+4,'#db6a3b','load');route('bridge',t+3,'#3777b4','guard');
+      deliver('supplies',t+4,'#db6a3b','porter',10,-3);route('bridge',t+3,'#3777b4','guard');
       // L'aller-retour est terminé à la porte du moulin avant la fermeture.
       const shift=(t+60)%120;
       const endShift=paths.bread.period*2;
       if(shift<endShift){
-        const [bx,by,bd,busy]=paths.bread(shift);
-        people.push([bx,by,bd,busy?sin(t*10):0,'#f4dbab','baker',0,clamp(Math.min(shift,endShift-shift),0,1)]);
+        deliver('bread',shift,'#f4dbab','baker',13,-16,clamp(Math.min(shift,endShift-shift),0,1));
       }
       const hero=village?.equippedHero;
       if(hero&&Siege.access(village,2)&&village.collection?.heroes?.[hero])
         route('hero',t+5,{watch:'#4586d5',iron:'#2eae8d',ash:'#ea4933'}[hero],hero);
       if(owned('pike'))for(let j=0;j<2;j++)route('bridge',t+8+j*1.15,'#ed795b','spear');
       if(owned('ward'))route('watch',t+2,'#9475bf','guard');
-      if(owned('vault'))route('gold',t+5,'#e5af39','load');
+      if(owned('vault'))deliver('gold',t+5,'#e5af39','porter',10,-3);
       const strike=Math.max(0,cos(t*4))**5;
       line(wood,2,121,217,121,204);line(wood,2,115,208,127,208);
       oval(121+strike,205,4,5,'#c89436',wood);
@@ -657,12 +687,19 @@ const World=(()=>{
           light(x,y,8,'#c891ff');oval(x,y,2,2,'#d9ffff',ink,.5);
         }
       }
-      const cast=t%10,pull=clamp((cast-7)*.8,0,1)*clamp(10-cast,0,1);
+      const {x:cx,y:cy,d:cd,running:run,pull,fishX,fishY,opacity,steal}=fishing(t);
       people.push([306,215,1,0,'#34aba7','fisher']);
       line(wood,1.4,309,207,323-pull*6,194-7*pull);
       line('#f5eac5',.7,323-pull*6,194-7*pull,327-pull*7,226-pull*25);
       oval(327-pull*7,226-pull*25,1.7,1.7,'#ef5945');
-      if(pull>.12)oval(327-pull*7,229-pull*25,2,3,'#9bdefb',ink);
+      rect(292,211,8,5,'#bc7338',wood);
+      line(cream,.8,292,213,300,213);
+      if(t%10>=7&&t%10<7.7){
+        const ripple=(t%10-7)/.7;
+        c.globalAlpha=1-ripple;
+        oval(327,226,2+8*ripple,1+3*ripple,null,'#d7ffff');
+        c.globalAlpha=1;
+      }
       if(returning){
         for(let i=0;i<5;i++){
           const u=(age-i*.76)/7;if(u<0||u>1)continue;
@@ -683,7 +720,25 @@ const World=(()=>{
         c.globalAlpha=clamp((6-age)*2,0,1);works(x,y,w,age);c.globalAlpha=1;
       }
       const happening=quiet?'':celebration(t,night,people);
+      // Les spectateurs du quai masquent le chat quand il passe derrière eux.
+      people.push([cx,cy,cd,0,null,'cat']);
       people.sort((x,y)=>x[1]-y[1]);for(const p of people){
+        if(p[5]==='cat'){
+          local(cx,cy,1,()=>{
+            c.scale(cd,1);path('M-3 -3 Q-9 -4 -7 '+(-10+sin(t*3)*2),null,'#a04724',2);
+            for(const d of [-1,1])line(ink,1,d*2,-3,d*(2+(run?sin(t*13):0)),0);
+            oval(0,-4,5,3,'#ef853d',wood);shape([1,-4,1,-11,4,-9,7,-11,7,-5,4,-4],'#ff9340',wood);
+            oval(5,-7,.6,.7,ink);
+          });
+          if(opacity)local(fishX,fishY,steal?.8:1,()=>{
+            c.globalAlpha=opacity;
+            c.rotate(steal?0:clamp((8.85-t%10)*2,0,1)*PI/2);
+            shape([2,0,5,-2,5,2],'#39a1cd',ink,.55);
+            oval(0,0,3.2,1.9,'#8de6ff',ink,.6);
+            oval(-1.6,-.4,.55,.55,ink);
+          });
+          continue;
+        }
         person(...p);
         if(night&&p[5]==='guard'){
           c.globalAlpha=night*(p[7]??1);
@@ -691,20 +746,26 @@ const World=(()=>{
           light(x,y,11,'#ffcb56fc');rect(x-1,y-1,2,3,'#ffef87');c.globalAlpha=1;
         }
       }
+      for(const [x,y,role,alpha] of parcels)local(x,y,1,()=>{
+        c.globalAlpha=alpha;
+        if(role==='baker'){
+          oval(0,0,5,2.4,'#ed9848',wood);
+          for(const d of [-2,1])line(cream,1,d,-1.5,d+1,.3);
+        }else{
+          rect(-3.5,-3.5,7,7,'#d7803b',ink);line(cream,1,-2,-2,2,2);
+        }
+      });
       for(let j=0;j<3;j++){
         const [x,y,d]=paths.hens(t+j*1.36);
-        local(x+(79+j*8-x)*rest,y+(230-y)*rest,1,()=>{
+        const hx=x+(79+j*8-x)*rest,hy=y+(230-y)*rest;
+        const alarm=clamp(1-Math.hypot(cx-hx,cy-hy)/22,0,1);
+        local(hx+alarm*(hx-cx)*.6,hy+alarm*(8+j*2),1,()=>{
+          if(alarm)oval(0,-3,4,alarm*(3+2*sin(t*24)),cream,wood,.5);
           c.scale(d,1);oval(0,0,4,3,j?'#f3bf67':cream,wood);
           const z=-3+(1+sin(t*6))*1.5;oval(3,z,2,2,cream,wood,.5);oval(3,z-2,.9,1,'#be3c38');
         });
       }
-      const [cx,cy,cd,run]=paths.cat(t+6);
-      local(cx,cy,1,()=>{
-        c.scale(cd,1);path('M-3 -3 Q-9 -4 -7 '+(-10+sin(t*3)*2),null,'#a04724',2);
-        for(const d of [-1,1])line(ink,1,d*2,-3,d*(2+(run?sin(t*13):0)),0);
-        oval(0,-4,5,3,'#ef853d',wood);shape([1,-4,1,-11,4,-9,7,-11,7,-5,4,-4],'#ff9340',wood);
-        oval(5,-7,.6,.7,ink);
-      });
+
       for(let i=0;i<6;i++){
         const x=505-(t*13+i*11)%600,y=34+sin(t+i)*3+i*2,z=sin(t*6+i)*2;
         line(ink,.85,x-3,y-z,x,y,x+3,y-z);
@@ -1533,6 +1594,6 @@ const World=(()=>{
       dispose(){if(!disposed){disposed=true;releaseLayers()}}
     };
   }
-  return {panorama,festival,festivalPosition,festivities,paths,plots,plotPosition,battlefield,sprite,qualityController,cameraFrame,visibleRange};
+  return {panorama,festival,festivalPosition,festivities,delivery,fishing,paths,plots,plotPosition,battlefield,sprite,qualityController,cameraFrame,visibleRange};
 })();
 if(typeof module!=='undefined')module.exports=World;
