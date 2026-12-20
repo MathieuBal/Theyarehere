@@ -1,5 +1,5 @@
 'use strict';
-importScripts('engine.js?v=0350','campaign-sync.js?v=0350');
+importScripts('engine.js?v=0360','campaign-sync.js?v=0360');
 let b,rate=1,prev,debt=0,timer,pool=[],answers=[],finished=false;
 function pump(){
   if(finished)return;

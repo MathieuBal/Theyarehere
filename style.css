@@ -397,3 +397,20 @@ nav{grid-template-columns:repeat(3,1fr)}.chestPanel{margin:12px 0;padding:16px 1
 #pc{background:#10182bbd;border-radius:4px;padding-inline:5px}
 #box .battleHelp summary{line-height:1.35}
 #goalNote{color:#8bf2d4;font-size:12px;font-weight:750}
+
+/* Le plan se règle au village ou pendant une pause, hors simulation. */
+#orderPanel{text-align:left;font-size:14px}
+#orderPanel>small{display:block;margin:7px 0 12px;color:#c0d0e6}
+#orderPanel fieldset{margin:12px 0 0;padding:0;border:0;min-width:0;display:grid;gap:6px}
+#orderPanel legend,.orderTaken b{padding:0 0 6px;font-size:13px;font-weight:750;color:#ffdc94}
+#orderPanel button{min-height:44px;width:100%}
+#orderPanel [data-order]{display:grid;grid-template-columns:30px 1fr 18px;text-align:left;padding:8px;gap:8px}
+#orderPanel [data-order] small,.orderTaken small{display:block;margin-top:3px;color:#ccdaef}
+#orderPanel [data-order] .icon,#orderPanel img{width:28px;height:28px}
+#orderPanel button[aria-pressed=true]{background:#143c41;border-color:#65e8c7}
+#orderPanel [data-order] i{border-radius:50%;border:1px solid #8da1bf;width:17px;height:17px}
+#orderPanel [aria-pressed=true] i:before{content:'✓';display:block;text-align:center;border-radius:50%;font:900 13px/15px system-ui;color:#122438;background:#65e8c7}
+.orderTaken{padding:10px 0;border-bottom:1px solid #435877}
+#planDetails{border-bottom:1px solid #435877}
+#planDetails[open]{padding-bottom:10px}
+#troops .squad.priority{box-shadow:inset 0 3px #ffc664;border-color:#a78447}

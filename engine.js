@@ -46,6 +46,20 @@ const Siege = (() => {
     [{id:'fury',name:'Ferveur',icon:'fire',desc:'Toutes les troupes frappent 25 % plus vite.'},
      {id:'bolt',name:'Réserves',icon:'storm',desc:'Les renforts se rechargent deux fois plus vite.'}]
   ];
+  // Les anciennes sauvegardes conservent Lames / Relève / Ferveur.
+  function defenseUnit(v){
+    const unit=v.defense?.unit;
+    return keys.includes(unit)&&v.levels[unit]?unit:'blade';
+  }
+  function defensePlan(v){
+    const prefs=v.defense;
+    const unit=defenseUnit(v);
+    const picks=choices.map((pair,i)=>{
+      const id=prefs?.picks?.[i];
+      return id==='ask'||pair.some(c=>c.id===id)?id:pair[0].id;
+    });
+    return {unit,picks};
+  }
   const places=['Les Deux Pins','La Serpentine','Trois Rivières','Le Col des brumes','La Combe rouge','Le Val englouti'];
   const regions=[...places,'Les Gorges de cendre','La Chaussée des morts','Les Trois Sanctuaires','Le Canyon d’obsidienne','Les Landes gelées','Les Ruines du royaume'];
   const place=(n,legacy=false)=>(legacy?places:regions)[(n-1)%(legacy?places.length:regions.length)];
@@ -1316,7 +1330,10 @@ const Siege = (() => {
         if(!this.book&&!this.manualAim&&s.skill<=0&&this.pl&&(this.v.equippedPower!=='repair'||s.hp<=100-this.heal()))this.power();
         if(s.energy>=1&&friend<18){
           const f=this.focus();
-          if(f&&f.y>this.line+40)this.pack('blade');
+          if(f&&f.y>this.line+40){
+            const unit=defenseUnit(this.v);
+            this.pack(this.roster.includes(unit)?unit:'blade');
+          }
         }
       }
     }
@@ -1779,10 +1796,13 @@ const Siege = (() => {
       else if(!s.hordeMode&&this.remaining<=0&&s.boss==='waiting')this.summonBoss();
       else if(s.perks.length<tacticsAt.length&&1-this.remaining/this.limit>=tacticsAt[s.perks.length]){
         s.choice=s.perks.length;
-        if(s.auto)this.pick(0);
+        if(s.auto){
+          const id=defensePlan(this.v).picks[s.choice];
+          if(id!=='ask')this.pick(choices[s.choice].findIndex(c=>c.id===id));
+        }
       }
     }
   }
-  return {access,contract,objectives,tacticsAt,gateZone,gateStatus,ALLY_CAP,MAX_HORDE,hordeLimit,slots,learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
+  return {access,defenseUnit,defensePlan,contract,objectives,tacticsAt,gateZone,gateStatus,ALLY_CAP,MAX_HORDE,hordeLimit,slots,learn,learned,glyphs,readGlyph,manaStats,spellInfo,calendar,collect,academy,forge,schools,relics,seasons,climate,lords,lord,pattern,bestiary,stormLimit,spellLength,spellPath,pathPoint,denseCap,pressurePulse,MAX_AGENTS,gesture,gestureLimits,gestureCost,gestureStats,improveGesture,openChest,openGearChest,gearChestCost,gearAvailable,gearSlots,gearRank,incomeScale,lootValue,incomeReference,gemChance,eliteCount,eliteAt,challenges,crowdCap,crowdBoost,mobSpeedScale,mapExtra,spawnRate,hordePressure,speeds,arcLimit,gate,drawCost,card,fuse,bossBonus,W,H,GATE,DT,Battle,terrain,rng,clamp,troops,keys,choices,heroes,powers,tier,village,ranks,reward,ascend,invest,draw,build,stats,quote,place,total,restartGold,dropRate,vaultLimits,vaultCost,improve};
 })();
 if(typeof module!=='undefined')module.exports=Siege;

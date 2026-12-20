@@ -148,6 +148,23 @@ const game=pathToFileURL(path.resolve(__dirname,'..','index.html')).href;
       console.log(width+'×'+height,'OK');
     }
     await p.setViewportSize({width:320,height:568});
+    await p.evaluate(()=>{v=Siege.village();show('village');save()});
+    await p.tap('#sound');
+    await p.tap('#orderSettings');
+    await p.tap('#planAuto');
+    await p.tap('[data-value=armor]');
+    await p.tap('[data-order="1"][data-value=ask]');
+    await p.reload();
+    await p.waitForFunction(()=>writable);
+    assert.deepEqual(await p.evaluate(()=>[v.auto,v.defense.picks]),[true,['armor','ask']]);
+    await p.tap('#launch');
+    await p.tap('#pause');
+    await p.tap('#planDetails summary');
+    await p.tap('[data-value=bolt]');
+    await p.tap('#resumePlan');
+    assert.deepEqual(await p.evaluate(()=>[paused,battle.s.auto,v.defense.picks]),[false,true,['armor','bolt']]);
+    await p.tap('#pause');
+    await p.tap('#quit');
     await p.evaluate(()=>{
       v=Siege.village();start(1);
       const s=battle.s;
