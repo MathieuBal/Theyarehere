@@ -1,7 +1,7 @@
 # HANDOFF — They Are Here
 
-Dernière revue documentaire : 19 décembre 2026.
-Base 0.34.1 · chantier 0.35 sur `astra/16-reperes`. Relire le journal en fin de fichier avant de reprendre.
+Dernière revue documentaire : 20 décembre 2026.
+Base 0.35 · chantier 0.36 sur `astra/17-ordres`. Relire le journal en fin de fichier avant de reprendre.
 
 ## État vérifié
 
@@ -44,6 +44,12 @@ Mathieu : arbitrage gameplay, validation visuelle et ressenti sur appareil réel
 - engine.js, app.js, campaign-worker.js, index.html et tests/front.test.cjs. supportVersion active le choc et les bonus des nouvelles parties. Ne pas recalculer la puissance d’une bataille ancienne avec le niveau maximal du village. Le défi sans pouvoir lit les lancements effectifs du grimoire.
 - 140 tests Node et tests/browser.cjs réussis. tests/strategy.cjs compare les mêmes cartes avec des armées fixes. Au niveau 6 sur douze graines, 512 éliminations en auto et 564 en balayant, zéro victoire dans les deux cas. Un parcours simulé avec achats a atteint le niveau 7 en 26 combats contre 30 précédemment. Ce parcours isolé ne prédit pas la durée réelle.
 - Au niveau 14, trois cartes à 3 000 ont tenu en moyenne 57,3 s sur une fenêtre de 60 s. Une grande densité modifie la difficulté. Conserver 900 par défaut. Suite possible pour Sol, lisibilité du signal de choc sur téléphone. Pour Astra, comparer d’autres compositions et les hauts rangs des sorts. Aucun test physique iPhone.
+
+## ASTRA-17 · 20 décembre 2026
+
+- Code `f03187bc5f6feb2a0092b5f08b2a4981f0c10dc4` · ressources 0360. Plan de défense dans les options et en pause. Le moteur normalise les préférences facultatives de `v.defense`. Les sauvegardes sans plan conservent Lames, Relève et Ferveur. Le grimoire reste manuel.
+- 171 tests Node réussis. Parcours mobile Chromium et tactile réussis. En HTTP avec Worker au N7, contrôle de Cuirasse puis pause, changement du second ordre, rechargement et choix manuel de Réserves. Safari physique reste à vérifier.
+- `node tests/defense-bench.cjs` simule le N1 en Auto sans geste, avec 20 séries par combinaison et six essais maximum. Achat après défaite jusqu’à épuisement du budget. Avec les achats au moindre coût, Relève et Ferveur donnent 2,85 essais en moyenne contre 2,55 pour Cuirasse et Réserves. Les 320 séries aboutissent à une victoire. Échantillon limité au N1, prix inchangés. Comparer les étages suivants avant de modifier les bonus.
 
 ## ASTRA-16 · 19 décembre 2026
 
