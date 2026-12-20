@@ -280,10 +280,48 @@ function wallet(){
   $('sound').setAttribute('aria-label','Options et prestige');
 }
 $('sound').onclick=options;
+function orderPanel(){
+  const plan=Siege.defensePlan(v);
+  const roster=battle?.roster||keys.filter(k=>v.levels[k]);
+  const active=battle?.s.perks||[];
+  const card=(group,id,artwork,name,info,selected)=>
+    '<button type="button" data-order="'+group+'" data-value="'+id+'" aria-pressed="'+(id===selected)+'">'+artwork+
+    '<span><b>'+name+'</b><small>'+info+'</small></span><i aria-hidden="true"></i></button>';
+  const units=roster.map(k=>card('unit',k,unitArt(k),troops[k].name,'+'+troops[k].pack+' · '+troops[k].role,plan.unit)).join('');
+  const councils=choices.map((pair,i)=>{
+    const taken=pair.find(c=>active.includes(c.id));
+    const title='Conseil '+(i+1)+' · '+Math.round(Siege.tacticsAt[i]*100)+' %';
+    if(taken)return '<div class="orderTaken"><b>'+title+' · '+taken.name+'</b><small>Déjà actif · '+taken.desc+'</small></div>';
+    return '<fieldset><legend>'+title+'</legend>'+pair.map(c=>card(i,c.id,icon(c.icon),c.name,c.desc,plan.picks[i])).join('')+
+      card(i,'ask',icon('swords'),'Me laisser choisir','Pause au conseil',plan.picks[i])+'</fieldset>';
+  }).join('');
+  return '<div id="orderPanel"><button id="planAuto" aria-pressed="'+v.auto+'">'+(v.auto?'Auto activé':'Activer Auto')+'</button>'+
+    '<small>Choix enregistrés pour le mode Auto. Tu peux toujours appeler une autre troupe à la main.</small>'+
+    '<fieldset><legend>Renfort · une charge</legend>'+units+'</fieldset>'+councils+'</div>';
+}
+function bindOrders(){
+  const panel=$('orderPanel'),toggle=$('planAuto');
+  toggle.onclick=()=>{
+    v.auto=!v.auto;
+    if(battle)battle.s.auto=v.auto;
+    toggle.setAttribute('aria-pressed',String(v.auto));
+    set(toggle,v.auto?'Auto activé':'Activer Auto');
+    save();
+  };
+  for(const btn of panel.querySelectorAll('[data-order]'))btn.onclick=()=>{
+    const plan=Siege.defensePlan(v),{order,value}=btn.dataset;
+    if(order==='unit')plan.unit=value;
+    else plan.picks[+order]=value;
+    v.defense=plan;
+    for(const item of btn.parentElement.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===btn));
+    save();
+  };
+}
 function options(){
-  modal('Options','Valbrume · 0.32.0',
+  modal('Options','Valbrume · 0.36',
     '<button id="sfx">Son · '+(v.sound?'Activé':'Désactivé')+'</button>'+
     '<button id="defaultAuto">Défense auto · '+(v.auto?'Activée':'Désactivée')+'</button>'+
+    '<button id="orderSettings">Plan de défense</button>'+
     '<button id="prestige">Prestige · '+v.stars+' étoiles</button>'+
     '<button id="adminMode">'+(adminSession?'Quitter le mode admin':'Mode admin')+'</button>'+
     '<button id="exportSave">Exporter la sauvegarde</button><button id="reset" class="danger">Réinitialiser la partie</button><button id="close">Fermer</button>');
@@ -292,6 +330,11 @@ function options(){
   $('wide').onclick=()=>{v.wide=density===900?true:density===1200?1800:density===1800?Siege.MAX_HORDE:false;save();options();$('wide').focus()};
   $('close').onclick=closeBox;
   $('sfx').onclick=()=>{v.sound=!v.sound;save();options()};
+  $('orderSettings').onclick=()=>{
+    modal('Plan de défense','Valbrume',orderPanel()+'<button id="doneOrders" class="action">Retour aux options</button>');
+    bindOrders();
+    $('doneOrders').onclick=()=>{options();$('orderSettings').focus()};
+  };
   $('defaultAuto').onclick=()=>{v.auto=!v.auto;save();options()};
   $('prestige').onclick=prestige;
   $('adminMode').onclick=adminSession?leaveAdmin:adminGate;
@@ -859,7 +902,7 @@ function connect(){
     !battle.s.swipeVersion||battle.s.result||battle.s.choice!==null||typeof Worker==='undefined'||
     new URLSearchParams(location.search).get('thread')==='main')return;
   try{
-    const w=simulation=new Worker('campaign-worker.js?v=0350');
+    const w=simulation=new Worker('campaign-worker.js?v=0360');
     lastFrame=performance.now();
     w.onerror=e=>{e.preventDefault();if(w===simulation)fallback()};
     w.onmessageerror=()=>{if(w===simulation)fallback()};
@@ -1024,7 +1067,14 @@ function hud(){
   set(auto,s.auto?'Auto activé':'Auto');
   for(let k of battle.roster)bar('progress-'+k,1-s.timers[k]*battle.rate(k));
   for(let i=0;i<battle.reserve;i++)$('bar-'+i).style.height=clamp(s.energy-i,0,1)*100+'%';
+  const preferred=s.auto?Siege.defenseUnit(v):null;
   for(const el of $('troops').children){
+    const chosen=preferred===el.dataset.unit;
+    if(el.classList.contains('priority')!==chosen){
+      el.classList.toggle('priority',chosen);
+      const u=troops[el.dataset.unit];
+      el.setAttribute('aria-label','Appeler '+u.pack+' '+u.name+' pour une charge'+(chosen?' · Renfort automatique':''));
+    }
     const disabled=s.energy<1||Boolean(s.densityVersion&&friends+troops[el.dataset.unit].pack>Siege.ALLY_CAP);
     if(el.disabled!==disabled)el.disabled=disabled;
   }
@@ -1117,7 +1167,7 @@ $('speed').onclick=()=>{
 $('auto').onclick=()=>{
   if(paused)return;
   battle.s.auto=v.auto=!v.auto;sendOrder({type:"auto",value:v.auto});hud();save();
-  toast(v.auto?'La défense est automatisée.':'Tu commandes les renforts et les tactiques.');
+  toast(v.auto?'Auto · '+troops[Siege.defensePlan(v).unit].name+' · plan dans Pause':'Tu commandes les renforts et les tactiques.');
 };
 const castButton=$('enchant');
 castButton.onpointerdown=e=>{
@@ -1277,7 +1327,7 @@ function pause(){
   if(s.hordeMode&&battle.n>=5&&s.swipeVersion)lines.push('Jauge pleine, touche le chevron doré pour repousser sa cible.');
   if(battle.book)lines.push('Trace un signe sur le terrain. Touche la barre de mana pour revoir les sorts.');
   else if(battle.pl)lines.push('Touche ton pouvoir, puis vise sur la carte.');
-  lines.push('Auto appelle les Lames et choisit le premier avantage.'+(battle.book?' Tu gardes la main sur les sorts.':''));
+  lines.push('Auto suit ton plan de défense. Les choix déjà pris restent actifs jusqu’à la fin du combat.'+(battle.book?' Tu gardes la main sur les sorts.':''));
   if(s.front){
     const [sky,effect]=Siege.seasons[s.front.weather];
     lines.push(sky+' · '+effect);
@@ -1296,9 +1346,11 @@ function pause(){
   modal('En pause',place(battle.n,!s.mapVersion)+' · '+backend,
     '<section class="battlePlan"><b>'+fmt(battle.remaining)+(battle.remaining===1?' ennemi restant · ':' ennemis restants · ')+s.hp+' PC</b><div>'+objective+'</div>'+threat+progress+warning+'</section>'+
     '<button class="action" id="resume">Reprendre</button>'+
+    '<details class="battleHelp" id="planDetails"><summary>Plan de défense · Auto</summary>'+orderPanel()+'<button class="action" id="resumePlan">Reprendre le combat</button></details>'+
     '<details class="battleHelp"><summary>Commandes et conditions du combat</summary><ul>'+lines.map(line=>'<li>'+line+'</li>').join('')+'</ul></details>'+
     '<button id="audio">'+(v.sound?'Couper le son':'Activer le son')+'</button><button id="quit">Rentrer avec '+fmt(s.coins)+' or</button>');
-  $('resume').onclick=resume;
+  bindOrders();
+  $('resumePlan').onclick=$('resume').onclick=resume;
   $('audio').onclick=()=>{v.sound=!v.sound;set($('audio'),v.sound?'Couper le son':'Activer le son');save()};
   if(trial){$('quit').textContent='Quitter l’essai';trialControls()}
   $('quit').onclick=()=>{if(trial){location.replace('./');return}battle.settle('retreat');closeBox();show('village')};
@@ -1307,7 +1359,7 @@ $('pause').onclick=pause;
 function offer(){
   const s=battle.s;cancelGesture();paused=true;
   modal('Choisis un avantage','Conseil de guerre · '+(s.choice+1)+' / 2',
-    '<p>Actif jusqu’à la fin de cette expédition.</p><div class="picks">'+choices[s.choice].map((c,i)=>'<button data-pick="'+i+'">'+icon(c.icon)+'<b>'+c.name+'</b><small>'+c.desc+'</small><span>Choisir</span></button>').join('')+'</div>');
+    '<p>'+(s.auto?'Les renforts automatiques reprendront après ton choix.':'Actif jusqu’à la fin de cette expédition.')+'</p><div class="picks">'+choices[s.choice].map((c,i)=>'<button data-pick="'+i+'">'+icon(c.icon)+'<b>'+c.name+'</b><small>'+c.desc+'</small><span>Choisir</span></button>').join('')+'</div>');
   for(const el of $('box').querySelectorAll('[data-pick]'))el.onclick=()=>{
     battle.pick(+el.dataset.pick);save();resume();tone(682,.27);
   };

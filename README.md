@@ -1,6 +1,12 @@
-# They Are Here · Valbrume 0.35
+# They Are Here · Valbrume 0.36
 
-Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0350`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+Les règles ci-dessous concernent cette branche, identifiée par les ressources `v=0360`. La version de [GitHub Pages](https://mathieubal.github.io/Theyarehere/) suit la branche principale. Voir aussi le [relais Sol et Astra](HANDOFF.md).
+
+## Plan de défense
+
+Ouvre **Options → Plan de défense** au village ou **Pause → Plan de défense · Auto** en combat. Active Auto et sélectionne une troupe parmi celles déjà disponibles. Tu peux toujours dépenser une charge toi-même.
+
+À chaque conseil, choisis à l’avance un avantage ou **Me laisser choisir** pour suspendre le combat à ce palier. Par exemple, programme Cuirasse à 27 % et décide à 62 % si tu veux accélérer les attaques ou récupérer des charges plus vite. Un avantage déjà reçu reste actif jusqu’à la fin du combat. Tes préférences sont enregistrées, même quand Auto est désactivé.
 
 ## Lire le combat
 
@@ -134,13 +140,13 @@ Jeu de défense en français, jouable à la souris ou au toucher. Le site est st
 
 ## Première expédition
 
-Défends la porte de Valbrume. La première horde compte 100 créatures et la porte dispose de 100 PC. Épuise la horde puis terrasse le Colosse avant qu’il atteigne la porte. La partie ne dépend d'aucun compte à rebours. Les ennemis passés sont comptés séparément des éliminations.
+Défends la porte de Valbrume. La première horde compte 100 créatures et la porte dispose de 100 PC. Épuise la horde en conservant au moins un PC. La partie ne dépend d'aucun compte à rebours. Les ennemis passés sont comptés séparément des éliminations.
 
 - Les Lames arrivent gratuitement dès le départ. Chaque bâtiment construit ajoute un type de troupe.
 - Les troupes interceptent les ennemis et reviennent vers la porte en cas de percée. Appuie sur une unité pour appeler son groupe de renforts. Chaque expédition démarre sans charge. Une charge revient toutes les huit secondes. La capacité passe de une à deux puis trois charges aux niveaux 3 et 5. Les bâtiments échelonnent leurs premiers départs.
 - Le premier départ se fait sans pouvoir. Une fois la foudre obtenue et équipée, touche la carte pour la viser ou utilise son bouton pour viser le front. Au premier rang, un arc remonte le courant sur cinq cibles au maximum. Il dépend des relais disponibles et ne peut pas traverser un obstacle. Après deux fusions, il touche au plus sept cibles. Les dégâts diminuent le long de la chaîne.
-- Deux conseils de guerre proposent des avantages temporaires pendant l'expédition. Le mode **Auto** utilise les renforts de Lames, le pouvoir équipé et le premier avantage de chaque conseil. Le bouton de vitesse permet ×1/×2, puis ×4 dès 1 000 créatures et ×8 dès 10 000. La vitesse effective dépend de l’appareil.
-- Un ennemi ordinaire qui franchit la porte coûte 2 PC, une brute 5. Le Colosse arrive seul après le dernier ennemi. Il avance en frappant, accélère ses ondes de choc à mi-vie et détruit la porte au premier passage. Au niveau 1, il a 825 PV et rapporte 80 or.
+- Deux conseils de guerre proposent des avantages temporaires pendant l'expédition. Par défaut, **Auto** appelle les Lames et choisit Relève puis Ferveur. Les gestes du grimoire restent manuels. Le bouton de vitesse permet ×1/×2, puis ×4 dès 1 000 créatures et ×8 dès 10 000. La vitesse effective dépend de l’appareil.
+- Un Rôdeur qui franchit la porte coûte 3 PC, une Brute 6 et un Colosse 20. Les Colosses apparaissent au sein de la horde dès le niveau 7 si elle compte au moins 1 000 créatures.
 
 ## Village et collection
 
